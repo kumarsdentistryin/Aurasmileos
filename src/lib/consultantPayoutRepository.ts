@@ -1,5 +1,10 @@
 import type { ConsultantPayoutRecord } from '../domain/consultants';
 import { getSupabase, isSupabaseConfigured } from './supabase';
+import {
+  readEncryptedJson,
+  writeEncryptedJson,
+  setEncryptedStorageContext,
+} from './encryptedStorage';
 
 type DbPayoutRow = {
   id: string;
@@ -22,18 +27,46 @@ type DbPayoutRow = {
 
 const LOCAL_KEY = 'aurasmile.consultantPayouts.v1';
 
-function readLocal(clinicId: string): ConsultantPayoutRecord[] {
-  try {
-    const raw = localStorage.getItem(`${LOCAL_KEY}:${clinicId}`);
-    if (!raw) return [];
-    return JSON.parse(raw) as ConsultantPayoutRecord[];
-  } catch {
-    return [];
+// Memory cache for consultant payouts
+const payoutCache = new Map<string, ConsultantPayoutRecord[]>();
+
+export function setConsultantPayoutStorageContext(clinicDbId: string | null, isDemo: boolean): void {
+  setEncryptedStorageContext(clinicDbId, isDemo);
+  if (!clinicDbId || isDemo) {
+    payoutCache.clear();
   }
 }
 
+export async function readLocalAsync(clinicId: string): Promise<ConsultantPayoutRecord[]> {
+  const key = `${LOCAL_KEY}:${clinicId}`;
+  const cached = payoutCache.get(key);
+  if (cached) return cached;
+  
+  const rows = await readEncryptedJson<ConsultantPayoutRecord[]>(key, []);
+  payoutCache.set(key, rows);
+  return rows;
+}
+
+function readLocal(clinicId: string): ConsultantPayoutRecord[] {
+  const key = `${LOCAL_KEY}:${clinicId}`;
+  return payoutCache.get(key) || [];
+}
+
+export async function writeLocalAsync(clinicId: string, rows: ConsultantPayoutRecord[]): Promise<void> {
+  const key = `${LOCAL_KEY}:${clinicId}`;
+  const bounded = rows.slice(0, 500);
+  payoutCache.set(key, bounded);
+  await writeEncryptedJson(key, bounded);
+}
+
 function writeLocal(clinicId: string, rows: ConsultantPayoutRecord[]): void {
-  localStorage.setItem(`${LOCAL_KEY}:${clinicId}`, JSON.stringify(rows.slice(0, 500)));
+  const key = `${LOCAL_KEY}:${clinicId}`;
+  const bounded = rows.slice(0, 500);
+  payoutCache.set(key, bounded);
+  // Fire-and-forget async write
+  writeEncryptedJson(key, bounded).catch(err => {
+    console.error('[AuraSmile PHI] Consultant payout write failed:', err);
+  });
 }
 
 function rowToRecord(row: DbPayoutRow): ConsultantPayoutRecord {
@@ -89,15 +122,14 @@ export async function createConsultantPayout(
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const id = newId();
   const full: ConsultantPayoutRecord = { id, ...record };
-
   const local = readLocal(clinicId);
-  writeLocal(clinicId, [full, ...local]);
 
   if (!isSupabaseConfigured()) {
+    writeLocal(clinicId, [full, ...local]);
     return { ok: true, id };
   }
   const sb = getSupabase();
-  if (!sb) return { ok: true, id };
+  if (!sb) return { ok: false, error: 'Payout could not be saved with the clinic record. Please retry.' };
 
   const { error } = await sb.from('consultant_payouts').insert({
     id,
@@ -119,8 +151,9 @@ export async function createConsultantPayout(
   });
 
   if (error) {
-    return { ok: false, error: error.message };
+    return { ok: false, error: 'Payout could not be saved with the clinic record. Please retry.' };
   }
+  writeLocal(clinicId, [full, ...local]);
   return { ok: true, id };
 }
 
@@ -130,27 +163,30 @@ export async function settleConsultantPayout(
   utrNumber: string,
   settledDate: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (isSupabaseConfigured()) {
+    const sb = getSupabase();
+    if (!sb) return { ok: false, error: 'Payout settlement could not be saved with the clinic record. Please retry.' };
+
+    const { error } = await sb
+      .from('consultant_payouts')
+      .update({
+        payment_status: 'SETTLED',
+        utr_number: utrNumber,
+        settled_date: settledDate,
+      })
+      .eq('id', recordId)
+      .eq('clinic_id', clinicId);
+
+    if (error) {
+      return { ok: false, error: 'Payout settlement could not be saved with the clinic record. Please retry.' };
+    }
+  }
+
   const local = readLocal(clinicId).map((p) =>
     p.id === recordId
       ? { ...p, paymentStatus: 'SETTLED' as const, utrNumber, settledDate }
       : p
   );
   writeLocal(clinicId, local);
-
-  if (!isSupabaseConfigured()) return { ok: true };
-  const sb = getSupabase();
-  if (!sb) return { ok: true };
-
-  const { error } = await sb
-    .from('consultant_payouts')
-    .update({
-      payment_status: 'SETTLED',
-      utr_number: utrNumber,
-      settled_date: settledDate,
-    })
-    .eq('id', recordId)
-    .eq('clinic_id', clinicId);
-
-  if (error) return { ok: false, error: error.message };
   return { ok: true };
 }

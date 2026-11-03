@@ -2,6 +2,7 @@ import {
   HomeQueueAppointment,
   QueueAppointmentStatus,
 } from '../components/Home/AuraSmileHomeDashboard';
+import { visibleBookRange } from '../domain/monthBook';
 import { emitAppointmentBooked } from './integrations/emit';
 import { DbAppointment, getSupabase, isSupabaseConfigured } from './supabase';
 
@@ -23,6 +24,7 @@ export function dbAppointmentToQueue(row: DbAppointment): HomeQueueAppointment {
     gender: (row.gender as HomeQueueAppointment['gender']) || 'OTHER',
     phone: row.phone,
     scheduledTime: row.scheduled_time,
+    scheduledDate: row.appt_date,
     chiefComplaint: row.chief_complaint,
     status: row.status as QueueAppointmentStatus,
     assignedDoctor: row.assigned_doctor || '',
@@ -61,19 +63,21 @@ export type ListAppointmentsOptions = {
   assignedMemberId?: string | null;
 };
 
-export async function listAppointmentsForClinicToday(
+export async function listAppointmentsForVisibleBook(
   clinicId: string,
   options?: ListAppointmentsOptions
 ): Promise<HomeQueueAppointment[]> {
   const sb = getSupabase();
   if (!sb || !isSupabaseConfigured()) return [];
 
-  const day = todayIstDate();
+  const { from, to } = visibleBookRange(todayIstDate());
   let query = sb
     .from('appointments')
     .select('*')
     .eq('clinic_id', clinicId)
-    .eq('appt_date', day)
+    .gte('appt_date', from)
+    .lte('appt_date', to)
+    .order('appt_date', { ascending: true })
     .order('scheduled_time', { ascending: true });
 
   if (options?.assignedMemberId) {
@@ -99,7 +103,7 @@ export async function upsertAppointment(
     return { ok: false, error: 'Supabase not configured' };
   }
 
-  const row = queueToDbAppointment(clinicId, appt);
+  const row = queueToDbAppointment(clinicId, appt, appt.scheduledDate || todayIstDate());
   const { error } = await sb.from('appointments').upsert(row, { onConflict: 'id' });
 
   if (error) {
@@ -132,7 +136,7 @@ export async function upsertAppointmentsBatch(
     return { ok: false, error: 'Supabase not configured' };
   }
 
-  const rows = appts.map((a) => queueToDbAppointment(clinicId, a));
+  const rows = appts.map((a) => queueToDbAppointment(clinicId, a, a.scheduledDate || todayIstDate()));
   const { error } = await sb.from('appointments').upsert(rows, { onConflict: 'id' });
 
   if (error) {

@@ -5,6 +5,11 @@ import {
   procedureIdToPreset,
 } from '../domain/inventory';
 import { MOCK_INVENTORY_MATERIALS } from '../data/mockPhase2Data';
+import {
+  readEncryptedJson,
+  writeEncryptedJson,
+  setEncryptedStorageContext,
+} from './encryptedStorage';
 
 const STOCK_KEY = 'aurasmile.inventoryStock.v1';
 const LEDGER_KEY = 'aurasmile.inventoryLedger.v1';
@@ -31,6 +36,20 @@ function autoDedKey(scope = activeClinicScope): string {
   return `${AUTO_DED_KEY}:${scope}`;
 }
 
+// Memory cache for inventory data
+const inventoryCache = new Map<string, DentalMaterial[]>();
+const ledgerCache = new Map<string, StockLedgerEntry[]>();
+const autoDedCache = new Map<string, AutoDeductionEntry[]>();
+
+export function setInventoryStorageContext(clinicDbId: string | null, isDemo: boolean): void {
+  setEncryptedStorageContext(clinicDbId, isDemo);
+  if (!clinicDbId || isDemo) {
+    inventoryCache.clear();
+    ledgerCache.clear();
+    autoDedCache.clear();
+  }
+}
+
 function readLocalJson<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -47,23 +66,86 @@ function writeLocalJson(key: string, value: unknown): void {
 
 /**
  * Load stock for the active clinic scope.
- * Always auto-seeds standard dental consumables if uninitialized so clinics have active stock.
+ * In live mode: ONLY load from encrypted storage, NEVER seed demo data.
+ * In demo mode: Allow demo seed for convenience.
  */
-export function loadInventoryStock(opts?: { seedDemoIfEmpty?: boolean }): DentalMaterial[] {
-  const seed = opts?.seedDemoIfEmpty ?? true;
-  const saved = readLocalJson<DentalMaterial[] | null>(stockKey(), null);
-  if (saved && saved.length > 0) return saved;
-  if (!seed) return [];
-  const seeded = MOCK_INVENTORY_MATERIALS.map((m) => ({ ...m }));
-  writeLocalJson(stockKey(), seeded);
-  return seeded;
+export async function loadInventoryStockAsync(opts?: { seedDemoIfEmpty?: boolean }): Promise<DentalMaterial[]> {
+  const seed = opts?.seedDemoIfEmpty ?? false;
+  const key = stockKey();
+  
+  // Check cache first
+  if (inventoryCache.has(key)) {
+    return inventoryCache.get(key)!;
+  }
+  
+  // In demo mode, allow seeding
+  if (activeClinicScope === 'demo' && seed) {
+    const saved = readLocalJson<DentalMaterial[] | null>(key, null);
+    if (saved && saved.length > 0) {
+      inventoryCache.set(key, saved);
+      return saved;
+    }
+    const seeded = MOCK_INVENTORY_MATERIALS.map((m) => ({ ...m }));
+    writeLocalJson(key, seeded);
+    inventoryCache.set(key, seeded);
+    return seeded;
+  }
+  
+  // In live mode: load from encrypted storage only
+  const saved = await readEncryptedJson<DentalMaterial[] | null>(key, null);
+  if (saved && saved.length > 0) {
+    inventoryCache.set(key, saved);
+    return saved;
+  }
+  
+  return [];
 }
 
-export function saveInventoryStock(materials: DentalMaterial[]): void {
-  writeLocalJson(stockKey(), materials);
+export function loadInventoryStock(opts?: { seedDemoIfEmpty?: boolean }): DentalMaterial[] {
+  const key = stockKey();
+  const cached = inventoryCache.get(key);
+  if (cached) return cached;
+  
+  // Sync fallback for backward compat - will be replaced by async call
+  const seed = opts?.seedDemoIfEmpty ?? true;
+  if (activeClinicScope === 'demo' && seed) {
+    const saved = readLocalJson<DentalMaterial[] | null>(key, null);
+    if (saved && saved.length > 0) {
+      inventoryCache.set(key, saved);
+      return saved;
+    }
+    const seeded = MOCK_INVENTORY_MATERIALS.map((m) => ({ ...m }));
+    writeLocalJson(key, seeded);
+    inventoryCache.set(key, seeded);
+    return seeded;
+  }
+  
+  return [];
+}
+
+export async function saveInventoryStockAsync(materials: DentalMaterial[]): Promise<void> {
+  const key = stockKey();
+  inventoryCache.set(key, materials);
+  
+  if (activeClinicScope === 'demo') {
+    writeLocalJson(key, materials);
+  } else {
+    await writeEncryptedJson(key, materials);
+  }
+  
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('aurasmile:inventory_updated'));
   }
+}
+
+export function saveInventoryStock(materials: DentalMaterial[]): void {
+  const key = stockKey();
+  inventoryCache.set(key, materials);
+  
+  // Fire-and-forget async write
+  saveInventoryStockAsync(materials).catch(err => {
+    console.error('[AuraSmile PHI] Inventory save failed:', err);
+  });
 }
 
 export function loadInventoryLedger(): StockLedgerEntry[] {

@@ -24,11 +24,28 @@ export function addDaysDateOnly(fromIso: string, days: number): string {
 
 export function parseDateOnly(value: string | undefined | null): Date | null {
   if (!value) return null;
-  // Accept "2026-09-16" or "2026-09-16 10:30 AM" / ISO timestamps
+  // Accept "2026-09-16" or "2026-09-16 10:30 AM" / ISO timestamps.
+  // Words such as "Today" are not a scheduled visit.
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
   if (!m) return null;
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** A recall only counts when a calendar date was saved. */
+export function scheduledNextDate(value: string | undefined | null): string | null {
+  const parsed = parseDateOnly(value);
+  return parsed ? toDateOnly(parsed) : null;
+}
+
+/** Label for the directory. Null means no recall has been assigned. */
+export function nextVisitLabel(value: string | undefined | null, todayIso: string = toDateOnly()): string | null {
+  const iso = scheduledNextDate(value);
+  if (!iso) return null;
+  if (iso === todayIso) return 'Today';
+  const parsed = parseDateOnly(iso);
+  if (!parsed) return null;
+  return parsed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export type FollowUpStatus = 'OVERDUE' | 'DUE_TODAY' | 'UPCOMING' | 'UNSCHEDULED';
@@ -84,6 +101,20 @@ export function buildFollowUpQueue(
       if (rd !== 0) return rd;
       return String(a.nextDate).localeCompare(String(b.nextDate));
     });
+}
+
+/** A past recall is not a date the desk should save again. */
+export function followUpDraftDate(stored: string | undefined | null, todayIso: string = toDateOnly()): string {
+  const parsed = parseDateOnly(stored ?? null);
+  if (!parsed) return '';
+  const date = toDateOnly(parsed);
+  return date >= todayIso ? date : '';
+}
+
+/** A patient already on today's book should not be chased as a missed recall. */
+export function omitPatientsOnBook(rows: FollowUpRow[], patientIdsOnBook: Iterable<string>): FollowUpRow[] {
+  const here = new Set(patientIdsOnBook);
+  return rows.filter((row) => !here.has(row.patient.id));
 }
 
 export const FOLLOW_UP_PRESETS: { id: string; label: string; days: number }[] = [

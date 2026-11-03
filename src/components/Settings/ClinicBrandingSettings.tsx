@@ -8,6 +8,7 @@ import {
   updateClinicBrandingProfile,
   uploadClinicLogo,
 } from '../../lib/brandingRepository';
+import { toUserFacingError } from '../../lib/userFacingErrors';
 
 interface ClinicBrandingSettingsProps {
   branding: ClinicBranding;
@@ -80,7 +81,7 @@ export const ClinicBrandingSettings: React.FC<ClinicBrandingSettingsProps> = ({
         setStatus('Logo ready (demo — saved on this device when you click Save).');
       }
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : 'Logo upload failed');
+      setStatus(toUserFacingError(err, 'Logo could not be uploaded. Please try again.'));
     } finally {
       setBusy(false);
     }
@@ -116,11 +117,11 @@ export const ClinicBrandingSettings: React.FC<ClinicBrandingSettingsProps> = ({
         }
         // Keep logo_url if we already uploaded; also persist text fields
         onSaved(next);
-        setStatus('Clinic branding saved to Supabase.');
+        setStatus('Clinic branding saved securely.');
       } else {
         saveLocalBranding(next);
         onSaved(next);
-        setStatus('Demo branding saved on this device (add Supabase for pan-India sync).');
+        setStatus('Sample branding saved on this device.');
       }
     } finally {
       setBusy(false);
@@ -132,7 +133,7 @@ export const ClinicBrandingSettings: React.FC<ClinicBrandingSettingsProps> = ({
       <div>
         <h2 className="text-sm font-bold text-slate-900">Clinic branding</h2>
         <p className="text-[12px] text-slate-500 mt-1">
-          Letterhead for Rx, consent, and lock screen. {clinicDbId ? 'Live clinic profile.' : 'Demo mode — local only.'}
+          Letterhead for Rx, consent, and lock screen. {clinicDbId ? 'Live clinic profile.' : 'Sample workspace — local draft only.'}
         </p>
       </div>
 

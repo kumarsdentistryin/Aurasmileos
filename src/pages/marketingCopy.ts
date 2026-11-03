@@ -18,6 +18,7 @@ export type MarketingFeature = {
   icon: LucideIcon;
   title: string;
   body: string;
+  group: 'clinical' | 'operations' | 'access';
 };
 
 export const MARKETING_FEATURES: MarketingFeature[] = [
@@ -25,41 +26,49 @@ export const MARKETING_FEATURES: MarketingFeature[] = [
     icon: LayoutGrid,
     title: 'FDI odontogram',
     body: 'Surface charting for adult and Pedo — caries, fillings, RCT, crowns, implants.',
+    group: 'clinical',
   },
   {
     icon: Shield,
     title: 'Doctor-only queue',
     body: 'Each dentist sees patients assigned to them. Desk sees the full day roster.',
+    group: 'access',
   },
   {
     icon: ClipboardCheck,
     title: 'Notes, history, Rx, consent',
     body: 'Case notes, lifetime timeline, prescriptions, and signed consent on the same tablet.',
+    group: 'clinical',
   },
   {
     icon: IndianRupee,
     title: 'UPI & GST receipts',
     body: 'Bill in integer paise, collect via UPI/cash/card, print letterhead receipts.',
+    group: 'operations',
   },
   {
     icon: MessageCircle,
     title: 'WhatsApp from the desk',
     body: 'Open reminder and follow-up chats via wa.me from Today. Cloud auto-send is on the roadmap.',
+    group: 'operations',
   },
   {
     icon: FileText,
     title: 'Your clinic brand',
     body: 'Logo, phone, and tagline on workstation letterhead — not AuraSmile’s.',
+    group: 'operations',
   },
   {
     icon: Users,
     title: 'Multi-specialty roster',
     body: 'Pedo, Oral Surgery, Micro Endo, desk — invite staff and unlock by seat.',
+    group: 'access',
   },
   {
     icon: Lock,
     title: 'Live clinic auth',
     body: 'Sign in, scoped membership, station unlock. Demo mode when you just want to look.',
+    group: 'access',
   },
 ];
 

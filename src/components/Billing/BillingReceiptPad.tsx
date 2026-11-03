@@ -28,8 +28,11 @@ import { buildPatientWhatsAppUrl } from '../../lib/settings';
 import { saveDue } from '../../lib/duesRepository';
 import { calculateConsultantPayout } from '../../domain/consultants';
 import { createConsultantPayout } from '../../lib/consultantPayoutRepository';
+import { suggestFeePaiseForPlan } from '../../domain/clinicalChips';
 import { getMaterialsForProcedure } from '../../data/procedureMaterials';
 import { deductInventoryByItemNames } from '../../lib/inventoryPersistence';
+import QRCode from 'qrcode';
+import { UpiQrModal } from './UpiQrModal';
 
 interface BillingReceiptPadProps {
   patient: Patient;
@@ -57,6 +60,14 @@ const PROCEDURE_OPTIONS = [
   'Clear Aligners',
 ];
 
+/**
+ * Tax invoice and payment collection receipt — NO patient signature needed.
+ * 
+ * Legal flow: Consent (with signature) → Treatment → Bill (payment only)
+ * 
+ * Signature pads belong in CONSENT forms (patient authorization to treat).
+ * Bills/receipts are payment records with GST compliance, but require no signature.
+ */
 export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
   patient,
   doctorName,
@@ -71,7 +82,7 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
 }) => {
   const accepted = acceptedPlanLines.filter((l) => l.acceptance === 'ACCEPTED');
   const needsConsentUnsigned = accepted.filter((l) => l.needsConsent);
-  const hasLocalConsent = listLocalConsents().some((c) => c.patientId === patient.id);
+  const hasLocalConsent = listLocalConsents(clinicDbId).some((c) => c.patientId === patient.id);
   const consentMissing = needsConsentUnsigned.length > 0 && !hasLocalConsent;
   const fromAcceptedPlan =
     accepted.length > 0
@@ -89,9 +100,12 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
       .map((t) => t.treatmentPlanned?.trim())
       .find((t) => Boolean(t));
 
+  const chartFeePaise = chartPlan ? suggestFeePaiseForPlan(chartPlan) : null;
   const initialProcedure =
     fromAcceptedPlan?.procedure || chartPlan || PROCEDURE_OPTIONS[0];
-  const initialFee = fromAcceptedPlan?.feeInr ?? (chartPlan ? 0 : 8500);
+  const initialFee =
+    fromAcceptedPlan?.feeInr ??
+    (chartFeePaise != null ? paiseToInr(chartFeePaise) : chartPlan ? 0 : 8500);
 
   const [procedure, setProcedure] = useState(initialProcedure);
   const [feeInr, setFeeInr] = useState(initialFee);
@@ -115,6 +129,8 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
     }
     if (chartPlan) {
       setProcedure(chartPlan);
+      const suggested = suggestFeePaiseForPlan(chartPlan);
+      if (suggested != null) setFeeInr(paiseToInr(suggested));
       setApplyGst18(isCosmeticDentalProcedure(chartPlan));
     }
   }, [patient.id, fromAcceptedPlan?.procedure, fromAcceptedPlan?.feeInr, chartPlan]);
@@ -126,7 +142,11 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
     [taxablePaise, gstPercent]
   );
   const collectedPaise =
-    collectedInr == null ? receipt.totalPaise : inrToPaise(Math.max(0, collectedInr));
+    collectedInr == null
+      ? paidVia === 'UNPAID'
+        ? 0
+        : receipt.totalPaise
+      : inrToPaise(Math.max(0, collectedInr));
   const balancePaise = Math.max(0, receipt.totalPaise - collectedPaise);
 
   const gstin = extractGstin(branding.registrationFooter);
@@ -155,13 +175,36 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
       upiUrl = buildUpiPayUrl({
         vpa: upiVpa,
         payeeName: branding.legalName,
-        amountPaise: receipt.totalPaise,
+        amountPaise: collectedPaise > 0 ? collectedPaise : receipt.totalPaise,
         note: `${receiptNo} ${patient.fullName}`,
       });
     } catch (err) {
       upiError = err instanceof Error ? err.message : 'Invalid UPI';
     }
   }
+
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [printQrDataUrl, setPrintQrDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    if (!upiUrl) {
+      setPrintQrDataUrl('');
+      return;
+    }
+    let isMounted = true;
+    QRCode.toDataURL(upiUrl, {
+      width: 140,
+      margin: 1,
+      color: { dark: '#0A141D', light: '#FFFFFF' },
+    })
+      .then((url) => {
+        if (isMounted) setPrintQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, [upiUrl]);
 
   const waReceiptUrl = useMemo(() => {
     const body = buildGstWhatsAppReceipt({
@@ -203,6 +246,8 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
         cgstPaise: receipt.cgstPaise,
         sgstPaise: receipt.sgstPaise,
         totalPaise: receipt.totalPaise,
+        collectedPaise,
+        balancePaise,
         paidVia: effectivePaidVia,
         upiVpa,
         issuedAtIso: new Date().toISOString(),
@@ -213,13 +258,11 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
       }
       let note =
         result.storage === 'local+supabase'
-          ? 'Receipt saved locally + Supabase.'
-          : clinicDbId
-            ? 'Receipt saved locally (Supabase insert pending — check membership/RLS).'
-            : 'Receipt saved on this device (demo). Add Supabase clinic login for cloud ledger.';
+          ? 'Receipt saved securely to the clinic record.'
+          : 'Draft receipt saved on this device.';
 
       if (balancePaise > 0) {
-        await saveDue(clinicDbId, {
+        const dueResult = await saveDue(clinicDbId, {
           patientId: patient.id,
           patientName: patient.fullName,
           phone: patient.phoneNumber,
@@ -230,6 +273,10 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
           dueDate: new Date().toISOString().slice(0, 10),
           paymentMode: effectivePaidVia,
         });
+        if (!dueResult.ok) {
+          setStatus(dueResult.error);
+          return;
+        }
         note += ` · Balance due ${formatPaiseToInr(balancePaise, false)}.`;
       }
 
@@ -394,7 +441,10 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
           <input
             type="number"
             min={0}
-            value={collectedInr ?? paiseToInr(receipt.totalPaise)}
+            value={
+              collectedInr ??
+              paiseToInr(paidVia === 'UNPAID' ? 0 : receipt.totalPaise)
+            }
             onChange={(e) => {
               const v = e.target.value;
               setCollectedInr(v === '' ? 0 : Math.max(0, Number(v) || 0));
@@ -479,13 +529,23 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
           <ExternalLink className="w-3 h-3 opacity-70" />
         </a>
         {upiUrl && (
-          <a
-            href={upiUrl}
-            className="tactile-btn inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-md border border-slate-200 bg-white text-slate-800"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            Open UPI pay
-          </a>
+          <>
+            <button
+              type="button"
+              onClick={() => setQrModalOpen(true)}
+              className="tactile-btn inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-md bg-slate-900 text-white hover:bg-slate-800 shadow-xs"
+            >
+              <QrCode className="w-3.5 h-3.5 text-teal-400" />
+              Show Desk UPI QR
+            </button>
+            <a
+              href={upiUrl}
+              className="tactile-btn inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-md border border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Open UPI App
+            </a>
+          </>
         )}
       </div>
       {upiError && <p className="text-[11px] text-rose-600">{upiError}</p>}
@@ -605,22 +665,35 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
             </tbody>
           </table>
 
-          <div className="flex justify-between items-end">
-            <div className="text-[11px] text-slate-500">
-              Status: <strong>{paidVia}</strong>
-              {upiUrl && paidVia === 'UNPAID' && (
-                <div className="mt-1 font-mono break-all text-[10px]">{upiUrl}</div>
+          <div className="flex justify-between items-end border-t border-slate-100 pt-3">
+            <div className="space-y-1.5">
+              <div className="text-[11px] text-slate-500">
+                Payment Status: <strong className="text-slate-800">{paidVia}</strong>
+              </div>
+              {printQrDataUrl && upiVpa && (
+                <div className="mt-2 flex items-center gap-3 bg-slate-50 border border-slate-200/80 rounded-lg p-2 max-w-xs">
+                  <img
+                    src={printQrDataUrl}
+                    alt="Scan UPI to pay"
+                    className="w-16 h-16 rounded border border-slate-200 bg-white"
+                  />
+                  <div className="text-[10px] space-y-0.5 text-slate-600">
+                    <div className="font-bold text-slate-900 font-mono">Scan to Pay via UPI</div>
+                    <div className="text-[9px] text-slate-400">GPay · PhonePe · Paytm</div>
+                    <div className="font-mono text-[9px] text-slate-700">{upiVpa}</div>
+                  </div>
+                </div>
               )}
             </div>
             <div className="text-right space-y-0.5">
               <div className="text-[11px] text-slate-500">
                 Collected: <span className="font-mono font-semibold text-slate-800">{formatPaiseToInr(collectedPaise, true)}</span>
               </div>
-              <div className={`text-[11px] ${balancePaise > 0 ? 'text-amber-800' : 'text-slate-500'}`}>
-                Balance Due: <span className="font-mono font-bold">{formatPaiseToInr(balancePaise, true)}</span>
+              <div className={`text-[11px] ${balancePaise > 0 ? 'text-amber-800 font-bold' : 'text-slate-500'}`}>
+                Balance Due: <span className="font-mono">{formatPaiseToInr(balancePaise, true)}</span>
               </div>
               <div className="text-[11px] text-slate-500">Total bill</div>
-              <div className="text-lg font-bold font-mono">
+              <div className="text-lg font-bold font-mono text-slate-900">
                 {formatPaiseToInr(receipt.totalPaise, true)}
               </div>
             </div>
@@ -633,6 +706,18 @@ export const BillingReceiptPad: React.FC<BillingReceiptPadProps> = ({
           )}
         </div>
       </PrintPreviewModal>
+
+      {upiUrl && (
+        <UpiQrModal
+          isOpen={qrModalOpen}
+          onClose={() => setQrModalOpen(false)}
+          upiUrl={upiUrl}
+          amountPaise={balancePaise > 0 ? balancePaise : receipt.totalPaise}
+          payeeName={branding.legalName || 'AuraSmile Dental'}
+          vpa={upiVpa}
+          receiptNo={receiptNo}
+        />
+      )}
     </div>
   );
 };

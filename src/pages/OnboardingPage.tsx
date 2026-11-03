@@ -16,7 +16,13 @@ import { trackOnboardingEvent, upsertClinicLead } from '../lib/funnelTracking';
 import { saveClinicSession, setStaffLocked } from '../lib/clinicSession';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { clampChairCount } from '../lib/entitlements';
+import { toUserFacingError } from '../lib/userFacingErrors';
 import { BrandMark } from '../components/Brand/BrandMark';
+import {
+  isValidInviteEmail,
+  roleDescription,
+  validateClinicBasics,
+} from '../lib/onboardingHelpers';
 
 type StaffDraft = {
   displayName: string;
@@ -77,6 +83,7 @@ export const OnboardingPage: React.FC = () => {
   const [clinicId, setClinicId] = useState<string | null>(null);
   const [leadId, setLeadId] = useState<string | null>(null);
   const [ownerEmail, setOwnerEmail] = useState('');
+  const [savedInviteCount, setSavedInviteCount] = useState(0);
 
   const [clinicName, setClinicName] = useState('');
   const [phone, setPhone] = useState('');
@@ -141,8 +148,9 @@ export const OnboardingPage: React.FC = () => {
 
   const finishBranding = async () => {
     setError(null);
-    if (!clinicName.trim() || !city.trim()) {
-      setError('Clinic name and city are required.');
+    const basicsError = validateClinicBasics({ clinicName, city });
+    if (basicsError) {
+      setError(basicsError);
       return;
     }
     setBusy(true);
@@ -161,7 +169,7 @@ export const OnboardingPage: React.FC = () => {
       });
       setStep(1);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save clinic');
+      setError(toUserFacingError(err, 'We could not save your clinic details. Please retry.'));
     } finally {
       setBusy(false);
     }
@@ -184,7 +192,7 @@ export const OnboardingPage: React.FC = () => {
       });
       setStep(2);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save chairs');
+      setError(toUserFacingError(err, 'We could not save your chair setup. Please retry.'));
     } finally {
       setBusy(false);
     }
@@ -201,6 +209,13 @@ export const OnboardingPage: React.FC = () => {
       );
       if (incomplete.length) {
         setError('Rows with an invite email also need a display name.');
+        return;
+      }
+      const invalidEmails = staff.filter(
+        (s) => s.inviteEmail.trim() && !isValidInviteEmail(s.inviteEmail)
+      );
+      if (invalidEmails.length) {
+        setError('Check the invite email format before continuing.');
         return;
       }
     }
@@ -247,9 +262,10 @@ export const OnboardingPage: React.FC = () => {
         leadId,
         payload: { count: toInvite.length, skipped: skipInvites || toInvite.length === 0 },
       });
+      setSavedInviteCount(toInvite.length);
       setStep(3);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add staff');
+      setError(toUserFacingError(err, 'We could not add the team members. Please retry.'));
     } finally {
       setBusy(false);
     }
@@ -284,7 +300,7 @@ export const OnboardingPage: React.FC = () => {
       setStaffLocked(false);
       navigate('/app');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not finish onboarding');
+      setError(toUserFacingError(err, 'We could not finish clinic setup. Please retry.'));
     } finally {
       setBusy(false);
     }
@@ -295,16 +311,16 @@ export const OnboardingPage: React.FC = () => {
       <div className="min-h-screen bg-[var(--color-canvas)] flex items-center justify-center p-4">
         <div className="max-w-md bg-white border border-slate-200 rounded-2xl p-6 text-sm text-slate-600 shadow-sm">
           <BrandMark showWordmark />
-          <p className="font-bold text-slate-900 mt-4 mb-2">Clinic cloud required</p>
+          <p className="font-bold text-slate-900 mt-4 mb-2">Live clinic setup is unavailable</p>
           <p>
-            Live onboarding needs clinic cloud configured. You can explore the demo workstation
-            now.
+            We could not connect this setup to a live clinic record right now. You can explore the demo workstation
+            or try again later.
           </p>
           <Link
             to="/app?demo=1&tab=operatory"
             className="inline-block mt-4 font-semibold text-[var(--color-brand)]"
           >
-            Explore live workstation
+            Explore demo workstation
           </Link>
           <Link to="/" className="mt-3 block text-[12px] font-semibold text-slate-500">
             ← Back to home
@@ -329,7 +345,7 @@ export const OnboardingPage: React.FC = () => {
           <span className="text-[11px] font-semibold text-slate-500">Setup · ~2 min</span>
         </div>
         <div className="max-w-lg mx-auto px-4 pb-3">
-          <ol className="flex gap-1.5">
+          <ol aria-label="Clinic setup progress" className="flex gap-1.5">
             {STEPS.map((label, i) => (
               <li key={label} className="flex-1 min-w-0">
                 <div
@@ -338,6 +354,7 @@ export const OnboardingPage: React.FC = () => {
                   }`}
                 />
                 <p
+                  aria-current={i === step ? 'step' : undefined}
                   className={`mt-1.5 truncate text-[10px] font-semibold ${
                     i === step
                       ? 'text-[var(--color-brand)]'
@@ -362,7 +379,7 @@ export const OnboardingPage: React.FC = () => {
 
       <main className="relative z-10 flex-1 max-w-lg w-full mx-auto px-4 py-8">
         {error && (
-          <p className="mb-4 text-[12px] text-rose-700 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
+          <p role="alert" className="mb-4 text-[12px] text-rose-700 bg-rose-50 border border-rose-100 rounded-lg px-3 py-2">
             {error}
           </p>
         )}
@@ -376,37 +393,45 @@ export const OnboardingPage: React.FC = () => {
               Your clinic on every print
             </h1>
             <p className="text-[13px] text-slate-500 leading-relaxed">
-              Legal name, phone, and city for Rx, consent, and tax invoices.
+              This appears on Rx, consent, and tax invoices. You can update it later in clinic
+              settings.
             </p>
-            <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <label htmlFor="clinic-name" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               Clinic legal name
               <input
+                id="clinic-name"
+                required
                 value={clinicName}
                 onChange={(e) => setClinicName(e.target.value)}
                 className={fieldClass}
                 placeholder="e.g. Kumars Microscopic Dental Care"
               />
             </label>
-            <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <label htmlFor="owner-name" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               Owner display name
               <input
+                id="owner-name"
                 value={ownerDisplayName}
                 onChange={(e) => setOwnerDisplayName(e.target.value)}
                 className={fieldClass}
               />
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <label htmlFor="clinic-phone" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Phone
                 <input
+                  id="clinic-phone"
+                  type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   className={fieldClass}
                 />
               </label>
-              <label className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <label htmlFor="clinic-city" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 City
                 <input
+                  id="clinic-city"
+                  required
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   className={fieldClass}
@@ -442,7 +467,8 @@ export const OnboardingPage: React.FC = () => {
               How many chairs?
             </h1>
             <p className="text-[13px] text-slate-500">
-              Shared operatories — doctors rotate across the day. Front desk seats the queue.
+              Choose the operatories available at this branch. Doctors can rotate across shared
+              chairs; front desk seats the queue.
             </p>
             <div className="grid grid-cols-3 gap-2">
               {([1, 2, 3] as const).map((n) => (
@@ -450,6 +476,7 @@ export const OnboardingPage: React.FC = () => {
                   key={n}
                   type="button"
                   onClick={() => setChairCount(n)}
+                  aria-pressed={chairCount === n}
                   className={`tactile-btn p-5 rounded-xl border text-center active:scale-[0.97] ${
                     chairCount === n
                       ? 'border-[var(--color-brand)] ring-2 ring-[var(--color-brand)]/20 bg-teal-50/50'
@@ -493,8 +520,17 @@ export const OnboardingPage: React.FC = () => {
             </h1>
             <p className="text-[13px] text-slate-500 leading-relaxed">
               Optional — add desk and specialty doctors now, or continue owner-only and invite
-              later. Staff claim seats by signing up with the invite email.
+              later. Staff claim seats by signing up with the invite email. An invitation is only
+              shown as saved after the clinic roster accepts it.
             </p>
+            <div className="rounded-xl border border-teal-100 bg-teal-50/60 p-3 text-[12px] leading-relaxed text-teal-900">
+              <p className="font-semibold">Who does what?</p>
+              <ul className="mt-1.5 space-y-1 text-teal-800">
+                <li><strong>Owner:</strong> {roleDescription('OWNER')}</li>
+                <li><strong>Doctor:</strong> {roleDescription('DOCTOR')}</li>
+                <li><strong>Front desk:</strong> {roleDescription('FRONT_DESK')}</li>
+              </ul>
+            </div>
             <div className="space-y-3">
               {staff.map((row, idx) => (
                 <div
@@ -507,7 +543,11 @@ export const OnboardingPage: React.FC = () => {
                       · optional
                     </span>
                   </div>
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500" htmlFor={`staff-name-${idx}`}>
+                    Display name
+                  </label>
                   <input
+                    id={`staff-name-${idx}`}
                     value={row.displayName}
                     onChange={(e) => {
                       const next = [...staff];
@@ -517,7 +557,11 @@ export const OnboardingPage: React.FC = () => {
                     className={`${fieldClass} mt-0`}
                     placeholder="Display name"
                   />
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500" htmlFor={`staff-email-${idx}`}>
+                    Invite email <span className="font-normal normal-case tracking-normal">(optional)</span>
+                  </label>
                   <input
+                    id={`staff-email-${idx}`}
                     type="email"
                     value={row.inviteEmail}
                     onChange={(e) => {
@@ -527,7 +571,11 @@ export const OnboardingPage: React.FC = () => {
                     }}
                     className={`${fieldClass} mt-0`}
                     placeholder="Invite email (optional)"
+                    aria-describedby={`staff-email-help-${idx}`}
                   />
+                  <p id={`staff-email-help-${idx}`} className="text-[11px] text-slate-400">
+                    They use this exact email to claim their seat. Leave blank to invite later.
+                  </p>
                 </div>
               ))}
             </div>
@@ -555,7 +603,7 @@ export const OnboardingPage: React.FC = () => {
                 onClick={() => void finishStaff({ skipInvites: true })}
                 className="tactile-btn w-full rounded-lg border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 hover:border-slate-300 active:scale-[0.97]"
               >
-                Skip — continue with owner only
+                Skip for now — continue with owner only
               </button>
             </div>
           </section>
@@ -573,8 +621,12 @@ export const OnboardingPage: React.FC = () => {
               Floor is set
             </h1>
             <p className="text-[13px] text-slate-500 leading-relaxed max-w-sm mx-auto">
-              Next you’ll unlock as owner on this tablet. Invited staff claim seats by signing up
-              with their invite email — add more anytime in Clinic → Staff.
+              Your clinic profile and chair count are saved.
+              {savedInviteCount > 0
+                ? ` ${savedInviteCount} team invitation${savedInviteCount === 1 ? '' : 's'} saved successfully.`
+                : ' No team invitations were added yet.'}{' '}
+              Next you’ll unlock as owner on this tablet. Staff claim seats by signing up with
+              their exact invite email; you can add more anytime in Clinic → Staff.
             </p>
             <button
               type="button"

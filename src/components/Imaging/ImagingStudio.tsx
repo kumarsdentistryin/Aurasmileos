@@ -8,7 +8,9 @@ import { MOCK_CLINICAL_IMAGES } from '../../data/mockPhase2Data';
 import {
   listPatientImages,
   persistPatientImage,
+  syncRemotePatientImagesForPatient,
 } from '../../lib/clinicalPersistence';
+import { sanitizeSvgMarkup } from '../../lib/sanitizeSvg';
 import {
   Sliders,
   RefreshCw,
@@ -33,7 +35,8 @@ function storedToClinical(rows: ReturnType<typeof listPatientImages>): ClinicalD
     contrastPercent: 100,
     brightnessPercent: 100,
     isInverted: false,
-    calibratedMmPerPixel: 0.052,
+    calibratedMmPerPixel: r.confirmedMmPerPixel ?? 0.052,
+    isCalibrationConfirmed: r.isCalibrationConfirmed ?? false,
     measurements: [],
     pathologyBoxes: [],
     clinicalNotes: r.clinicalNotes ?? '',
@@ -58,6 +61,13 @@ function loadImagesForPatient(
       pathologyBoxes: i.pathologyBoxes,
     }));
   }
+  // STRICT: Demo data must never appear in live clinic
+  if (!isDemo && MOCK_CLINICAL_IMAGES.length > 0) {
+    console.error(
+      '[AuraSmile] SECURITY: Demo images leaked into live clinic context — aborting load'
+    );
+    return [];
+  }
   return [];
 }
 
@@ -65,7 +75,8 @@ export const ImagingStudio: React.FC<{
   isDemo?: boolean;
   patientId: string;
   patientName: string;
-}> = ({ isDemo = false, patientId, patientName }) => {
+  clinicDbId?: string | null;
+}> = ({ isDemo = false, patientId, patientName, clinicDbId = null }) => {
   const [images, setImages] = useState<ClinicalDentalImage[]>(() =>
     loadImagesForPatient(patientId, patientName, isDemo)
   );
@@ -74,6 +85,7 @@ export const ImagingStudio: React.FC<{
   );
 
   useEffect(() => {
+    let cancelled = false;
     const next = loadImagesForPatient(patientId, patientName, isDemo);
     setImages(next);
     setActiveImageId(next[0]?.id ?? '');
@@ -81,7 +93,21 @@ export const ImagingStudio: React.FC<{
     setIsCaliperActive(false);
     setShowSplitComparison(false);
     setMeasurements(next[0]?.measurements ?? []);
-  }, [patientId, patientName, isDemo]);
+
+    if (clinicDbId && !isDemo) {
+      void syncRemotePatientImagesForPatient(patientId, clinicDbId).then((remote) => {
+        if (!cancelled && remote.length > 0) {
+          const synced = storedToClinical(remote);
+          setImages(synced);
+          setActiveImageId(synced[0]?.id ?? '');
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [patientId, patientName, isDemo, clinicDbId]);
 
   const activeImage = images.find((img) => img.id === activeImageId) ?? images[0];
 
@@ -102,6 +128,7 @@ export const ImagingStudio: React.FC<{
   } | null>(null);
   const [measurements, setMeasurements] = useState<CaliperMeasurement[]>([]);
   const [uploadHint, setUploadHint] = useState<string | null>(null);
+  const [calibrationInput, setCalibrationInput] = useState<string>('0.052');
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -109,6 +136,7 @@ export const ImagingStudio: React.FC<{
   const selectImage = (img: ClinicalDentalImage) => {
     setActiveImageId(img.id);
     setMeasurements(img.measurements);
+    setCalibrationInput(img.calibratedMmPerPixel.toString());
     setCaliperPoints(null);
     setIsCaliperActive(false);
     setShowSplitComparison(false);
@@ -121,6 +149,25 @@ export const ImagingStudio: React.FC<{
     setZoomLevel(1);
   };
 
+  const handleConfirmCalibration = () => {
+    if (!activeImage) return;
+    const mmValue = parseFloat(calibrationInput);
+    if (isNaN(mmValue) || mmValue <= 0) {
+      setUploadHint('Calibration must be a positive number (mm per pixel).');
+      window.setTimeout(() => setUploadHint(null), 3000);
+      return;
+    }
+    // Update the active image with confirmed calibration
+    const updated = images.map((img) =>
+      img.id === activeImage.id
+        ? { ...img, calibratedMmPerPixel: mmValue, isCalibrationConfirmed: true }
+        : img
+    );
+    setImages(updated);
+    setUploadHint(`Calibration confirmed: ${mmValue} mm/pixel. You can now use the caliper.`);
+    window.setTimeout(() => setUploadHint(null), 3000);
+  };
+
   const handleUploadXray = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -131,38 +178,44 @@ export const ImagingStudio: React.FC<{
 
     const reader = new FileReader();
     reader.onload = () => {
-      const dataUrl = String(reader.result);
-      const id = `img-upload-${Date.now()}`;
-      const captureDate = new Date().toISOString().slice(0, 16).replace('T', ' ');
-      persistPatientImage({
-        id,
-        patientId,
-        patientName,
-        title: `Uploaded RVG · ${file.name}`,
-        captureDate,
-        imageUrl: dataUrl,
-        clinicalNotes: 'Uploaded from clinic computer / RVG export. Calibrate before measuring.',
-      });
-      const newImage: ClinicalDentalImage = {
-        id,
-        patientId,
-        patientName,
-        modality: 'RVG_IOPA',
-        title: `Uploaded RVG · ${file.name}`,
-        captureDate,
-        imageUrl: dataUrl,
-        contrastPercent: 100,
-        brightnessPercent: 100,
-        isInverted: false,
-        calibratedMmPerPixel: 0.052,
-        measurements: [],
-        pathologyBoxes: [],
-        clinicalNotes: 'Uploaded from clinic computer / RVG export. Calibrate before measuring.',
-      };
-      setImages((prev) => [newImage, ...prev.filter((i) => !i.title.startsWith('Sample ·'))]);
-      selectImage(newImage);
-      setUploadHint(`Saved for ${patientName}: ${file.name}`);
-      window.setTimeout(() => setUploadHint(null), 3200);
+      void (async () => {
+        const dataUrl = String(reader.result);
+        const id = `img-upload-${Date.now()}`;
+        const captureDate = new Date().toISOString().slice(0, 16).replace('T', ' ');
+        const imagePayload = {
+          id,
+          patientId,
+          patientName,
+          title: `Uploaded RVG · ${file.name}`,
+          captureDate,
+          imageUrl: dataUrl,
+          clinicalNotes: 'Uploaded from clinic computer / RVG export. Calibrate before measuring.',
+        };
+
+        try {
+          await persistPatientImage(imagePayload, clinicDbId);
+        } catch (err) {
+          console.warn('[AuraSmile] imaging save failed:', err);
+          setUploadHint('Image could not be confirmed. Your draft remains on this device; please retry.');
+          return;
+        }
+
+        const newImage: ClinicalDentalImage = {
+          ...imagePayload,
+          modality: 'RVG_IOPA',
+          contrastPercent: 100,
+          brightnessPercent: 100,
+          isInverted: false,
+          calibratedMmPerPixel: 0.052,
+          isCalibrationConfirmed: false,
+          measurements: [],
+          pathologyBoxes: [],
+        };
+        setImages((prev) => [newImage, ...prev.filter((i) => !i.title.startsWith('Sample ·'))]);
+        selectImage(newImage);
+        setUploadHint(`Saved securely for ${patientName}: ${file.name}`);
+        window.setTimeout(() => setUploadHint(null), 3200);
+      })();
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -366,7 +419,7 @@ export const ImagingStudio: React.FC<{
                   style={{ filter: filterStyle }}
                   className="w-full h-full rounded-lg overflow-hidden transition-all"
                   dangerouslySetInnerHTML={{
-                    __html: activeImage.imageUrl.replace('data:image/svg+xml;utf8,', ''),
+                    __html: sanitizeSvgMarkup(activeImage.imageUrl),
                   }}
                 />
               ) : (
@@ -384,7 +437,7 @@ export const ImagingStudio: React.FC<{
                     style={{ filter: filterStyle }}
                     className="absolute inset-0"
                     dangerouslySetInnerHTML={{
-                      __html: activeImage.imageUrl.replace('data:image/svg+xml;utf8,', ''),
+                      __html: sanitizeSvgMarkup(activeImage.imageUrl),
                     }}
                   />
                 ) : (
@@ -404,9 +457,9 @@ export const ImagingStudio: React.FC<{
                   dangerouslySetInnerHTML={
                     isSvgData
                       ? {
-                          __html: (
+                          __html: sanitizeSvgMarkup(
                             activeImage.comparisonAfterUrl || activeImage.imageUrl
-                          ).replace('data:image/svg+xml;utf8,', ''),
+                          ),
                         }
                       : undefined
                   }
@@ -510,6 +563,45 @@ export const ImagingStudio: React.FC<{
         <div className="lg:col-span-4 surface-card p-4 space-y-4">
           <div className="border-b border-slate-200 pb-2">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+              Image Calibration
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Confirm pixel-to-millimeter scale before making measurements. Default: <strong>0.052 mm/pixel</strong>
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                step="0.001"
+                min="0.001"
+                max="0.5"
+                value={calibrationInput}
+                onChange={(e) => setCalibrationInput(e.target.value)}
+                className="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white font-mono"
+                placeholder="mm per pixel"
+              />
+              <span className="text-[11px] text-slate-500 font-mono">mm/px</span>
+            </div>
+            {!activeImage.isCalibrationConfirmed && (
+              <button
+                type="button"
+                onClick={handleConfirmCalibration}
+                className="w-full px-3 py-2 text-xs font-bold rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+              >
+                Confirm Calibration
+              </button>
+            )}
+            {activeImage.isCalibrationConfirmed && (
+              <div className="px-3 py-2 text-xs font-bold rounded-lg border border-teal-300 bg-teal-50 text-teal-900">
+                ✓ Calibration confirmed: {activeImage.calibratedMmPerPixel} mm/pixel
+              </div>
+            )}
+          </div>
+
+          <div className="border-b border-slate-200 pb-2">
+            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
               Radiology tools
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
@@ -595,14 +687,21 @@ export const ImagingStudio: React.FC<{
                 setIsCaliperActive(!isCaliperActive);
                 setCaliperPoints(null);
               }}
+              disabled={!activeImage.isCalibrationConfirmed}
               className={`tactile-btn w-full flex items-center justify-center gap-2 text-xs font-bold px-3 py-2.5 rounded-lg border ${
-                isCaliperActive
-                  ? 'bg-cyan-600 text-white border-cyan-500'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                activeImage.isCalibrationConfirmed
+                  ? isCaliperActive
+                    ? 'bg-cyan-600 text-white border-cyan-500'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
               }`}
             >
               <Ruler className="w-4 h-4" />
-              {isCaliperActive ? 'Click cusp tip → then apex' : 'Measure working length'}
+              {activeImage.isCalibrationConfirmed
+                ? isCaliperActive
+                  ? 'Click cusp tip → then apex'
+                  : 'Measure working length'
+                : 'Calibrate first'}
             </button>
             {measurements.length > 0 && (
               <ul className="mt-2 space-y-1">

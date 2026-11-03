@@ -1,3 +1,4 @@
+import { encryptPhiData, decryptPhiData } from './phiEncryption';
 import { getSupabase, isSupabaseConfigured } from './supabase';
 
 export type PaidVia = 'UPI' | 'CASH' | 'CARD' | 'UNPAID';
@@ -16,6 +17,8 @@ export type ReceiptPersistPayload = {
   cgstPaise: number;
   sgstPaise: number;
   totalPaise: number;
+  collectedPaise: number;
+  balancePaise: number;
   paidVia: PaidVia;
   upiVpa: string;
   issuedAtIso: string;
@@ -43,8 +46,41 @@ function writeLocalJson(key: string, value: unknown): void {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
-export function listLocalReceipts(patientId?: string): StoredReceipt[] {
-  const all = readLocalJson<StoredReceipt[]>(RECEIPT_KEY, []);
+const receiptMemory = new Map<string, StoredReceipt[]>();
+
+function receiptCacheKey(clinicDbId: string): string {
+  return `${RECEIPT_KEY}:clinic:${clinicDbId}`;
+}
+
+async function readClinicReceipts(clinicDbId: string): Promise<StoredReceipt[]> {
+  const key = receiptCacheKey(clinicDbId);
+  const cached = receiptMemory.get(key);
+  if (cached) return cached;
+
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw || !raw.startsWith('aurasmile-phi:v1:')) return [];
+    const rows = await decryptPhiData<StoredReceipt[]>(raw.slice('aurasmile-phi:v1:'.length), clinicDbId);
+    receiptMemory.set(key, rows);
+    return rows;
+  } catch (err) {
+    console.warn('[AuraSmile] encrypted receipt cache could not be read:', err);
+    return [];
+  }
+}
+
+async function writeClinicReceipts(clinicDbId: string, rows: StoredReceipt[]): Promise<void> {
+  const key = receiptCacheKey(clinicDbId);
+  const bounded = rows.slice(0, 300);
+  const encrypted = await encryptPhiData(bounded, clinicDbId);
+  localStorage.setItem(key, `aurasmile-phi:v1:${encrypted}`);
+  receiptMemory.set(key, bounded);
+}
+
+export function listLocalReceipts(patientId?: string, clinicDbId?: string | null): StoredReceipt[] {
+  const all = clinicDbId
+    ? receiptMemory.get(receiptCacheKey(clinicDbId)) ?? []
+    : readLocalJson<StoredReceipt[]>(RECEIPT_KEY, []);
   if (!patientId) return all;
   return all.filter((r) => r.patientId === patientId);
 }
@@ -65,17 +101,27 @@ export async function persistReceipt(
     storage: 'local',
   };
 
-  const existing = readLocalJson<StoredReceipt[]>(RECEIPT_KEY, []);
-  writeLocalJson(RECEIPT_KEY, [localRow, ...existing].slice(0, 300));
+  const existing = payload.clinicDbId
+    ? await readClinicReceipts(payload.clinicDbId)
+    : readLocalJson<StoredReceipt[]>(RECEIPT_KEY, []);
+  if (payload.clinicDbId) {
+    try {
+      await writeClinicReceipts(payload.clinicDbId, [localRow, ...existing]);
+    } catch {
+      return { ok: false, error: 'Receipt draft could not be protected on this device. Please retry.' };
+    }
+  } else {
+    writeLocalJson(RECEIPT_KEY, [localRow, ...existing].slice(0, 300));
+  }
 
   if (!isSupabaseConfigured() || !payload.clinicDbId) {
     return { ok: true, storage: 'local', id };
   }
 
   const sb = getSupabase();
-  if (!sb) return { ok: true, storage: 'local', id };
+  if (!sb) return { ok: false, error: 'Receipt could not be confirmed. Please retry before closing this visit.' };
 
-  const { error } = await sb.from('clinical_receipts').insert({
+  const insertRow = {
     id,
     clinic_id: payload.clinicDbId,
     branch_id: payload.branchId,
@@ -90,21 +136,38 @@ export async function persistReceipt(
     cgst_paise: payload.cgstPaise,
     sgst_paise: payload.sgstPaise,
     total_paise: payload.totalPaise,
+    collected_paise: payload.collectedPaise,
+    balance_paise: payload.balancePaise,
     paid_via: payload.paidVia,
     upi_vpa: payload.upiVpa || null,
     issued_at: payload.issuedAtIso,
-  });
+  };
+  let { error } = await sb.from('clinical_receipts').insert(insertRow);
+  if (error && /collected_paise|balance_paise/.test(error.message)) {
+    const { collected_paise: _collected, balance_paise: _balance, ...legacyRow } = insertRow;
+    ({ error } = await sb.from('clinical_receipts').insert(legacyRow));
+  }
 
   if (error) {
-    console.warn('[AuraSmile] Receipt saved locally; Supabase insert failed:', error.message);
-    return { ok: true, storage: 'local', id };
+    console.warn('[AuraSmile] Receipt clinic save failed:', error.message);
+    return {
+      ok: false,
+      error: 'Receipt could not be confirmed. Your draft remains on this device; please retry before closing this visit.',
+    };
   }
 
   const withRemote: StoredReceipt = { ...localRow, storage: 'local+supabase' };
-  writeLocalJson(
-    RECEIPT_KEY,
-    [withRemote, ...existing.filter((r) => r.id !== id)].slice(0, 300)
-  );
+  try {
+    await writeClinicReceipts(
+      payload.clinicDbId,
+      [withRemote, ...existing.filter((r) => r.id !== id)]
+    );
+  } catch {
+    return {
+      ok: false,
+      error: 'Receipt was confirmed but its protected device copy could not be updated. Please retry.',
+    };
+  }
 
   return { ok: true, storage: 'local+supabase', id };
 }
@@ -113,7 +176,7 @@ export async function listReceiptsForPatient(
   patientId: string,
   clinicDbId: string | null
 ): Promise<StoredReceipt[]> {
-  const local = listLocalReceipts(patientId);
+  const local = listLocalReceipts(patientId, clinicDbId);
 
   if (!clinicDbId || !isSupabaseConfigured()) {
     return local;
@@ -150,6 +213,18 @@ export async function listReceiptsForPatient(
     cgstPaise: row.cgst_paise as number,
     sgstPaise: row.sgst_paise as number,
     totalPaise: row.total_paise as number,
+    collectedPaise:
+      typeof row.collected_paise === 'number'
+        ? row.collected_paise
+        : row.paid_via === 'UNPAID'
+          ? 0
+          : (row.total_paise as number),
+    balancePaise:
+      typeof row.balance_paise === 'number'
+        ? row.balance_paise
+        : row.paid_via === 'UNPAID'
+          ? (row.total_paise as number)
+          : 0,
     paidVia: row.paid_via as PaidVia,
     upiVpa: (row.upi_vpa as string) || '',
     issuedAtIso: row.issued_at as string,
@@ -161,7 +236,13 @@ export async function listReceiptsForPatient(
   for (const row of [...remote, ...local]) {
     if (!byId.has(row.id)) byId.set(row.id, row);
   }
-  return Array.from(byId.values()).sort(
+  const sorted = Array.from(byId.values()).sort(
     (a, b) => new Date(b.issuedAtIso).getTime() - new Date(a.issuedAtIso).getTime()
   );
+  try {
+    await writeClinicReceipts(clinicDbId, sorted);
+  } catch (err) {
+    console.warn('[AuraSmile] encrypted receipt cache update failed:', err);
+  }
+  return sorted;
 }

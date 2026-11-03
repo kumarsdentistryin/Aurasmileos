@@ -10,6 +10,7 @@ import {
 } from '../../lib/duesRepository';
 import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import { buildPatientWhatsAppUrl } from '../../lib/settings';
+import { patientGreetingName } from '../../lib/appointmentReminders';
 
 interface DuesTrackerProps {
   clinicDbId: string | null;
@@ -22,15 +23,23 @@ export const DuesTracker: React.FC<DuesTrackerProps> = ({
 }) => {
   const [tick, setTick] = useState(0);
   const [hydrated, setHydrated] = useState(false);
+  const [persistenceNotice, setPersistenceNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void hydrateDuesFromCloud(clinicDbId).then(() => {
-      if (!cancelled) {
-        setHydrated(true);
-        setTick((t) => t + 1);
-      }
-    });
+    void hydrateDuesFromCloud(clinicDbId)
+      .then(() => {
+        if (!cancelled) {
+          setHydrated(true);
+          setTick((t) => t + 1);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPersistenceNotice(err instanceof Error ? err.message : 'Dues could not be loaded. Please retry.');
+          setHydrated(true);
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -45,16 +54,28 @@ export const DuesTracker: React.FC<DuesTrackerProps> = ({
 
   const reminderUrl = (d: DuesRecord) => {
     const balance = formatPaiseToInr(d.balancePaise, false);
-    const body = `Namaste ${d.patientName.split(' ')[0]} ji, your balance of ${balance} for ${d.procedureName} at ${clinicName} is due. Please visit us or pay via UPI. Thank you.`;
+    const body = `Namaste ${patientGreetingName(d.patientName)} ji, your balance of ${balance} for ${d.procedureName} at ${clinicName} is due. Please visit us or pay via UPI. Thank you.`;
     return buildPatientWhatsAppUrl(d.phone || '', body);
   };
 
   const settle = (id: string) => {
-    void markDueSettled(clinicDbId, id).then(() => setTick((t) => t + 1));
+    setPersistenceNotice(null);
+    void markDueSettled(clinicDbId, id).then((result) => {
+      if (!result.ok) {
+        setPersistenceNotice(result.error);
+        return;
+      }
+      setTick((t) => t + 1);
+    });
   };
 
   return (
     <div className="space-y-4">
+      {persistenceNotice && (
+        <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+          {persistenceNotice}
+        </div>
+      )}
       <div className="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -62,7 +83,7 @@ export const DuesTracker: React.FC<DuesTrackerProps> = ({
             Outstanding dues
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Advances and balance payments · device ledger
+            Advances and balance payments · clinic record when connected
           </p>
         </div>
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-right">

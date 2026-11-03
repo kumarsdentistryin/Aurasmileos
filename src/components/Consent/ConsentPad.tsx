@@ -4,6 +4,7 @@ import { ShieldCheck, RotateCcw, Lock, CheckCircle2, FileCheck, Printer, AlertTr
 import { PrintPreviewModal } from '../Print/PrintPreviewModal';
 import { ClinicBranding } from '../../lib/clinicBranding';
 import { persistConsent } from '../../lib/clinicalPersistence';
+import { toUserFacingError } from '../../lib/userFacingErrors';
 import {
   CONSENT_ACK,
   CONSENT_LOCALES,
@@ -43,7 +44,7 @@ export const ConsentPad: React.FC<ConsentPadProps> = ({
   const [isLocked, setIsLocked] = useState<boolean>(false);
   const [signedTimestamp, setSignedTimestamp] = useState<string | null>(null);
   const [auditHash, setAuditHash] = useState<string | null>(null);
-  const [consentAcknowledged, setConsentAcknowledged] = useState<boolean>(true);
+  const [consentAcknowledged, setConsentAcknowledged] = useState<boolean>(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
   const [persistStatus, setPersistStatus] = useState<string | null>(null);
@@ -56,6 +57,9 @@ export const ConsentPad: React.FC<ConsentPadProps> = ({
   );
 
   // Set up canvas context
+  // IMPORTANT: Signature pads appear in CONSENT forms only, not in BILLING receipts.
+  // Legal flow: Dentist proposes → Patient consents (signature) → Treatment happens → Bill collected (no signature needed).
+  // Consent signature is patient authorization. Bill signature is unnecessary.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -134,7 +138,7 @@ export const ConsentPad: React.FC<ConsentPadProps> = ({
   };
 
   const handleLockAndSign = async () => {
-    if (!hasSignature) return;
+    if (!hasSignature || !consentAcknowledged) return;
     const now = new Date();
     const timestampStr = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
     // Honest local record id — not cryptographic proof
@@ -147,27 +151,44 @@ export const ConsentPad: React.FC<ConsentPadProps> = ({
     setAuditHash(recordId);
     setPersistStatus('Saving consent…');
 
-    const result = await persistConsent({
-      patientId: patient.id,
-      patientMrn: patient.mrn,
-      patientName: patient.fullName,
-      procedureCode: activeClause.procedure,
-      procedureTitle: activeClause.title,
-      doctorName,
-      doctorRegistration,
-      branchId,
-      clinicDbId,
-      signedAtIso: now.toISOString(),
-      auditHash: recordId,
-      signatureDataUrl: sig,
-      medicalAlertsSummary: patient.medicalAlerts.map((a) => a.label).join('; '),
-    });
+    try {
+      const result = await persistConsent({
+        patientId: patient.id,
+        patientMrn: patient.mrn,
+        patientName: patient.fullName,
+        procedureCode: activeClause.procedure,
+        procedureTitle: activeClause.title,
+        doctorName,
+        doctorRegistration,
+        branchId,
+        clinicDbId,
+        signedAtIso: now.toISOString(),
+        auditHash: recordId,
+        signatureDataUrl: sig,
+        medicalAlertsSummary: patient.medicalAlerts.map((a) => a.label).join('; '),
+      });
 
-    setPersistStatus(
-      result.storage === 'local+supabase'
-        ? 'Saved to clinic database (Supabase) + this device'
-        : 'Saved on this device (add Supabase keys for cloud SQL)'
-    );
+      if (!result.ok) {
+        setIsLocked(false);
+        setSignedTimestamp(null);
+        setAuditHash(null);
+        setPersistStatus(result.error);
+        return;
+      }
+
+      setPersistStatus(
+        result.storage === 'local+supabase'
+          ? 'Consent saved securely to the clinic record.'
+          : 'Draft saved on this device.'
+      );
+    } catch (err) {
+      setIsLocked(false);
+      setSignedTimestamp(null);
+      setAuditHash(null);
+      setPersistStatus(
+        toUserFacingError(err, 'Consent could not be saved. Please try signing again.')
+      );
+    }
   };
 
   const handleOpenPreview = () => {
@@ -195,7 +216,7 @@ export const ConsentPad: React.FC<ConsentPadProps> = ({
                 Digital Surgical & Operatory Informed Consent Pad
               </h2>
               <span className="text-[10px] font-mono bg-indigo-100 text-indigo-800 border border-indigo-300 px-1.5 py-0.5 rounded font-bold uppercase">
-                DPDP Act 2023 & DCI Compliant
+                Consent template · clinician review required
               </span>
             </div>
             <p className="text-xs text-slate-500">
@@ -271,7 +292,7 @@ export const ConsentPad: React.FC<ConsentPadProps> = ({
             <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
             <div>
               <span className="font-bold">Important Clinical Flags Disclosed: </span>
-              {patient.medicalAlerts.map((a) => a.label).join('; ')}. The attending dental surgeon has taken appropriate prophylactic and hemostatic measures.
+              {patient.medicalAlerts.map((a) => a.label).join('; ')}. Doctor to confirm special measures taken during procedure.
             </div>
           </div>
         )}
@@ -346,7 +367,17 @@ export const ConsentPad: React.FC<ConsentPadProps> = ({
         </div>
 
         {persistStatus && (
-          <div className="text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-2.5 py-1.5">
+          <div
+            role={/could not|retry|confirm/i.test(persistStatus) ? 'alert' : 'status'}
+            className={`text-[11px] font-medium rounded-md px-2.5 py-1.5 ${
+              persistStatus === 'Consent saved securely to the clinic record.' ||
+              persistStatus === 'Draft saved on this device.'
+                ? 'text-emerald-800 bg-emerald-50 border border-emerald-200'
+                : persistStatus === 'Saving consent…'
+                  ? 'text-slate-700 bg-slate-50 border border-slate-200'
+                  : 'text-rose-800 bg-rose-50 border border-rose-200'
+            }`}
+          >
             {persistStatus}
           </div>
         )}

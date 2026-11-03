@@ -4,6 +4,7 @@ import { Patient } from '../../domain/types';
 import {
   FOLLOW_UP_PRESETS,
   addDaysDateOnly,
+  followUpDraftDate,
   toDateOnly,
 } from '../../domain/followUp';
 
@@ -22,10 +23,7 @@ export const FollowUpScheduler: React.FC<FollowUpSchedulerProps> = ({
   onSave,
 }) => {
   const today = toDateOnly();
-  const initial =
-    patient.nextAppointmentDate && /^\d{4}-\d{2}-\d{2}/.test(patient.nextAppointmentDate)
-      ? patient.nextAppointmentDate.slice(0, 10)
-      : '';
+  const initial = followUpDraftDate(patient.nextAppointmentDate, today);
   const [date, setDate] = useState(initial);
   const [savedFlash, setSavedFlash] = useState(false);
 
@@ -39,7 +37,7 @@ export const FollowUpScheduler: React.FC<FollowUpSchedulerProps> = ({
   );
 
   const handleSave = (value: string) => {
-    if (readOnly || !value) return;
+    if (readOnly || !value || value < today) return;
     setDate(value);
     onSave(value);
     setSavedFlash(true);
@@ -109,7 +107,7 @@ export const FollowUpScheduler: React.FC<FollowUpSchedulerProps> = ({
 
       {patient.nextAppointmentDate && (
         <p className="mt-2 text-[11px] text-slate-500">
-          Current:{' '}
+          {initial ? 'Current' : 'Previous date has passed'}:{' '}
           <span className="font-semibold text-slate-800">
             {patient.nextAppointmentDate}
           </span>

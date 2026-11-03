@@ -1,44 +1,47 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarDays,
   CalendarPlus,
-  CheckCircle2,
-  Clock,
-  FlaskConical,
-  IndianRupee,
-  PlayCircle,
   Plus,
-  Receipt,
-  Stethoscope,
-  X,
-  Pill,
-  Star,
-  TrendingUp,
-  ShieldCheck,
-  Activity,
 } from 'lucide-react';
-import { formatPaiseToInr } from '../../domain/financials';
 import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import {
   ClinicDoctorOption,
   ClinicRole,
   OPERATORY_CHAIRS,
 } from '../Auth/DoctorAuthModal';
-import { buildAppointmentReminderMessage } from '../../lib/appointmentReminders';
+import { buildAppointmentReminderMessage, patientGreetingName } from '../../lib/appointmentReminders';
 import { filterPatientsForViewer, filterQueueForViewer } from '../../lib/doctorScope';
 import { emitAppointmentReminder } from '../../lib/integrations/emit';
 import { DayChairCalendar } from '../Schedule/DayChairCalendar';
+import { MonthBook } from '../Schedule/MonthBook';
 import { ClinicStaffOption, listDemoStaff, treatingStaff } from '../../lib/clinicAuth';
 import {
   buildFollowUpQueue,
   followUpWhatsAppMessage,
+  omitPatientsOnBook,
+  nextVisitLabel,
+  toDateOnly,
   type FollowUpStatus,
 } from '../../domain/followUp';
+import { visitDate } from '../../domain/monthBook';
 import {
   loadConsultantSchedule,
-  nextAvailableDayLabel,
 } from '../../lib/consultantSchedule';
 import { sumOpenDuesPaise } from '../../lib/duesRepository';
-import { countPendingLabSlips } from '../../lib/labOrderRepository';
+
+import { WalkInModal, type WalkInPatientDraft } from './modals/WalkInModal';
+import { BookAppointmentModal, type BookAppointmentDraft } from './modals/BookAppointmentModal';
+import { SeatPatientModal, type SeatPatientDraft } from './modals/SeatPatientModal';
+import { PhoneReuseModal, type PhoneReusePromptData } from './modals/PhoneReuseModal';
+import { FloorActivitySidebar, type ChairOccupancySlot } from './FloorActivitySidebar';
+import { FloorOverviewStats } from './FloorOverviewStats';
+import { OperatoryChairsGrid } from './OperatoryChairsGrid';
+import { PatientTrackerBoard } from './PatientTrackerBoard';
+
+import { Patient } from '../../domain/types';
+
+export type { WalkInPatientDraft, ChairOccupancySlot };
 
 type HomeViewMode = 'QUEUE' | 'CALENDAR';
 
@@ -48,7 +51,13 @@ export type QueueAppointmentStatus =
   | 'CONFIRMED'
   | 'COMPLETED';
 
-export type QueueFilterTab = 'ALL' | 'WAITING_IN_LOBBY' | 'IN_CHAIR' | 'COMPLETED';
+export type QueueFilterTab =
+  | 'NOW'
+  | 'ALL'
+  | 'CONFIRMED'
+  | 'WAITING_IN_LOBBY'
+  | 'IN_CHAIR'
+  | 'COMPLETED';
 
 export interface HomeQueueAppointment {
   id: string;
@@ -59,6 +68,8 @@ export interface HomeQueueAppointment {
   gender: 'M' | 'F' | 'OTHER';
   phone: string;
   scheduledTime: string;
+  /** YYYY-MM-DD. Missing means today, so the existing day book stays on the floor. */
+  scheduledDate?: string;
   chiefComplaint: string;
   status: QueueAppointmentStatus;
   assignedDoctor: string;
@@ -66,96 +77,6 @@ export interface HomeQueueAppointment {
   chairLabel: string;
   expectedFeePaise: number;
 }
-
-export interface WalkInPatientDraft {
-  fullName: string;
-  phone: string;
-  age: number;
-  gender: 'M' | 'F' | 'OTHER';
-  chiefComplaint: string;
-}
-
-export interface ChairOccupancySlot {
-  chairId: string;
-  label: string;
-  suiteName: string;
-  status: 'BUSY' | 'FREE_SANITIZED';
-  occupantName: string | null;
-  doctorName: string | null;
-}
-
-const INITIAL_QUEUE: HomeQueueAppointment[] = [
-  {
-    id: 'appt-001',
-    patientId: 'pat-001',
-    patientName: 'Rajesh Sharma',
-    age: 48,
-    gender: 'M',
-    phone: '+919845012345',
-    scheduledTime: '10:30 AM',
-    chiefComplaint: 'Severe Molar Pain (#16)',
-    status: 'IN_CHAIR',
-    assignedDoctor: 'Dr. Vikram Rao, MDS',
-    chairLabel: 'Chair 1',
-    expectedFeePaise: 850000,
-  },
-  {
-    id: 'appt-002',
-    patientId: 'pat-002',
-    patientName: 'Priya Sundaram',
-    age: 34,
-    gender: 'F',
-    phone: '+919731298765',
-    scheduledTime: '11:30 AM',
-    chiefComplaint: 'E.max Crown Trial (#21)',
-    status: 'WAITING_IN_LOBBY',
-    assignedDoctor: 'Dr. Ananya Iyer, BDS',
-    chairLabel: 'Chair 2',
-    expectedFeePaise: 280000,
-  },
-  {
-    id: 'appt-003',
-    patientId: 'pat-003',
-    patientName: 'Master Aarav Patel',
-    age: 8,
-    gender: 'M',
-    phone: '+919535001122',
-    scheduledTime: '12:15 PM',
-    chiefComplaint: 'Pediatric Space Maintainer',
-    status: 'WAITING_IN_LOBBY',
-    assignedDoctor: 'Dr. Ananya Iyer, BDS',
-    chairLabel: 'Chair 2',
-    expectedFeePaise: 500000,
-  },
-  {
-    id: 'appt-004',
-    patientId: 'pat-004',
-    patientName: 'Sunita Devi',
-    age: 56,
-    gender: 'F',
-    phone: '+919886644221',
-    scheduledTime: '02:30 PM',
-    chiefComplaint: 'Implant Surgical Guide Consultation',
-    status: 'CONFIRMED',
-    assignedDoctor: 'Dr. Priya Sharma, MDS',
-    chairLabel: 'Chair 1',
-    expectedFeePaise: 150000,
-  },
-  {
-    id: 'appt-005',
-    patientId: null,
-    patientName: 'Rohan Kulkarni',
-    age: 29,
-    gender: 'M',
-    phone: '+919611223344',
-    scheduledTime: '09:30 AM',
-    chiefComplaint: 'Post-Op Suture Removal',
-    status: 'COMPLETED',
-    assignedDoctor: 'Dr. Vikram Rao, MDS',
-    chairLabel: 'Chair 3',
-    expectedFeePaise: 80000,
-  },
-];
 
 const STATUS_STYLES: Record<
   QueueAppointmentStatus,
@@ -179,7 +100,7 @@ const STATUS_STYLES: Record<
   },
 };
 
-export interface AuraSmileHomeDashboardProps {
+interface AuraSmileHomeDashboardProps {
   clinicBranchLabel: string;
   clinicBrandName?: string;
   /** Live clinic id for integration emits (optional) */
@@ -204,9 +125,13 @@ export interface AuraSmileHomeDashboardProps {
     age: number;
     gender: 'M' | 'F' | 'OTHER';
   }>;
+  /** Full patient domain records for AI intelligence & clinical risk safeguards */
+  allPatients?: Patient[];
   /** When provided, Home uses this queue instead of demo seed */
   appointments?: HomeQueueAppointment[];
   onAppointmentsChange?: (next: HomeQueueAppointment[]) => void;
+  /** Saves the booked day onto the chart so Patients shows that date, not a placeholder. */
+  onScheduleFollowUp?: (patientId: string, nextDate: string) => void;
   onEnsurePatient: (draft: {
     idHint: string | null;
     fullName: string;
@@ -231,40 +156,8 @@ export interface AuraSmileHomeDashboardProps {
   googleReviewUrl?: string;
 }
 
-function buildGmbReviewWhatsApp(
-  patientName: string,
-  doctorName: string,
-  clinicBrandName: string,
-  googleReviewUrl?: string
-): string {
-  const first = patientName.split(/\s+/)[0] ?? patientName;
-  const link = googleReviewUrl || 'https://maps.google.com';
-  return `Namaste ${first} ji,\n\nThank you for visiting ${clinicBrandName} today! If Dr. ${doctorName} and our team took gentle care of your smile, could you please take 10 seconds to share your review on Google? It means the world to our doctors:\n\n⭐ ${link}\n\n— Care Team, ${clinicBrandName}`;
-}
-
-function buildStatusWhatsApp(
-  appt: HomeQueueAppointment,
-  clinicBrandName: string,
-  clinicBranchLabel: string
-): string {
-  const first = appt.patientName.split(/\s+/)[0] ?? appt.patientName;
-  if (appt.status === 'WAITING_IN_LOBBY') {
-    return `Namaste ${first} ji,\n\nYou are checked in at ${clinicBrandName}. We will attend to you shortly.\n\n— Front Desk`;
-  }
-  if (appt.status === 'IN_CHAIR') {
-    return `Namaste ${first} ji,\n\nYou are currently with ${appt.assignedDoctor} at ${clinicBrandName}. Please let our team know if you need anything.\n\n— Care Team`;
-  }
-  if (appt.status === 'COMPLETED') {
-    return `Namaste ${first} ji,\n\nThank you for visiting ${clinicBrandName} today (${appt.chiefComplaint}). Post-care instructions and digital receipts are on WhatsApp — reply if you need anything.\n\n— Care Team`;
-  }
-  return buildAppointmentReminderMessage({
-    patientFirstName: first,
-    clinicName: clinicBrandName,
-    branchLabel: clinicBranchLabel,
-    scheduledTime: appt.scheduledTime,
-    chiefComplaint: appt.chiefComplaint,
-    doctorName: appt.assignedDoctor,
-  });
+function recordedSex(value: string | undefined): value is 'M' | 'F' | 'OTHER' {
+  return value === 'M' || value === 'F' || value === 'OTHER';
 }
 
 function waUrl(phone: string, message: string): string {
@@ -288,6 +181,7 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
   upcomingPatients = [],
   appointments,
   onAppointmentsChange,
+  onScheduleFollowUp,
   onEnsurePatient,
   onCallToChair,
   onOpenBilling,
@@ -295,8 +189,8 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
   walkInDisabled = false,
   googleReviewUrl,
 }) => {
-  const [localQueue, setLocalQueue] = useState<HomeQueueAppointment[]>(INITIAL_QUEUE);
-  const queue = appointments ?? localQueue;
+  const [localQueue, setLocalQueue] = useState<HomeQueueAppointment[]>([]);
+  const queue: HomeQueueAppointment[] = appointments ?? localQueue;
   const setQueue = (
     updater: HomeQueueAppointment[] | ((prev: HomeQueueAppointment[]) => HomeQueueAppointment[])
   ) => {
@@ -307,16 +201,32 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       setLocalQueue(next);
     }
   };
-  const [filter, setFilter] = useState<QueueFilterTab>('WAITING_IN_LOBBY');
   const [homeView, setHomeView] = useState<HomeViewMode>('QUEUE');
+  const [monthOpen, setMonthOpen] = useState(false);
+  const monthWrapRef = useRef<HTMLDivElement>(null);
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const [seatApptId, setSeatApptId] = useState<string | null>(null);
   const [dispatchFlash, setDispatchFlash] = useState<string | null>(null);
-  const [phoneReusePrompt, setPhoneReusePrompt] = useState<{
-    source: 'walkin' | 'book';
-    match: { id: string; fullName: string; phoneNumber: string };
-  } | null>(null);
+  const [remindedArrivalIds, setRemindedArrivalIds] = useState<string[]>([]);
+  const [phoneReusePrompt, setPhoneReusePrompt] = useState<PhoneReusePromptData | null>(null);
+
+  useEffect(() => {
+    if (!monthOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMonthOpen(false);
+    };
+    const onPointer = (event: MouseEvent) => {
+      if (monthWrapRef.current?.contains(event.target as Node)) return;
+      setMonthOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointer);
+    };
+  }, [monthOpen]);
 
   const treatingDoctors = useMemo(() => {
     const source = rosterDoctors?.length
@@ -341,7 +251,8 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
     return OPERATORY_CHAIRS.filter((c) => ids.includes(c.id));
   }, [availableChairs]);
 
-  const scopedQueue = useMemo(
+  const todayIso = toDateOnly();
+  const scopedBook = useMemo(
     () =>
       filterQueueForViewer(
         queue,
@@ -352,12 +263,16 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       ),
     [queue, activeDoctorName, viewerRole, activeMemberId, isClinicOwner]
   );
+  const scopedQueue = useMemo(
+    () => scopedBook.filter((appointment) => visitDate(appointment.scheduledDate, todayIso) === todayIso),
+    [scopedBook, todayIso]
+  );
 
   const [walkIn, setWalkIn] = useState<WalkInPatientDraft>({
     fullName: '',
     phone: '',
     age: 30,
-    gender: 'M',
+    gender: '',
     chiefComplaint: '',
   });
   const [walkInDoctor, setWalkInDoctor] = useState(defaultDoctorName);
@@ -366,19 +281,22 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
     () => OPERATORY_CHAIRS[2]?.label ?? 'Chair 3'
   );
 
-  const [bookDraft, setBookDraft] = useState({
+  const [bookDraft, setBookDraft] = useState<BookAppointmentDraft>({
     fullName: '',
     phone: '',
+    age: 0,
+    gender: '',
+    scheduledDate: toDateOnly(),
     scheduledTime: '04:00 PM',
     chiefComplaint: '',
     assignedDoctor: defaultDoctorName,
-    assignedMemberId: defaultMemberId as string | null,
+    assignedMemberId: defaultMemberId,
     chairLabel: 'TBD',
   });
 
-  const [seatDraft, setSeatDraft] = useState({
+  const [seatDraft, setSeatDraft] = useState<SeatPatientDraft>({
     doctorName: defaultDoctorName,
-    memberId: defaultMemberId as string | null,
+    memberId: defaultMemberId,
     chairLabel: branchChairs[0]?.label ?? 'Chair 1',
   });
 
@@ -386,6 +304,7 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
     ? scopedQueue.find((q) => q.id === seatApptId) ?? null
     : null;
   const counts = useMemo(() => {
+    const arriving = scopedQueue.filter((q) => q.status === 'CONFIRMED').length;
     const waiting = scopedQueue.filter((q) => q.status === 'WAITING_IN_LOBBY').length;
     const inChair = scopedQueue.filter((q) => q.status === 'IN_CHAIR').length;
     const completed = scopedQueue.filter((q) => q.status === 'COMPLETED').length;
@@ -394,6 +313,7 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       .reduce((sum, q) => sum + q.expectedFeePaise, 0);
     return {
       scheduled: scopedQueue.length,
+      arriving,
       waiting,
       inChair,
       completed,
@@ -401,11 +321,6 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       inChairPatient: scopedQueue.find((q) => q.status === 'IN_CHAIR') ?? null,
     };
   }, [scopedQueue]);
-
-  const filteredQueue = useMemo(() => {
-    if (filter === 'ALL') return scopedQueue;
-    return scopedQueue.filter((q) => q.status === filter);
-  }, [scopedQueue, filter]);
 
   const chairRadar: ChairOccupancySlot[] = useMemo(() => {
     const inChairRows = scopedQueue.filter((q) => q.status === 'IN_CHAIR');
@@ -433,45 +348,43 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
     );
   }, [scopedQueue, branchChairs]);
 
-  const handleDayStartReminders = async () => {
-    const todays = scopedQueue.filter((q) => q.status !== 'COMPLETED');
-    if (todays.length === 0) {
-      setDispatchFlash('No patients to remind');
-      window.setTimeout(() => setDispatchFlash(null), 2200);
+  const handleDayStartReminders = () => {
+    const arriving = scopedQueue.filter((q) => q.status === 'CONFIRMED');
+    const pending = arriving.filter((q) => !remindedArrivalIds.includes(q.id));
+    const next = pending[0];
+    if (!next) {
+      setDispatchFlash(
+        arriving.length === 0
+          ? 'No one left to remind — they are already here or finished'
+          : 'WhatsApp already opened for everyone still due to arrive'
+      );
+      window.setTimeout(() => setDispatchFlash(null), 3200);
       return;
     }
 
-    const lines = todays.map(
-      (a, i) =>
-        `${i + 1}. ${a.patientName} · ${a.phone} · ${a.scheduledTime} · ${a.chiefComplaint}`
-    );
-    const roster = `${clinicBrandName} day roster (${clinicBranchLabel})\nFor: ${activeDoctorName}\n\n${lines.join('\n')}\n\nOpen each patient WhatsApp from the queue card (green icon) — one chat at a time.`;
-
-    try {
-      await navigator.clipboard.writeText(roster);
-      setDispatchFlash(
-        `Copied ${todays.length} patients to clipboard — use each green WhatsApp icon (one tab)`
-      );
-    } catch {
-      setDispatchFlash(`Ready: tap green WhatsApp on each patient card (${todays.length})`);
-    }
-
-    const first = todays.find((q) => q.status !== 'IN_CHAIR') ?? todays[0];
-    const firstName = first.patientName.split(/\s+/)[0] ?? first.patientName;
+    const firstName = patientGreetingName(next.patientName);
     const msg = buildAppointmentReminderMessage({
       patientFirstName: firstName,
       clinicName: clinicBrandName,
       branchLabel: clinicBranchLabel,
-      scheduledTime: first.scheduledTime,
-      chiefComplaint: first.chiefComplaint,
-      doctorName: first.assignedDoctor,
+      scheduledTime: next.scheduledTime,
+      chiefComplaint: next.chiefComplaint,
+      doctorName: next.assignedDoctor,
     });
-    window.open(waUrl(first.phone, msg), '_blank', 'noopener,noreferrer');
+    window.open(waUrl(next.phone, msg), '_blank', 'noopener,noreferrer');
+    setRemindedArrivalIds((ids) => (ids.includes(next.id) ? ids : [...ids, next.id]));
+
+    const left = pending.length - 1;
+    setDispatchFlash(
+      left === 0
+        ? `WhatsApp opened for ${firstName}. That was the last arrival reminder.`
+        : `WhatsApp opened for ${firstName}. ${left} still to remind — tap again.`
+    );
 
     void emitAppointmentReminder(clinicDbId || 'local', {
-      count: todays.length,
-      appointment_ids: todays.map((a) => a.id),
-      opened_appointment_id: first.id,
+      count: 1,
+      appointment_ids: [next.id],
+      opened_appointment_id: next.id,
       branch_label: clinicBranchLabel,
       channel: 'whatsapp',
     });
@@ -548,6 +461,22 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       activeMemberId
     );
     onCallToChair(patientId);
+  };
+
+  const handleSeatNextWaitingToChair = (chairLabel: string) => {
+    const nextWaiting = queue.find((q) => q.status === 'WAITING_IN_LOBBY');
+    if (!nextWaiting) return;
+    if (isDesk) {
+      setSeatDraft({
+        doctorName: nextWaiting.assignedDoctor || defaultDoctorName,
+        memberId: nextWaiting.assignedMemberId || defaultMemberId,
+        chairLabel,
+      });
+      setSeatApptId(nextWaiting.id);
+      return;
+    }
+    const pid = applySeatToQueue(nextWaiting, activeDoctorName, chairLabel, activeMemberId);
+    onCallToChair(pid);
   };
 
   const handleCheckOutPatient = (appt: HomeQueueAppointment) => {
@@ -629,6 +558,11 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
   };
 
   const commitWalkIn = (opts: { idHint: string | null; confirmReuse?: boolean }) => {
+    const known = opts.idHint
+      ? upcomingPatients.find((patient) => patient.id === opts.idHint)
+      : undefined;
+    const gender = recordedSex(walkIn.gender) ? walkIn.gender : known?.gender;
+    if (!recordedSex(gender)) return;
     const doctorName = isDesk ? walkInDoctor : activeDoctorName;
     const memberId = isDesk ? walkInMemberId : activeMemberId;
     const chairLabel = isDesk ? walkInChair : firstFreeChairLabel;
@@ -637,7 +571,7 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       idHint: opts.idHint,
       fullName: walkIn.fullName.trim(),
       age: walkIn.age,
-      gender: walkIn.gender,
+      gender,
       phone: walkIn.phone.trim(),
       chiefComplaint: walkIn.chiefComplaint.trim() || 'Walk-in consultation',
       assignedDoctor: doctorName,
@@ -645,13 +579,18 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       chairLabel,
       confirmReuse: opts.confirmReuse,
     });
+    if (!patientId) {
+      setDispatchFlash('Walk-in was not registered. Check the note above and try again.');
+      window.setTimeout(() => setDispatchFlash(null), 4000);
+      return;
+    }
 
     const newAppt: HomeQueueAppointment = {
       id: onAppointmentsChange ? crypto.randomUUID() : `appt-walkin-${Date.now()}`,
       patientId,
       patientName: walkIn.fullName.trim(),
       age: walkIn.age,
-      gender: walkIn.gender,
+      gender,
       phone: walkIn.phone.trim(),
       scheduledTime: 'Now',
       chiefComplaint: walkIn.chiefComplaint.trim() || 'Walk-in consultation',
@@ -665,18 +604,24 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
     setQueue((prev) => [newAppt, ...prev]);
     setPhoneReusePrompt(null);
     setWalkInOpen(false);
-    setWalkIn({ fullName: '', phone: '', age: 30, gender: 'M', chiefComplaint: '' });
+    setWalkIn({ fullName: '', phone: '', age: 30, gender: '', chiefComplaint: '' });
   };
 
   const commitBook = (opts: { idHint: string | null; confirmReuse?: boolean }) => {
+    const known = opts.idHint
+      ? upcomingPatients.find((patient) => patient.id === opts.idHint)
+      : undefined;
+    const gender = recordedSex(bookDraft.gender) ? bookDraft.gender : known?.gender;
+    const age = bookDraft.age >= 1 && bookDraft.age <= 120 ? bookDraft.age : known?.age ?? 0;
+    if (!recordedSex(gender) || age < 1) return;
     const doctorName = isDesk ? bookDraft.assignedDoctor : activeDoctorName;
     const memberId = isDesk ? bookDraft.assignedMemberId : activeMemberId;
 
     const patientId = onEnsurePatient({
       idHint: opts.idHint,
       fullName: bookDraft.fullName.trim(),
-      age: 30,
-      gender: 'M',
+      age,
+      gender,
       phone: bookDraft.phone.trim(),
       chiefComplaint: bookDraft.chiefComplaint.trim() || 'Scheduled consultation',
       assignedDoctor: doctorName,
@@ -684,14 +629,20 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       chairLabel: bookDraft.chairLabel || 'TBD',
       confirmReuse: opts.confirmReuse,
     });
+    if (!patientId) {
+      setDispatchFlash('Booking was not registered. Check the note above and try again.');
+      window.setTimeout(() => setDispatchFlash(null), 4000);
+      return;
+    }
 
     const newAppt: HomeQueueAppointment = {
       id: onAppointmentsChange ? crypto.randomUUID() : `appt-book-${Date.now()}`,
       patientId,
       patientName: bookDraft.fullName.trim(),
-      age: 30,
-      gender: 'M',
+      age,
+      gender,
       phone: bookDraft.phone.trim(),
+      scheduledDate: bookDraft.scheduledDate,
       scheduledTime: bookDraft.scheduledTime,
       chiefComplaint: bookDraft.chiefComplaint.trim() || 'Scheduled consultation',
       status: 'CONFIRMED',
@@ -702,11 +653,15 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
     };
 
     setQueue((prev) => [...prev, newAppt]);
+    onScheduleFollowUp?.(patientId, bookDraft.scheduledDate);
     setPhoneReusePrompt(null);
     setBookOpen(false);
     setBookDraft({
       fullName: '',
       phone: '',
+      age: 0,
+      gender: '',
+      scheduledDate: toDateOnly(),
       scheduledTime: '04:00 PM',
       chiefComplaint: '',
       assignedDoctor: defaultDoctorName,
@@ -727,6 +682,7 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       });
       return;
     }
+    if (!recordedSex(walkIn.gender)) return;
 
     commitWalkIn({ idHint: null });
   };
@@ -743,6 +699,7 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       });
       return;
     }
+    if (!recordedSex(bookDraft.gender) || bookDraft.age < 1 || bookDraft.age > 120 || !bookDraft.scheduledDate) return;
 
     commitBook({ idHint: null });
   };
@@ -760,13 +717,6 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
     if (phoneReusePrompt.source === 'walkin') commitWalkIn(opts);
     else commitBook(opts);
   };
-
-  const filterTabs: { id: QueueFilterTab; label: string; count: number }[] = [
-    { id: 'ALL', label: 'All', count: counts.scheduled },
-    { id: 'WAITING_IN_LOBBY', label: 'Waiting in Lobby', count: counts.waiting },
-    { id: 'IN_CHAIR', label: 'In Chair', count: counts.inChair },
-    { id: 'COMPLETED', label: 'Completed', count: counts.completed },
-  ];
 
   const recallList = useMemo(() => {
     const scoped = filterPatientsForViewer(
@@ -790,13 +740,20 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
     return 'border-teal-200 bg-teal-50 text-teal-800';
   };
 
-  const ownerTodayRevenuePaise = useMemo(
+  const recallsStillToCall = useMemo(
     () =>
-      scopedQueue
-        .filter((a) => a.status === 'COMPLETED')
-        .reduce((s, a) => s + a.expectedFeePaise, 0),
-    [scopedQueue]
+      omitPatientsOnBook(
+        recallList,
+        scopedQueue.flatMap((visit) => (visit.patientId ? [visit.patientId] : []))
+      ),
+    [recallList, scopedQueue]
   );
+  const overdueFollowUps = recallsStillToCall.filter((item) => item.status === 'OVERDUE');
+  const urgentQueueRows = scopedQueue.filter(
+    (appointment) =>
+      appointment.status === 'WAITING_IN_LOBBY' || appointment.status === 'CONFIRMED'
+  );
+  const needsActionCount = urgentQueueRows.length + overdueFollowUps.length;
   const ownerOutstandingPaise = useMemo(() => {
     const fromDues = sumOpenDuesPaise(clinicDbId);
     if (fromDues > 0) return fromDues;
@@ -809,177 +766,145 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
       )
       .reduce((s, a) => s + a.expectedFeePaise, 0);
   }, [scopedQueue, clinicDbId]);
-  const ownerConsultantsToday = useMemo(() => {
-    const names = new Set(
-      scopedQueue
-        .map((a) => a.assignedDoctor)
-        .filter((n) => n && n !== activeDoctorName)
-    );
-    return names.size;
-  }, [scopedQueue, activeDoctorName]);
+
   const scheduleMap = useMemo(
     () => loadConsultantSchedule(clinicDbId),
     [clinicDbId]
   );
-  const [openLabSlips, setOpenLabSlips] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    void countPendingLabSlips(clinicDbId ?? null).then((n) => {
-      if (!cancelled) setOpenLabSlips(n);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [clinicDbId]);
 
   return (
     <div className="space-y-4">
-      {isClinicOwner && (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
-            <div className="flex items-center gap-2">
-              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-teal-50 text-teal-700 border border-teal-200 shadow-2xs">
-                <Activity className="h-3.5 w-3.5" />
-              </span>
-              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-800">
-                Clinic Executive Cockpit · Live Floor Analytics
+      <FloorOverviewStats
+        isClinicOwner={isClinicOwner}
+        googleReviewUrl={googleReviewUrl}
+        ownerOutstandingPaise={ownerOutstandingPaise}
+        scopedQueueLength={scopedQueue.length}
+        counts={counts}
+      />
+
+      {upcomingPatients.length > 0 && (
+        <section aria-label="Patients on file" className="rounded-lg border border-slate-200 bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-3 py-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">On file</h2>
+              <p className="text-[11px] text-slate-500">
+                {upcomingPatients.length} chart{upcomingPatients.length === 1 ? '' : 's'}. A name joins the book only when a visit is booked for that day.
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[11px] text-slate-500 font-medium">
-              <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Sync Active
-              </span>
-              {googleReviewUrl && (
-                <a
-                  href={googleReviewUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200 motion-colors"
-                >
-                  <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                  GMB 5-Star Booster Active
-                </a>
-              )}
-            </div>
           </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {/* Card 1: Revenue Collected */}
-            <div className="group relative rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 p-4 shadow-xs transition-all hover:shadow-md hover:border-teal-300">
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-xs font-semibold text-slate-600">Collected Today</span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-50 text-teal-700 border border-teal-100">
-                  <IndianRupee className="h-3.5 w-3.5" />
-                </span>
-              </div>
-              <div className="mt-2 text-2xl font-black text-slate-900 font-mono tracking-tight">
-                {formatPaiseToInr(ownerTodayRevenuePaise, false)}
-              </div>
-              <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="text-emerald-700 font-semibold inline-flex items-center gap-0.5">
-                  <TrendingUp className="h-3 w-3" /> Real-time settled
-                </span>
-                <span className="text-slate-400 font-mono text-[10px]">Zero leak</span>
-              </div>
-            </div>
-
-            {/* Card 2: Pending Receivables / Dues */}
-            <div className="group relative rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 p-4 shadow-xs transition-all hover:shadow-md hover:border-amber-300">
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-xs font-semibold text-slate-600">Pending Receivables</span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-700 border border-amber-100">
-                  <Clock className="h-3.5 w-3.5" />
-                </span>
-              </div>
-              <div className="mt-2 text-2xl font-black text-slate-900 font-mono tracking-tight">
-                {formatPaiseToInr(ownerOutstandingPaise, false)}
-              </div>
-              <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="text-amber-800 font-semibold">Active chair pipeline</span>
-                <span className="text-slate-400 font-mono text-[10px]">Auto-tracked</span>
-              </div>
-            </div>
-
-            {/* Card 3: Operatory Floor Load & Consultants */}
-            <div className="group relative rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 p-4 shadow-xs transition-all hover:shadow-md hover:border-teal-300">
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-xs font-semibold text-slate-600">Specialists & TDS Ledger</span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-50 text-teal-700 border border-teal-100">
-                  <Stethoscope className="h-3.5 w-3.5" />
-                </span>
-              </div>
-              <div className="mt-2 text-2xl font-black text-slate-900 font-mono tracking-tight">
-                {ownerConsultantsToday} <span className="text-xs font-normal text-slate-500 font-sans">visiting doctors</span>
-              </div>
-              <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="text-teal-700 font-semibold inline-flex items-center gap-1">
-                  <ShieldCheck className="h-3 w-3" /> Sec 194J 10% TDS
-                </span>
-                <span className="text-slate-400 font-mono text-[10px]">60/40 split</span>
-              </div>
-            </div>
-
-            {/* Card 4: Lab Slips & Clinical Quality */}
-            <div className="group relative rounded-2xl border border-slate-200/90 bg-gradient-to-br from-white to-slate-50/50 p-4 shadow-xs transition-all hover:shadow-md hover:border-blue-300">
-              <div className="flex items-center justify-between text-slate-500">
-                <span className="text-xs font-semibold text-slate-600">Lab Orders & Crown Trials</span>
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-700 border border-blue-100">
-                  <FlaskConical className="h-3.5 w-3.5" />
-                </span>
-              </div>
-              <div className="mt-2 text-2xl font-black text-slate-900 font-mono tracking-tight">
-                {openLabSlips} <span className="text-xs font-normal text-slate-500 font-sans">in fabrication</span>
-              </div>
-              <div className="mt-2 flex items-center justify-between text-[11px]">
-                <span className="text-blue-700 font-semibold">Zirconia / E.max slip tracking</span>
-                <span className="text-slate-400 font-mono text-[10px]">Zero delay</span>
-              </div>
-            </div>
-          </div>
+          <ul className="divide-y divide-slate-100">
+            {upcomingPatients.map((patient) => {
+              const nextVisit = nextVisitLabel(patient.nextAppointmentDate, todayIso);
+              return (
+                <li key={patient.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-slate-900">
+                      {patient.fullName}
+                      <span className="ml-2 font-medium text-slate-500">
+                        {patient.gender}, {patient.age} yrs
+                      </span>
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {patient.phoneNumber}
+                      {' · '}
+                      {nextVisit ? `Next visit ${nextVisit}` : 'No recall set'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => (isDesk && onOpenBilling ? onOpenBilling(patient.id) : onCallToChair(patient.id))}
+                    className="tactile-btn rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    {isDesk ? 'Bill' : 'Open chart'}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 
-      <div className="surface-card p-4">
-        <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-          {isDesk ? 'Clinic queue today' : 'Your patients today'}
-        </h2>
-        <p className="text-xs text-slate-500 mt-1">
-          {isDesk
-            ? 'Front desk — book, seat, WhatsApp. Clinical Treat is dentist-only.'
-            : `Showing only patients assigned to ${activeDoctorName.replace(/,.*/, '')}`}
-        </p>
-      </div>
-
-      {/* Compact status row — monochrome surgical */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-[var(--color-surface)] border border-slate-200 rounded-lg px-3 py-2.5">
-          <div className="text-[11px] text-slate-500">Today</div>
-          <div className="text-lg font-bold text-slate-900 font-mono">{counts.scheduled}</div>
-        </div>
-        <div className="bg-[var(--color-surface)] border border-slate-200 rounded-lg px-3 py-2.5">
-          <div className="text-[11px] text-slate-500">
-            In lobby <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-amber-600 align-middle" />
+      {(urgentQueueRows.length > 0 || overdueFollowUps.length > 0) && (
+        <section
+          aria-labelledby="today-needs-action"
+          className="rounded-lg border border-amber-200 bg-amber-50/70 p-3.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="today-needs-action" className="text-sm font-bold text-amber-950">
+                Needs action now
+              </h2>
+              <p className="mt-0.5 text-xs text-amber-900/75">
+                {needsActionCount} item{needsActionCount === 1 ? '' : 's'} before the next routine task.
+              </p>
+            </div>
+            <span className="text-[11px] font-semibold text-amber-800">Oldest first</span>
           </div>
-          <div className="text-lg font-bold text-slate-900 font-mono">{counts.waiting}</div>
-        </div>
-        <div className="bg-[var(--color-surface)] border border-slate-200 rounded-lg px-3 py-2.5">
-          <div className="text-[11px] text-slate-500">
-            In treatment <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-[var(--color-sage)] align-middle animate-pulse" />
+          <div className="mt-3 divide-y divide-amber-200/80 rounded-md border border-amber-200 bg-white">
+            {urgentQueueRows.slice(0, 3).map((appt) => (
+              <div
+                key={`action-${appt.id}`}
+                className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-slate-900">
+                    {appt.patientName}
+                    <span className="ml-2 font-mono font-medium text-slate-500">
+                      {appt.scheduledTime}
+                    </span>
+                  </p>
+                  <p className="truncate text-[11px] text-slate-500">
+                    {appt.status === 'CONFIRMED' ? 'Expected arrival' : 'Waiting in lobby'} · {appt.chiefComplaint}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handlePrimaryQueueAction(appt)}
+                  className="tactile-btn min-h-9 rounded-md bg-[var(--color-brand)] px-3 py-2 text-[11px] font-bold text-white hover:bg-[var(--color-brand-hover)]"
+                >
+                  {appt.status === 'CONFIRMED'
+                    ? isDesk
+                      ? 'Check in'
+                      : 'Start treatment'
+                    : isDesk
+                      ? 'Seat patient'
+                      : 'Start treatment'}
+                </button>
+              </div>
+            ))}
+            {overdueFollowUps.slice(0, Math.max(0, 3 - urgentQueueRows.length)).map((row) => (
+              <div
+                key={`overdue-${row.patient.id}`}
+                className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-slate-900">{row.patient.fullName}</p>
+                  <p className="truncate text-[11px] text-rose-700">
+                    Follow-up overdue · {row.nextDate}
+                  </p>
+                </div>
+                <a
+                  href={waUrl(
+                    row.patient.phoneNumber,
+                    followUpWhatsAppMessage({
+                      patientFirstName: patientGreetingName(row.patient.fullName),
+                      clinicName: clinicBrandName,
+                      nextDate: row.nextDate ?? '',
+                      doctorName: row.patient.assignedDoctorName,
+                      branchLabel: clinicBranchLabel,
+                    })
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="tactile-btn inline-flex min-h-9 items-center rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+                >
+                  Message patient
+                </a>
+              </div>
+            ))}
           </div>
-          <div className="text-lg font-bold text-slate-900 font-mono truncate">
-            {counts.inChairPatient ? counts.inChairPatient.patientName.split(' ')[0] : '—'}
-          </div>
-        </div>
-        <div className="bg-[var(--color-surface)] border border-slate-200 rounded-lg px-3 py-2.5">
-          <div className="text-[11px] text-slate-500 flex items-center gap-1">
-            <IndianRupee className="w-3 h-3" /> Collect today
-          </div>
-          <div className="text-lg font-bold text-slate-900 font-mono">
-            {formatPaiseToInr(counts.collectionsPaise, false)}
-          </div>
-        </div>
-      </div>
+        </section>
+      )}
 
       {/* Quick Actions */}
       <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap items-center gap-2">
@@ -999,7 +924,7 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
           className="tactile-btn inline-flex items-center gap-1.5 text-sm font-semibold px-3.5 py-2.5 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition-colors"
         >
           <WhatsAppIcon className="w-4 h-4" />
-          WhatsApp reminders
+          Remind arrivals
         </button>
         <button
           type="button"
@@ -1009,690 +934,175 @@ export const AuraSmileHomeDashboard: React.FC<AuraSmileHomeDashboardProps> = ({
           <CalendarPlus className="w-4 h-4" />
           Book slot
         </button>
-        <div className="ml-auto inline-flex rounded-md border border-slate-200 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setHomeView('QUEUE')}
-            className={`tactile-btn text-xs font-semibold px-3 py-2 ${
-              homeView === 'QUEUE'
-                ? 'bg-teal-50 text-teal-800'
-                : 'bg-white text-slate-500 hover:bg-slate-50'
-            }`}
-          >
-            Queue
-          </button>
-          <button
-            type="button"
-            onClick={() => setHomeView('CALENDAR')}
-            className={`tactile-btn text-xs font-semibold px-3 py-2 border-l border-slate-200 ${
-              homeView === 'CALENDAR'
-                ? 'bg-teal-50 text-teal-800'
-                : 'bg-white text-slate-500 hover:bg-slate-50'
-            }`}
-          >
-            Chair calendar
-          </button>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="relative z-20" ref={monthWrapRef}>
+            <button
+              type="button"
+              aria-expanded={monthOpen}
+              aria-haspopup="dialog"
+              onClick={() => setMonthOpen((open) => !open)}
+              className={`tactile-btn inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold ${
+                monthOpen
+                  ? 'border-[var(--color-brand)] bg-teal-50 text-slate-900'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <CalendarDays className="h-3.5 w-3.5" />
+              Month
+            </button>
+            {monthOpen && (
+              <div
+                role="dialog"
+                aria-label="Month book"
+                className="month-pop absolute right-0 top-full z-30 mt-1.5 shadow-lg shadow-slate-900/10"
+              >
+                <MonthBook
+                  appointments={scopedBook}
+                  todayIso={todayIso}
+                  onPickDate={(iso) => {
+                    setBookDraft((current) => ({ ...current, scheduledDate: iso }));
+                    setMonthOpen(false);
+                    setBookOpen(true);
+                  }}
+                />
+              </div>
+            )}
+          </div>
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50/80 p-0.5 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setHomeView('QUEUE')}
+              className={`tactile-btn text-xs font-semibold px-3 py-1.5 rounded-md transition-all ${
+                homeView === 'QUEUE'
+                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80 font-bold'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Queue ({counts.scheduled})
+            </button>
+            <button
+              type="button"
+              onClick={() => setHomeView('CALENDAR')}
+              className={`tactile-btn text-xs font-semibold px-3 py-1.5 rounded-md transition-all ${
+                homeView === 'CALENDAR'
+                  ? 'bg-white text-slate-900 shadow-2xs border border-slate-200/80 font-bold'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Chair calendar
+            </button>
+          </div>
         </div>
         {dispatchFlash && (
-          <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded">
+          <span
+            role="status"
+            className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded"
+          >
             {dispatchFlash}
           </span>
         )}
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_240px] gap-4">
-        {/* Queue Board or Chair Calendar */}
-        <div className="space-y-3">
-          {homeView === 'CALENDAR' ? (
-            <DayChairCalendar
-              appointments={scopedQueue}
-              chairLabels={branchChairs.map((c) => c.label)}
-              filterDoctorName={isDesk || isClinicOwner ? null : activeDoctorName}
-              title={isDesk || isClinicOwner ? 'All doctors · shared chairs today' : 'Your chair schedule today'}
-            />
-          ) : (
-            <>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {filterTabs.map((tab) => {
-              const active = filter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilter(tab.id)}
-                  className={`tactile-btn text-[11px] font-semibold px-2.5 py-1.5 rounded-md border transition-all ${
-                    active
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  {tab.label} ({tab.count})
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-2.5">
-            {filteredQueue.map((appt) => {
-              const status = STATUS_STYLES[appt.status];
-              const genderLabel = appt.gender === 'M' ? 'M' : appt.gender === 'F' ? 'F' : 'O';
-              return (
-                <article
-                  key={appt.id}
-                  className="bg-white border border-slate-200 rounded-lg p-3.5 hover:border-slate-300 hover:-translate-y-0.5 transition-all duration-150"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <span className="text-xs font-mono font-semibold text-slate-500">
-                          {appt.scheduledTime}
-                        </span>
-                        <h3 className="text-sm font-bold text-slate-900">
-                          {appt.patientName}{' '}
-                          <span className="font-medium text-slate-500">
-                            ({appt.age}y/{genderLabel})
-                          </span>
-                        </h3>
-                        <span
-                          className={`text-[10px] font-semibold border px-1.5 py-0.5 rounded ${status.className}`}
-                        >
-                          {status.label}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-700 mb-1.5">{appt.chiefComplaint}</p>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                        <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                          <Stethoscope className="w-3 h-3 text-teal-600" />
-                          {appt.assignedDoctor}
-                        </span>
-                        <span className="font-mono text-emerald-700 font-semibold">
-                          Est. {formatPaiseToInr(appt.expectedFeePaise, false)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {(appt.status === 'WAITING_IN_LOBBY' || appt.status === 'CONFIRMED') && (
-                        <button
-                          type="button"
-                          onClick={() => handlePrimaryQueueAction(appt)}
-                          className="tactile-btn inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-lg bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)] transition-all shadow-xs"
-                        >
-                          <PlayCircle className="w-4 h-4" />
-                          {isDesk ? 'Seat Patient' : 'Start Treatment'}
-                        </button>
-                      )}
-
-                      {appt.status === 'IN_CHAIR' && (
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenChart(appt)}
-                            className="tactile-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 hover:bg-teal-100 transition-colors"
-                            title="Open dental odontogram chart"
-                          >
-                            <Stethoscope className="w-3.5 h-3.5 text-teal-600" />
-                            Teeth Chart
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleCheckOutPatient(appt)}
-                            className="tactile-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs"
-                            title="Complete treatment and issue bill"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Check Out & Bill
-                          </button>
-                          {onOpenPrescription && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenRx(appt)}
-                              className="tactile-btn inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"
-                              title="Write prescription (Rx)"
-                            >
-                              <Pill className="w-3.5 h-3.5 text-teal-600" />
-                              Rx
-                            </button>
-                          )}
-                        </div>
-                      )}
-
-                      {appt.status === 'COMPLETED' && (
-                        <div className="flex items-center gap-1.5">
-                          {onOpenBilling && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenBillOnly(appt)}
-                              className="tactile-btn inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                              title="View receipt"
-                            >
-                              <Receipt className="w-3.5 h-3.5 text-slate-500" />
-                              Receipt
-                            </button>
-                          )}
-                          {onOpenPrescription && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenRx(appt)}
-                              className="tactile-btn inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"
-                              title="View prescription (Rx)"
-                            >
-                              <Pill className="w-3.5 h-3.5 text-teal-600" />
-                              Rx
-                            </button>
-                          )}
-                          <a
-                            href={waUrl(
-                              appt.phone,
-                              buildGmbReviewWhatsApp(
-                                appt.patientName,
-                                appt.assignedDoctor,
-                                clinicBrandName,
-                                googleReviewUrl
-                              )
-                            )}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="tactile-btn inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition-colors"
-                            title="Send 5-Star Google Review request on WhatsApp"
-                          >
-                            <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-                            Review
-                          </a>
-                        </div>
-                      )}
-
-                      <a
-                        href={waUrl(appt.phone, buildStatusWhatsApp(appt, clinicBrandName, clinicBranchLabel))}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="tactile-btn inline-flex items-center justify-center w-8 h-8 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
-                        title="Send WhatsApp update"
-                      >
-                        <WhatsAppIcon className="w-3.5 h-3.5" />
-                      </a>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-
-            {filteredQueue.length === 0 && (
-              <div className="text-center text-xs text-slate-400 py-10 border border-dashed border-slate-200 rounded-lg bg-white">
-                No appointments in this filter
-              </div>
-            )}
-          </div>
-            </>
-          )}
-        </div>
-
-        {/* Operatory Floor Activity */}
-        <aside className="space-y-3 h-fit">
-          <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-            <h3 className="text-xs font-bold text-slate-800 mb-3">Operatory Floor Activity</h3>
-            <div className="space-y-2.5">
-              {chairRadar.map((chair) => {
-                const busy = chair.status === 'BUSY';
-                return (
-                  <div
-                    key={chair.chairId}
-                    className={`rounded-lg border p-3 transition-colors ${
-                      busy
-                        ? 'border-emerald-200 bg-emerald-50/60'
-                        : 'border-slate-200 bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-xs font-bold text-slate-900">{chair.label}</span>
-                      <span
-                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
-                          busy
-                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                            : 'bg-white text-slate-600 border-slate-200'
-                        }`}
-                      >
-                        {busy ? 'Busy' : 'Free / Sanitized'}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500">{chair.suiteName}</p>
-                    <p className="text-[11px] font-medium text-slate-700 mt-1 truncate">
-                      {busy ? chair.occupantName : 'Ready for next patient'}
-                    </p>
-                    {busy && chair.doctorName && (
-                      <p className="text-[10px] text-teal-700 mt-0.5 truncate">
-                        with {chair.doctorName.replace(/,.*/, '')}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Follow-up / recall queue from patient.nextAppointmentDate */}
-          <div className="bg-white border border-slate-200 rounded-lg p-3.5">
-            <h3 className="text-xs font-bold text-slate-800 mb-1">Follow-ups</h3>
-            <p className="text-[10px] text-slate-500 mb-3">
-              Overdue first — call or WhatsApp to confirm. Set dates from Treat → Bill.
-            </p>
-            <div className="space-y-2 max-h-72 overflow-y-auto">
-              {recallList.length === 0 && (
-                <p className="text-[11px] text-slate-400 py-4 text-center">
-                  No follow-ups scheduled
-                </p>
-              )}
-              {recallList.map((row) => {
-                const p = row.patient;
-                const first = p.fullName.split(/\s+/)[0] ?? p.fullName;
-                const nextLabel = row.nextDate || p.nextAppointmentDate || '';
-                const msg = followUpWhatsAppMessage({
-                  patientFirstName: first,
-                  clinicName: clinicBrandName,
-                  nextDate: nextLabel,
-                  doctorName: p.assignedDoctorName,
-                  branchLabel: clinicBranchLabel,
-                });
-                return (
-                  <div
-                    key={p.id}
-                    className="rounded-lg border border-slate-200 p-2.5 hover:border-slate-300 transition-colors"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="text-xs font-bold text-slate-900 truncate">
-                        {p.fullName}
-                      </div>
-                      <span
-                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${followUpStatusClass(
-                          row.status
-                        )}`}
-                      >
-                        {followUpStatusLabel(row.status)}
-                      </span>
-                    </div>
-                    <div className="text-[10px] font-mono text-teal-700 mt-0.5">
-                      {nextLabel}
-                      {row.daysUntil != null && row.daysUntil < 0
-                        ? ` · ${Math.abs(row.daysUntil)}d late`
-                        : row.daysUntil != null && row.daysUntil > 0
-                          ? ` · in ${row.daysUntil}d`
-                          : ''}
-                    </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 truncate">
-                      {p.assignedDoctorName}
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-2">
-                      <a
-                        href={`tel:${p.phoneNumber}`}
-                        className="tactile-btn flex-1 text-center text-[10px] font-semibold py-1.5 rounded border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      >
-                        Call
-                      </a>
-                      <a
-                        href={waUrl(p.phoneNumber, msg)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="tactile-btn flex-1 inline-flex items-center justify-center gap-1 text-center text-[10px] font-semibold py-1.5 rounded border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-                      >
-                        <WhatsAppIcon className="w-3 h-3" />
-                        WhatsApp
-                      </a>
-                      {!isDesk && (
-                        <button
-                          type="button"
-                          onClick={() => onCallToChair(p.id)}
-                          className="tactile-btn text-[10px] font-semibold px-2 py-1.5 rounded bg-teal-600 text-white hover:bg-teal-700"
-                          title="Open chairside chart"
-                        >
-                          Treat
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </aside>
-      </div>
-
-      {/* Walk-in Modal */}
-      {walkInOpen && (
-        <div className="fixed inset-0 z-[85] flex items-center justify-center p-4">
-          <button
-            type="button"
-            className="absolute inset-0 bg-slate-900/40"
-            aria-label="Close walk-in modal"
-            onClick={() => setWalkInOpen(false)}
-          />
-          <form
-            onSubmit={submitWalkIn}
-            className="relative w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-xl p-5 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">New Walk-In Patient</h3>
-              <button type="button" onClick={() => setWalkInOpen(false)} className="p-1 text-slate-400 hover:text-slate-700">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-[11px] text-slate-500">15-second intake — Name, Mobile, Age/Gender, Chief Complaint</p>
-            <input
-              required
-              value={walkIn.fullName}
-              onChange={(e) => setWalkIn({ ...walkIn, fullName: e.target.value })}
-              placeholder="Full name"
-              className="w-full text-sm border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-            <input
-              required
-              value={walkIn.phone}
-              onChange={(e) => setWalkIn({ ...walkIn, phone: e.target.value })}
-              placeholder="Mobile (+91…)"
-              className="w-full text-sm border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="number"
-                min={1}
-                max={120}
-                value={walkIn.age}
-                onChange={(e) => setWalkIn({ ...walkIn, age: Number(e.target.value) || 0 })}
-                placeholder="Age"
-                className="w-full text-sm border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+          {/* Queue Board or Chair Calendar */}
+          <div className="space-y-3">
+            {homeView === 'CALENDAR' ? (
+              <DayChairCalendar
+                appointments={scopedQueue}
+                chairLabels={branchChairs.map((c) => c.label)}
+                filterDoctorName={isDesk || isClinicOwner ? null : activeDoctorName}
+                title={isDesk || isClinicOwner ? 'All doctors · shared chairs today' : 'Your chair schedule today'}
               />
-              <select
-                value={walkIn.gender}
-                onChange={(e) =>
-                  setWalkIn({ ...walkIn, gender: e.target.value as WalkInPatientDraft['gender'] })
-                }
-                className="w-full text-sm border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-              >
-                <option value="M">Male</option>
-                <option value="F">Female</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </div>
-            <input
-              value={walkIn.chiefComplaint}
-              onChange={(e) => setWalkIn({ ...walkIn, chiefComplaint: e.target.value })}
-              placeholder="Chief complaint"
-              className="w-full text-sm border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-            {isDesk && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <select
-                  aria-label="Assign treating doctor"
-                  value={walkInDoctor}
-                  onChange={(e) => {
-                    const doc = treatingDoctors.find((d) => d.displayName === e.target.value);
-                    setWalkInDoctor(e.target.value);
-                    setWalkInMemberId(doc?.memberId ?? null);
-                  }}
-                  className="w-full text-sm border border-slate-200 rounded-md px-3 py-2"
-                >
-                  {treatingDoctors.map((d) => {
-                    const key = d.memberId || d.displayName;
-                    const avail = nextAvailableDayLabel(scheduleMap[key]);
-                    return (
-                      <option key={d.id} value={d.displayName}>
-                        {d.displayName.replace(/,.*/, '')} · {d.specialty} ({avail})
-                      </option>
-                    );
-                  })}
-                </select>
-                <select
-                  aria-label="Preferred chair"
-                  value={walkInChair}
-                  onChange={(e) => setWalkInChair(e.target.value)}
-                  className="w-full text-sm border border-slate-200 rounded-md px-3 py-2"
-                >
-                  {branchChairs.map((c) => (
-                    <option key={c.id} value={c.label}>
-                      {c.label} · {c.suiteName}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            ) : (
+              <>
+                <PatientTrackerBoard
+                  appointments={scopedQueue}
+                  statusStyles={STATUS_STYLES}
+                  isDesk={isDesk}
+                  clinicBrandName={clinicBrandName}
+                  clinicBranchLabel={clinicBranchLabel}
+                  googleReviewUrl={googleReviewUrl}
+                  onPrimaryAction={handlePrimaryQueueAction}
+                  onOpenChart={handleOpenChart}
+                  onCheckOut={handleCheckOutPatient}
+                  onOpenBillOnly={handleOpenBillOnly}
+                  onOpenRx={handleOpenRx}
+                />
+
+                <OperatoryChairsGrid
+                  chairs={branchChairs}
+                  appointments={scopedQueue}
+                  onOpenChart={handleOpenChart}
+                  onSeatNextWaiting={handleSeatNextWaitingToChair}
+                  onCheckOut={handleCheckOutPatient}
+                  isDesk={isDesk}
+                />
+              </>
             )}
-            <button
-              type="submit"
-              className="tactile-btn w-full text-xs font-semibold py-2.5 rounded-md bg-blue-600 text-white hover:bg-blue-700"
-            >
-              Add to Lobby Queue
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Book Appointment Modal */}
-      {bookOpen && (
-        <div className="fixed inset-0 z-[85] flex items-center justify-center p-4">
-          <button
-            type="button"
-            className="absolute inset-0 bg-slate-900/40"
-            aria-label="Close book modal"
-            onClick={() => setBookOpen(false)}
-          />
-          <form
-            onSubmit={submitBook}
-            className="relative w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-xl p-5 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">Book Appointment</h3>
-              <button type="button" onClick={() => setBookOpen(false)} className="p-1 text-slate-400 hover:text-slate-700">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <input
-              required
-              value={bookDraft.fullName}
-              onChange={(e) => setBookDraft({ ...bookDraft, fullName: e.target.value })}
-              placeholder="Patient name"
-              className="w-full text-sm border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-            <input
-              required
-              value={bookDraft.phone}
-              onChange={(e) => setBookDraft({ ...bookDraft, phone: e.target.value })}
-              placeholder="Mobile"
-              className="w-full text-sm border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-            <input
-              value={bookDraft.scheduledTime}
-              onChange={(e) => setBookDraft({ ...bookDraft, scheduledTime: e.target.value })}
-              placeholder="Time e.g. 04:00 PM"
-              className="w-full text-sm border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-            <input
-              value={bookDraft.chiefComplaint}
-              onChange={(e) => setBookDraft({ ...bookDraft, chiefComplaint: e.target.value })}
-              placeholder="Reason / procedure"
-              className="w-full text-sm border border-slate-200 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-            />
-            {isDesk && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <select
-                  aria-label="Book with doctor"
-                  value={bookDraft.assignedDoctor}
-                  onChange={(e) => {
-                    const doc = treatingDoctors.find((d) => d.displayName === e.target.value);
-                    setBookDraft({
-                      ...bookDraft,
-                      assignedDoctor: e.target.value,
-                      assignedMemberId: doc?.memberId ?? null,
-                    });
-                  }}
-                  className="w-full text-sm border border-slate-200 rounded-md px-3 py-2"
-                >
-                  {treatingDoctors.map((d) => {
-                    const key = d.memberId || d.displayName;
-                    const avail = nextAvailableDayLabel(scheduleMap[key]);
-                    return (
-                      <option key={d.id} value={d.displayName}>
-                        {d.displayName.replace(/,.*/, '')} · {d.specialty} ({avail})
-                      </option>
-                    );
-                  })}
-                </select>
-                <select
-                  aria-label="Preferred chair"
-                  value={bookDraft.chairLabel}
-                  onChange={(e) => setBookDraft({ ...bookDraft, chairLabel: e.target.value })}
-                  className="w-full text-sm border border-slate-200 rounded-md px-3 py-2"
-                >
-                  <option value="TBD">Chair TBD</option>
-                  {branchChairs.map((c) => (
-                    <option key={c.id} value={c.label}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <button
-              type="submit"
-              className="tactile-btn w-full text-xs font-semibold py-2.5 rounded-md bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)]"
-            >
-              Confirm Booking
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Front desk: seat patient to doctor + shared chair (no clinical Treat) */}
-      {seatAppt && (
-        <div className="fixed inset-0 z-[85] flex items-center justify-center p-4">
-          <button
-            type="button"
-            className="absolute inset-0 bg-slate-900/40"
-            aria-label="Close seat modal"
-            onClick={() => setSeatApptId(null)}
-          />
-          <form
-            onSubmit={confirmDeskSeat}
-            className="relative w-full max-w-md bg-white border border-slate-200 rounded-xl shadow-xl p-5 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">Seat patient</h3>
-              <button
-                type="button"
-                onClick={() => setSeatApptId(null)}
-                className="p-1 text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              {seatAppt.patientName} · reception seats them; the treating doctor opens Treat on
-              their own login. One chair can serve many doctors across the day.
-            </p>
-            <select
-              aria-label="Treating doctor"
-              value={seatDraft.doctorName}
-              onChange={(e) => {
-                const doc = treatingDoctors.find((d) => d.displayName === e.target.value);
-                setSeatDraft({
-                  ...seatDraft,
-                  doctorName: e.target.value,
-                  memberId: doc?.memberId ?? null,
-                });
-              }}
-              className="w-full text-sm border border-slate-200 rounded-md px-3 py-2"
-            >
-              {treatingDoctors.map((d) => (
-                <option key={d.id} value={d.displayName}>
-                  {d.displayName} · {d.specialty}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Chair"
-              value={seatDraft.chairLabel}
-              onChange={(e) => setSeatDraft({ ...seatDraft, chairLabel: e.target.value })}
-              className="w-full text-sm border border-slate-200 rounded-md px-3 py-2"
-            >
-              {branchChairs.map((c) => (
-                <option key={c.id} value={c.label}>
-                  {c.label} · {c.suiteName}
-                </option>
-              ))}
-            </select>
-            <button
-              type="submit"
-              className="tactile-btn w-full text-xs font-semibold py-2.5 rounded-md bg-teal-600 text-white hover:bg-teal-700"
-            >
-              Confirm seat (no charting)
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Phone match — stop silent chart merge */}
-      {phoneReusePrompt && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
-          <button
-            type="button"
-            className="absolute inset-0 bg-slate-900/50"
-            aria-label="Dismiss patient match confirm"
-            onClick={() => setPhoneReusePrompt(null)}
-          />
-          <div
-            role="alertdialog"
-            aria-labelledby="phone-reuse-title"
-            aria-describedby="phone-reuse-desc"
-            className="relative w-full max-w-sm bg-white border border-slate-200 rounded-xl shadow-xl p-5 space-y-3"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h3 id="phone-reuse-title" className="text-sm font-bold text-slate-900">
-                Existing patient with this mobile
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPhoneReusePrompt(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 shrink-0"
-                aria-label="Cancel"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p id="phone-reuse-desc" className="text-xs text-slate-600 leading-relaxed">
-              <span className="font-semibold text-slate-800">
-                {phoneReusePrompt.match.fullName}
-              </span>{' '}
-              already uses {phoneReusePrompt.match.phoneNumber}. Reuse their chart for this{' '}
-              {phoneReusePrompt.source === 'walkin' ? 'walk-in' : 'booking'}, or create a new
-              patient record?
-            </p>
-            <div className="flex flex-col gap-2 pt-1">
-              <button
-                type="button"
-                onClick={confirmPhoneReuse}
-                className="tactile-btn w-full text-xs font-semibold py-2.5 rounded-md bg-blue-600 text-white hover:bg-blue-700"
-              >
-                Reuse existing patient
-              </button>
-              <button
-                type="button"
-                onClick={createDespitePhoneMatch}
-                className="w-full text-xs font-semibold py-2.5 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50"
-              >
-                Create as new patient
-              </button>
-              <button
-                type="button"
-                onClick={() => setPhoneReusePrompt(null)}
-                className="w-full text-[11px] font-medium py-2 text-slate-500 hover:text-slate-700"
-              >
-                Cancel — edit details
-              </button>
-            </div>
           </div>
+
+          {/* Operatory Floor Activity & Follow-ups */}
+          <FloorActivitySidebar
+            chairRadar={chairRadar}
+            recallList={recallsStillToCall}
+            clinicBrandName={clinicBrandName}
+            clinicBranchLabel={clinicBranchLabel}
+            isDesk={isDesk}
+            onCallToChair={onCallToChair}
+            followUpStatusClass={followUpStatusClass}
+            followUpStatusLabel={followUpStatusLabel}
+          />
         </div>
-      )}
+
+      {/* Modals */}
+      <WalkInModal
+        isOpen={walkInOpen}
+        onClose={() => setWalkInOpen(false)}
+        walkIn={walkIn}
+        setWalkIn={setWalkIn}
+        isDesk={isDesk}
+        walkInDoctor={walkInDoctor}
+        setWalkInDoctor={setWalkInDoctor}
+        setWalkInMemberId={setWalkInMemberId}
+        walkInChair={walkInChair}
+        setWalkInChair={setWalkInChair}
+        treatingDoctors={treatingDoctors}
+        scheduleMap={scheduleMap}
+        branchChairs={branchChairs}
+        onSubmit={submitWalkIn}
+      />
+
+      <BookAppointmentModal
+        isOpen={bookOpen}
+        onClose={() => setBookOpen(false)}
+        bookDraft={bookDraft}
+        setBookDraft={setBookDraft}
+        isDesk={isDesk}
+        treatingDoctors={treatingDoctors}
+        scheduleMap={scheduleMap}
+        branchChairs={branchChairs}
+        onSubmit={submitBook}
+      />
+
+      <SeatPatientModal
+        seatAppt={seatAppt}
+        seatDraft={seatDraft}
+        setSeatDraft={setSeatDraft}
+        treatingDoctors={treatingDoctors}
+        branchChairs={branchChairs}
+        onClose={() => setSeatApptId(null)}
+        onSubmit={confirmDeskSeat}
+      />
+
+      <PhoneReuseModal
+        prompt={phoneReusePrompt}
+        onClose={() => setPhoneReusePrompt(null)}
+        onReuseExisting={confirmPhoneReuse}
+        onCreateNew={createDespitePhoneMatch}
+      />
     </div>
   );
 };
 
 export const PractoHomeDashboard = AuraSmileHomeDashboard;
 export type PractoHomeDashboardProps = AuraSmileHomeDashboardProps;
-

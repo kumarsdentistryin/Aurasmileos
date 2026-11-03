@@ -14,6 +14,8 @@ export interface DentalMaterial {
   category: MaterialCategory;
   manufacturer: string;
   batchNumber: string;
+  batchId?: string; // New: Unique batch/lot identifier
+  lotNumber?: string; // New: Manufacturer lot number
   expiryDate: string; // YYYY-MM-DD
   unitCostPaise: number;
   currentStock: number;

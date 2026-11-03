@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Menu, X } from 'lucide-react';
 import { BrandMark } from '../Brand/BrandMark';
 
 /**
@@ -8,6 +8,8 @@ import { BrandMark } from '../Brand/BrandMark';
  * Same tokens as /app workstation (no dark marketing flashbang).
  */
 export const PublicShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-canvas)] text-[var(--color-ink-primary)] antialiased">
       <div
@@ -23,31 +25,64 @@ export const PublicShell: React.FC<{ children: React.ReactNode }> = ({ children 
           <Link to="/" className="inline-flex" aria-label="AuraSmile OS home">
             <BrandMark showWordmark />
           </Link>
-          <nav className="flex items-center gap-0.5 text-[13px] sm:gap-1">
-            <Link to="/features" className="px-2 py-1.5 text-slate-500 hover:text-slate-900">
+          <nav aria-label="Public site navigation" className="flex items-center gap-0.5 text-[13px] sm:gap-1">
+            <div className="hidden items-center gap-0.5 sm:flex">
+              <Link to="/features" className="px-2 py-1.5 text-slate-500 hover:text-slate-900">
               Features
-            </Link>
-            <Link to="/pricing" className="px-2 py-1.5 text-slate-500 hover:text-slate-900">
+              </Link>
+              <Link to="/pricing" className="px-2 py-1.5 text-slate-500 hover:text-slate-900">
               Pricing
-            </Link>
-            <Link
-              to="/faq"
-              className="hidden px-2 py-1.5 text-slate-500 hover:text-slate-900 sm:inline"
-            >
+              </Link>
+              <Link to="/faq" className="px-2 py-1.5 text-slate-500 hover:text-slate-900">
               FAQ
-            </Link>
-            <Link to="/login" className="px-2 py-1.5 text-slate-500 hover:text-slate-900">
+              </Link>
+              <Link to="/login" className="px-2 py-1.5 text-slate-500 hover:text-slate-900">
               Log in
-            </Link>
+              </Link>
+            </div>
+            <button
+              type="button"
+              className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:hidden"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="public-mobile-navigation"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
             <Link
               to="/signup"
-              className="tactile-btn ml-1 inline-flex items-center gap-1.5 rounded-md bg-[var(--color-brand)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--color-brand-hover)] active:scale-[0.97]"
+              className="tactile-btn ml-1 inline-flex items-center gap-1.5 rounded-md bg-[var(--color-brand)] px-3 py-2 text-xs font-semibold text-white hover:bg-[var(--color-brand-hover)] active:scale-[0.97]"
             >
               Create clinic
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.5} />
             </Link>
           </nav>
         </div>
+        {mobileMenuOpen && (
+          <div
+            id="public-mobile-navigation"
+            className="border-t border-slate-200 bg-white px-5 py-2 sm:hidden"
+          >
+            <div className="mx-auto flex max-w-6xl flex-col">
+              {[
+                ['Features', '/features'],
+                ['Pricing', '/pricing'],
+                ['FAQ', '/faq'],
+                ['Log in', '/login'],
+              ].map(([label, href]) => (
+                <Link
+                  key={href}
+                  to={href}
+                  className="border-b border-slate-100 py-3 text-sm font-medium text-slate-700 last:border-0 hover:text-slate-900"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="relative z-10 flex-1">{children}</main>

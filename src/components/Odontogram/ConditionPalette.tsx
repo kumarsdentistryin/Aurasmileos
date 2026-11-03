@@ -97,10 +97,8 @@ export const ConditionPalette: React.FC<ConditionPaletteProps> = ({
   onSelectCondition,
 }) => {
   return (
-    <div className="rounded-xl border border-slate-200/90 bg-white p-2">
-      <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-        Condition
-      </div>
+    <div className="surface-card p-3">
+      <p className="mb-2 text-xs font-medium text-slate-500">Condition</p>
       <div className="flex flex-wrap gap-1.5">
         {CONDITION_ITEMS.map((item) => {
           const isSelected = selectedCondition === item.id;
@@ -111,14 +109,14 @@ export const ConditionPalette: React.FC<ConditionPaletteProps> = ({
               type="button"
               onClick={() => onSelectCondition(item.id)}
               title={`${item.description} · ${kind}`}
-              className={`tactile-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold whitespace-nowrap motion-colors ${
+              className={`tactile-btn inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3 text-xs font-semibold whitespace-nowrap motion-colors ${
                 isSelected
-                  ? 'border-[var(--color-brand)] bg-teal-50 text-slate-900 ring-2 ring-[var(--color-brand)]/25'
-                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-white hover:border-slate-300'
+                  ? 'border-[var(--color-brand)] bg-[var(--color-brand)] text-white shadow-xs'
+                  : 'border-[var(--color-border)] bg-white text-slate-700 hover:border-[var(--color-brand)] hover:text-[var(--color-brand)]'
               }`}
             >
               <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400/40"
+                className="h-2 w-2 shrink-0 rounded-sm border border-slate-300"
                 style={{ backgroundColor: item.swatch }}
               />
               <span>{item.shortLabel}</span>

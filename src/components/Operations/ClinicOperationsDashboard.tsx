@@ -114,13 +114,18 @@ export const ClinicOperationsDashboard: React.FC<ClinicOperationsDashboardProps>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clinicDbId]);
 
+  const firstAutoclaveId = autoclaves[0]?.id || '';
+  const firstOperator = operators[0] || '';
   useEffect(() => {
-    setCycleDraft((d) => ({
-      ...d,
-      autoclaveEquipmentId: d.autoclaveEquipmentId || autoclaves[0]?.id || '',
-      operatorName: d.operatorName || operators[0] || '',
-    }));
-  }, [autoclaves, operators]);
+    setCycleDraft((d) => {
+      const autoclaveEquipmentId = d.autoclaveEquipmentId || firstAutoclaveId;
+      const operatorName = d.operatorName || firstOperator;
+      if (autoclaveEquipmentId === d.autoclaveEquipmentId && operatorName === d.operatorName) {
+        return d;
+      }
+      return { ...d, autoclaveEquipmentId, operatorName };
+    });
+  }, [firstAutoclaveId, firstOperator]);
 
   const equipmentNameById = (id: string) =>
     equipmentList.find((e) => e.id === id)?.name || 'Autoclave';
@@ -145,7 +150,7 @@ export const ClinicOperationsDashboard: React.FC<ClinicOperationsDashboardProps>
     setEquipmentList((prev) => [result.equipment, ...prev]);
     setShowAddEquipment(false);
     setEquipDraft(emptyEquipmentDraft());
-    setStatusMsg(isLive ? 'Equipment saved to clinic.' : 'Equipment saved on this device.');
+    setStatusMsg(isLive ? 'Equipment saved securely to the clinic record.' : 'Sample equipment saved on this device.');
   };
 
   const handleLogCycle = async (e: React.FormEvent) => {
@@ -189,14 +194,7 @@ export const ClinicOperationsDashboard: React.FC<ClinicOperationsDashboardProps>
 
   return (
     <div className="space-y-4">
-      {!isLive && (
-        <div
-          role="status"
-          className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-950"
-        >
-          Demo / device mode — equipment & cycles stay on this tablet until you open a live clinic.
-        </div>
-      )}
+
 
       <div className="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center space-x-3">

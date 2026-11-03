@@ -142,4 +142,29 @@ describe('entitlements', () => {
       })
     ).toBe(false);
   });
+
+  it('guarantees permanent lifetime active entitlement for Kumars Microscopic Dental', () => {
+    const founderVariants = [
+      { name: 'Kumars Microscopic Dental Care' },
+      { name: 'kumars microscopic dental' },
+      { name: 'Kumars Microscopic' },
+      { name: 'Kumar Microscopic Dental Clinic' },
+      { name: 'Kumars Dentistry' },
+    ];
+
+    for (const clinic of founderVariants) {
+      const e = clinicToEntitlement({
+        ...clinic,
+        plan: 'free_trial',
+        subscription_status: 'expired',
+        trial_ends_at: '2020-01-01T00:00:00.000Z',
+      } as any);
+
+      expect(e.plan).toBe('pro');
+      expect(e.subscriptionStatus).toBe('active');
+      expect(e.trialEndsAt).toBeNull();
+      expect(isClinicEntitled(e)).toBe(true);
+      expect(canWriteClinicData(e)).toBe(true);
+    }
+  });
 });

@@ -40,12 +40,14 @@ export const DayChairCalendar: React.FC<DayChairCalendarProps> = ({
   );
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg p-3.5 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="bg-white border border-slate-300 rounded-[2px] p-3.5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
         <div>
-          <h3 className="text-xs font-bold text-slate-800">{title}</h3>
-          <p className="text-[10px] text-slate-500 mt-0.5">
-            {grid.doctorCount} doctor(s) · chairs shared across the day · {scoped.length} visits
+          <span className="clinical-label">
+            {title.toUpperCase()} // DAILY DISPATCH
+          </span>
+          <p className="text-[10px] font-mono text-slate-500 mt-0.5">
+            {grid.doctorCount} DOCTOR(S) · MULTI-SPECIALTY ROTATION · {scoped.length} TOTAL VISITS
           </p>
         </div>
       </div>
@@ -54,12 +56,12 @@ export const DayChairCalendar: React.FC<DayChairCalendarProps> = ({
         {grid.chairs.map((chair) => {
           const lane = grid.lanes[chair] ?? [];
           return (
-            <div key={chair} className="rounded-lg border border-slate-200 overflow-hidden">
-              <div className="flex items-center gap-1.5 px-3 py-2 bg-slate-50 border-b border-slate-200">
-                <Armchair className="w-3.5 h-3.5 text-slate-500" />
-                <span className="text-xs font-bold text-slate-800">{chair}</span>
-                <span className="text-[10px] text-slate-400 ml-auto">
-                  {lane.length === 0 ? 'Free all day' : `${lane.length} visit(s)`}
+            <div key={chair} className="rounded-[2px] border border-slate-300 overflow-hidden">
+              <div className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 border-b border-slate-300">
+                <Armchair className="w-3.5 h-3.5 text-slate-700" />
+                <span className="font-mono text-xs font-bold uppercase tracking-tight text-slate-900">[ {chair.toUpperCase()} ]</span>
+                <span className="font-mono text-[10px] text-slate-500 ml-auto uppercase">
+                  {lane.length === 0 ? '// IDLE (FREE)' : `// ${lane.length} ACTIVE PATIENT(S)`}
                 </span>
               </div>
               {lane.length === 0 ? (

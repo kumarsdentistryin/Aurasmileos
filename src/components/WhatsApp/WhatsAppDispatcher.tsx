@@ -7,7 +7,8 @@ type DispatchType =
   | 'PATIENT_CONFIRM'
   | 'PATIENT_POST_OP'
   | 'PATIENT_RECALL'
-  | 'DOCTOR_DISPATCH';
+  | 'DOCTOR_DISPATCH'
+  | 'GOOGLE_REVIEW';
 
 interface WhatsAppDispatcherProps {
   patient: Patient;
@@ -108,6 +109,22 @@ Reply *YES* to book a slot, or call ${clinicPhoneDisplay}.
 ${mapsUrl}`;
     }
 
+    if (dispatchType === 'GOOGLE_REVIEW') {
+      return `*${clinicName} — Patient Care Experience*
+
+Namaste ${patient.fullName.split(' ')[0]} ji,
+
+Thank you for visiting *Dr. ${doctorName}* today! We hope your treatment was gentle and comfortable.
+
+Could you please take 30 seconds to support our clinic by sharing your 5-Star feedback on Google? It means the world to our team:
+
+⭐⭐⭐⭐⭐ Leave a 5-Star Review:
+${mapsUrl}
+
+Warm regards,
+Team ${clinicName}`;
+    }
+
     // Post-op care
     return `*${clinicName} — Post-Treatment Care*
 
@@ -142,6 +159,7 @@ Get well soon — ${clinicName}`;
     { id: 'PATIENT_CONFIRM', label: 'Appt confirm' },
     { id: 'PATIENT_POST_OP', label: 'Post-care' },
     { id: 'PATIENT_RECALL', label: '6-mo recall' },
+    { id: 'GOOGLE_REVIEW', label: 'Google 5★ Booster' },
     { id: 'DOCTOR_DISPATCH', label: 'Doctor dispatch' },
   ];
 

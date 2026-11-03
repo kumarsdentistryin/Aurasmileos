@@ -10,6 +10,24 @@ import {
 } from './marketingCopy';
 
 export const FeaturesPage: React.FC = () => {
+  const featureGroups = [
+    {
+      id: 'clinical',
+      title: 'Clinical continuity',
+      description: 'Keep the patient context intact from first complaint through follow-up.',
+    },
+    {
+      id: 'operations',
+      title: 'Desk and clinic operations',
+      description: 'Move the day forward without splitting queues, receipts, and follow-ups across tools.',
+    },
+    {
+      id: 'access',
+      title: 'Roles and access',
+      description: 'Give each team member the workspace they need, with live membership and station unlock.',
+    },
+  ] as const;
+
   return (
     <PublicShell>
       <div className="mx-auto max-w-6xl px-5 py-14 sm:py-16">
@@ -24,22 +42,41 @@ export const FeaturesPage: React.FC = () => {
           chart, consent, Rx, and bill.
         </p>
 
-        <div className="mb-16 grid gap-4 sm:grid-cols-2">
-          {MARKETING_FEATURES.map(({ icon: Icon, title, body }) => (
-            <div
-              key={title}
-              className="flex gap-3.5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-              <Icon
-                className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-brand)]"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold text-slate-900">{title}</h2>
-                <p className="mt-1 text-[13px] leading-relaxed text-slate-600">{body}</p>
+        <div className="mb-16 space-y-12">
+          {featureGroups.map((group) => (
+            <section key={group.id} aria-labelledby={`${group.id}-features-title`}>
+              <div className="max-w-2xl">
+                <h2
+                  id={`${group.id}-features-title`}
+                  className="font-display text-xl font-extrabold tracking-tight text-slate-900"
+                >
+                  {group.title}
+                </h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  {group.description}
+                </p>
               </div>
-            </div>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                {MARKETING_FEATURES.filter((feature) => feature.group === group.id).map(
+                  ({ icon: Icon, title, body }) => (
+                    <div
+                      key={title}
+                      className="flex gap-3.5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                    >
+                      <Icon
+                        className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-brand)]"
+                        strokeWidth={1.75}
+                        aria-hidden
+                      />
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+                        <p className="mt-1 text-[13px] leading-relaxed text-slate-600">{body}</p>
+                      </div>
+                    </div>
+                  )
+                )}
+              </div>
+            </section>
           ))}
         </div>
 
@@ -88,7 +125,7 @@ export const FeaturesPage: React.FC = () => {
             to="/app?demo=1&tab=operatory"
             className="tactile-btn inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.97]"
           >
-            Try free sandbox demo
+            View demo
           </Link>
           <Link
             to="/pricing"

@@ -68,6 +68,7 @@ export const ConsultantLedger: React.FC<ConsultantLedgerProps> = ({
     isLive ? [] : MOCK_PAYOUT_RECORDS
   );
   const [loading, setLoading] = useState(isLive);
+  const [persistenceNotice, setPersistenceNotice] = useState<string | null>(null);
   const [selectedConsultantId, setSelectedConsultantId] = useState<string>('ALL');
 
   const [showAddModal, setShowAddModal] = useState(false);
@@ -106,7 +107,11 @@ export const ConsultantLedger: React.FC<ConsultantLedgerProps> = ({
     const today = new Date().toISOString().split('T')[0];
 
     if (clinicDbId) {
-      await settleConsultantPayout(clinicDbId, recordId, utr, today);
+      const result = await settleConsultantPayout(clinicDbId, recordId, utr, today);
+      if (!result.ok) {
+        setPersistenceNotice('Payout settlement could not be saved with the clinic record. Please retry.');
+        return;
+      }
     }
 
     setPayouts((prev) =>
@@ -148,6 +153,9 @@ export const ConsultantLedger: React.FC<ConsultantLedgerProps> = ({
       const result = await createConsultantPayout(clinicDbId, payload);
       if (result.ok) {
         setPayouts((prev) => [{ id: result.id, ...payload }, ...prev]);
+      } else {
+        setPersistenceNotice('Payout could not be saved with the clinic record. Please retry.');
+        return;
       }
     } else {
       setPayouts((prev) => [
@@ -170,14 +178,12 @@ export const ConsultantLedger: React.FC<ConsultantLedgerProps> = ({
 
   return (
     <div className="space-y-4">
-      {!isLive && (
-        <div
-          role="status"
-          className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-950"
-        >
-          Demo data — not synced
+      {persistenceNotice && (
+        <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+          {persistenceNotice}
         </div>
       )}
+
 
       {consultants.length === 0 ? (
         <div className="surface-card p-10 text-center max-w-lg mx-auto">

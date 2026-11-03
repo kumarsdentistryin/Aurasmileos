@@ -1,4 +1,9 @@
 import { getSupabase, isSupabaseConfigured } from './supabase';
+import {
+  readEncryptedJson,
+  writeEncryptedJson,
+  setEncryptedStorageContext,
+} from './encryptedStorage';
 
 export type DuesRecord = {
   id: string;
@@ -19,18 +24,46 @@ function storageKey(clinicId: string | null | undefined): string {
   return `aurasmile_dues_${clinicId || 'demo'}`;
 }
 
+// Cache for synchronous reads after async hydration
+let duesMemoryCache = new Map<string, DuesRecord[]>();
+
+export async function readAllAsync(clinicId: string | null | undefined): Promise<DuesRecord[]> {
+  const key = storageKey(clinicId);
+  const cached = duesMemoryCache.get(key);
+  if (cached) return cached;
+  
+  const rows = await readEncryptedJson<DuesRecord[]>(key, []);
+  duesMemoryCache.set(key, rows);
+  return rows;
+}
+
 function readAll(clinicId: string | null | undefined): DuesRecord[] {
-  try {
-    const raw = localStorage.getItem(storageKey(clinicId));
-    if (!raw) return [];
-    return JSON.parse(raw) as DuesRecord[];
-  } catch {
-    return [];
-  }
+  const key = storageKey(clinicId);
+  return duesMemoryCache.get(key) || [];
+}
+
+export async function writeAllAsync(clinicId: string | null | undefined, rows: DuesRecord[]): Promise<void> {
+  const key = storageKey(clinicId);
+  const bounded = rows.slice(0, 400);
+  duesMemoryCache.set(key, bounded);
+  await writeEncryptedJson(key, bounded);
 }
 
 function writeAll(clinicId: string | null | undefined, rows: DuesRecord[]): void {
-  localStorage.setItem(storageKey(clinicId), JSON.stringify(rows.slice(0, 400)));
+  const key = storageKey(clinicId);
+  const bounded = rows.slice(0, 400);
+  duesMemoryCache.set(key, bounded);
+  // Fire-and-forget async write for backward compat callers
+  writeEncryptedJson(key, bounded).catch(err => {
+    console.error('[AuraSmile PHI] Dues write failed:', err);
+  });
+}
+
+export function setDuesStorageContext(clinicDbId: string | null, isDemo: boolean): void {
+  setEncryptedStorageContext(clinicDbId, isDemo);
+  if (!clinicDbId || isDemo) {
+    duesMemoryCache.clear();
+  }
 }
 
 function newId(): string {
@@ -89,7 +122,7 @@ export async function hydrateDuesFromCloud(
 ): Promise<DuesRecord[]> {
   if (!useCloud(clinicId) || !clinicId) return listOpenDues(clinicId);
   const sb = getSupabase();
-  if (!sb) return listOpenDues(clinicId);
+  if (!sb) throw new Error('Dues could not be loaded with the clinic record. Please retry.');
 
   const { data, error } = await sb
     .from('patient_dues')
@@ -97,66 +130,85 @@ export async function hydrateDuesFromCloud(
     .eq('clinic_id', clinicId)
     .order('created_at', { ascending: false });
 
-  if (error || !data) return listOpenDues(clinicId);
+  if (error || !data) {
+    throw new Error('Dues could not be loaded with the clinic record. Please retry.');
+  }
   const rows = (data as DbDue[]).map(rowToDue);
   writeAll(clinicId, rows);
   return rows.filter((d) => !d.settled && d.balancePaise > 0);
 }
 
+export type DuesPersistenceResult =
+  | { ok: true; record: DuesRecord }
+  | { ok: false; error: string };
+
 export async function saveDue(
   clinicId: string | null | undefined,
   record: Omit<DuesRecord, 'id' | 'createdAt' | 'settled'>
-): Promise<DuesRecord> {
+): Promise<DuesPersistenceResult> {
   const full: DuesRecord = {
     ...record,
     id: newId(),
     createdAt: new Date().toISOString(),
     settled: false,
   };
-  if (full.balancePaise <= 0) return full;
-  writeAll(clinicId, [full, ...readAll(clinicId)]);
+  if (full.balancePaise <= 0) return { ok: true, record: full };
 
-  if (useCloud(clinicId) && clinicId) {
-    const sb = getSupabase();
-    if (sb) {
-      await sb.from('patient_dues').insert({
-        id: full.id,
-        clinic_id: clinicId,
-        patient_id: full.patientId || null,
-        patient_name: full.patientName,
-        phone: full.phone ?? null,
-        total_paise: full.totalPaise,
-        collected_paise: full.collectedPaise,
-        balance_paise: full.balancePaise,
-        procedure_name: full.procedureName,
-        due_date: full.dueDate || null,
-        payment_mode: full.paymentMode ?? null,
-        settled: false,
-      });
-    }
+  if (!useCloud(clinicId) || !clinicId) {
+    writeAll(clinicId, [full, ...readAll(clinicId)]);
+    return { ok: true, record: full };
   }
-  return full;
+
+  const sb = getSupabase();
+  if (!sb) return { ok: false, error: 'Balance could not be saved with the clinic record. Please retry.' };
+
+  const { error } = await sb.from('patient_dues').insert({
+    id: full.id,
+    clinic_id: clinicId,
+    patient_id: full.patientId || null,
+    patient_name: full.patientName,
+    phone: full.phone ?? null,
+    total_paise: full.totalPaise,
+    collected_paise: full.collectedPaise,
+    balance_paise: full.balancePaise,
+    procedure_name: full.procedureName,
+    due_date: full.dueDate || null,
+    payment_mode: full.paymentMode ?? null,
+    settled: false,
+  });
+
+  if (error) {
+    console.warn('[AuraSmile] balance save failed:', error.message);
+    return { ok: false, error: 'Balance could not be saved with the clinic record. Please retry.' };
+  }
+
+  writeAll(clinicId, [full, ...readAll(clinicId)]);
+  return { ok: true, record: full };
 }
 
 export async function markDueSettled(
   clinicId: string | null | undefined,
   dueId: string
-): Promise<void> {
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (useCloud(clinicId) && clinicId) {
+    const sb = getSupabase();
+    if (!sb) return { ok: false, error: 'Balance could not be updated with the clinic record. Please retry.' };
+    const { error } = await sb
+      .from('patient_dues')
+      .update({ settled: true, balance_paise: 0 })
+      .eq('id', dueId)
+      .eq('clinic_id', clinicId);
+    if (error) {
+      console.warn('[AuraSmile] balance settlement failed:', error.message);
+      return { ok: false, error: 'Balance could not be updated with the clinic record. Please retry.' };
+    }
+  }
+
   const next = readAll(clinicId).map((d) =>
     d.id === dueId
       ? { ...d, settled: true, balancePaise: 0, collectedPaise: d.totalPaise }
       : d
   );
   writeAll(clinicId, next);
-
-  if (useCloud(clinicId) && clinicId) {
-    const sb = getSupabase();
-    if (sb) {
-      await sb
-        .from('patient_dues')
-        .update({ settled: true, balance_paise: 0 })
-        .eq('id', dueId)
-        .eq('clinic_id', clinicId);
-    }
-  }
+  return { ok: true };
 }

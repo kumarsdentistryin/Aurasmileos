@@ -328,6 +328,7 @@ export const MOCK_CLINICAL_IMAGES: ClinicalDentalImage[] = [
     brightnessPercent: 105,
     isInverted: false,
     calibratedMmPerPixel: 0.052,
+    isCalibrationConfirmed: true,
     measurements: [
       {
         id: 'meas-01',

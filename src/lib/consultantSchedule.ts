@@ -1,4 +1,9 @@
 import { getSupabase, isSupabaseConfigured } from './supabase';
+import {
+  readEncryptedJson,
+  writeEncryptedJson,
+  setEncryptedStorageContext,
+} from './encryptedStorage';
 
 export type ConsultantScheduleSlot = {
   daysOfWeek: number[]; // 0=Sun … 6=Sat
@@ -18,27 +23,58 @@ const DAY_NAMES = [
   'Saturday',
 ];
 
+// Memory cache for consultant schedules
+const scheduleCache = new Map<string, ConsultantScheduleMap>();
+
 function storageKey(clinicId: string | null | undefined): string {
   return `consultant_schedule_${clinicId || 'demo'}`;
+}
+
+export function setConsultantScheduleStorageContext(clinicDbId: string | null, isDemo: boolean): void {
+  setEncryptedStorageContext(clinicDbId, isDemo);
+  if (!clinicDbId || isDemo) {
+    scheduleCache.clear();
+  }
+}
+
+export async function loadConsultantScheduleAsync(
+  clinicId: string | null | undefined
+): Promise<ConsultantScheduleMap> {
+  const key = storageKey(clinicId);
+  const cached = scheduleCache.get(key);
+  if (cached) return cached;
+  
+  const map = await readEncryptedJson<ConsultantScheduleMap>(key, {});
+  scheduleCache.set(key, map);
+  return map;
 }
 
 export function loadConsultantSchedule(
   clinicId: string | null | undefined
 ): ConsultantScheduleMap {
-  try {
-    const raw = localStorage.getItem(storageKey(clinicId));
-    if (!raw) return {};
-    return JSON.parse(raw) as ConsultantScheduleMap;
-  } catch {
-    return {};
-  }
+  const key = storageKey(clinicId);
+  return scheduleCache.get(key) || {};
+}
+
+export async function saveConsultantScheduleAsync(
+  clinicId: string | null | undefined,
+  map: ConsultantScheduleMap
+): Promise<void> {
+  const key = storageKey(clinicId);
+  scheduleCache.set(key, map);
+  await writeEncryptedJson(key, map);
 }
 
 export function saveConsultantSchedule(
   clinicId: string | null | undefined,
   map: ConsultantScheduleMap
 ): void {
-  localStorage.setItem(storageKey(clinicId), JSON.stringify(map));
+  const key = storageKey(clinicId);
+  scheduleCache.set(key, map);
+  // Fire-and-forget async write
+  writeEncryptedJson(key, map).catch(err => {
+    console.error('[AuraSmile PHI] Consultant schedule write failed:', err);
+  });
 }
 
 export async function hydrateConsultantSchedule(

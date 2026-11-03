@@ -1,3 +1,4 @@
+import { scheduledNextDate } from '../domain/followUp';
 import { MedicalAlert, Patient, ToothId, ToothState } from '../domain/types';
 import { TreatmentPlanLine } from '../domain/treatmentPlan';
 import { DbPatient, getSupabase, isSupabaseConfigured } from './supabase';
@@ -88,7 +89,7 @@ export function dbPatientToDomain(row: DbPatient): Patient {
     assignedMemberId: row.assigned_member_id ?? null,
     primaryChair: row.primary_chair || '',
     lastVisitDate: row.last_visit_date || new Date().toISOString().slice(0, 10),
-    nextAppointmentDate: row.next_appointment_date ?? undefined,
+    nextAppointmentDate: scheduledNextDate(row.next_appointment_date) ?? undefined,
   };
 }
 
@@ -163,25 +164,41 @@ export async function upsertPatient(
   const { error } = await sb.from('patients').upsert(row, { onConflict: 'id' });
 
   if (error) {
+    let userMessage = error.message;
+
+    // Translate database constraint errors to user-friendly messages
+    if (error.message.includes('unique constraint') && error.message.includes('mrn')) {
+      userMessage = `Patient with MRN "${patient.mrn}" already exists in this clinic. Use search to find the existing record.`;
+    } else if (error.message.includes('unique constraint')) {
+      userMessage = 'This patient record already exists. Check if patient is in your roster.';
+    }
+
     console.warn('[AuraSmile] upsertPatient failed:', error.message);
-    return { ok: false, error: error.message };
+    return { ok: false, error: userMessage };
   }
   return { ok: true };
 }
 
 export async function updatePatientDentalChart(
   patientId: string,
-  dentalChart: Record<number, ToothState>
+  dentalChart: Record<number, ToothState>,
+  clinicId?: string | null
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const sb = getSupabase();
   if (!sb || !isSupabaseConfigured()) {
     return { ok: false, error: 'Supabase not configured' };
   }
 
-  const { error } = await sb
+  let query = sb
     .from('patients')
     .update({ dental_chart: chartToDb(dentalChart) })
     .eq('id', patientId);
+
+  if (clinicId) {
+    query = query.eq('clinic_id', clinicId);
+  }
+
+  const { error } = await query;
 
   if (error) {
     console.warn('[AuraSmile] updatePatientDentalChart failed:', error.message);
@@ -193,17 +210,24 @@ export async function updatePatientDentalChart(
 /** Persist next follow-up / recall date on the patient row. */
 export async function updatePatientNextAppointment(
   patientId: string,
-  nextAppointmentDate: string | null
+  nextAppointmentDate: string | null,
+  clinicId?: string | null
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const sb = getSupabase();
   if (!sb || !isSupabaseConfigured()) {
     return { ok: false, error: 'Supabase not configured' };
   }
 
-  const { error } = await sb
+  let query = sb
     .from('patients')
     .update({ next_appointment_date: nextAppointmentDate })
     .eq('id', patientId);
+
+  if (clinicId) {
+    query = query.eq('clinic_id', clinicId);
+  }
+
+  const { error } = await query;
 
   if (error) {
     console.warn('[AuraSmile] updatePatientNextAppointment failed:', error.message);
@@ -215,17 +239,24 @@ export async function updatePatientNextAppointment(
 /** Writes plan lines to patients.treatment_plan_lines; caller should also saveTreatmentPlanLines (local). */
 export async function updatePatientTreatmentPlanLines(
   patientId: string,
-  lines: TreatmentPlanLine[]
+  lines: TreatmentPlanLine[],
+  clinicId?: string | null
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const sb = getSupabase();
   if (!sb || !isSupabaseConfigured()) {
     return { ok: false, error: 'Supabase not configured' };
   }
 
-  const { error } = await sb
+  let query = sb
     .from('patients')
     .update({ treatment_plan_lines: lines })
     .eq('id', patientId);
+
+  if (clinicId) {
+    query = query.eq('clinic_id', clinicId);
+  }
+
+  const { error } = await query;
 
   if (error) {
     console.warn(

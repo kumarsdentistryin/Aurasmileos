@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Phone, Search, UserRound, Users, Calendar, ArrowUpRight, AlertCircle } from 'lucide-react';
+import { Phone, Search, UserRound, Users, Calendar, AlertCircle } from 'lucide-react';
+import { nextVisitLabel, scheduledNextDate } from '../../domain/followUp';
 import { Patient } from '../../domain/types';
 
 interface PatientDirectoryProps {
@@ -21,15 +22,56 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
   onAddPatient,
 }) => {
   const [query, setQuery] = useState('');
-  const [selectedFilter, setSelectedFilter] = useState<'ALL' | 'ACTIVE' | 'UPCOMING' | 'ALERT'>('ALL');
+  const [selectedFilter, setSelectedFilter] = useState<'ALL' | 'ACTIVE' | 'UPCOMING' | 'ALERT' | 'OVERDUE'>('ALL');
+  const [dateRangeStart, setDateRangeStart] = useState<string>('');
+  const [dateRangeEnd, setDateRangeEnd] = useState<string>('');
+  const [selectedProcedure, setSelectedProcedure] = useState<string>('');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 25;
+
+  // Calculate overdue patients (not seen in 6+ months)
+  const sixMonthsAgo = new Date();
+  sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
 
   const filtered = useMemo(() => {
     let list = patients;
+    
+    // Filter by status
     if (selectedFilter === 'UPCOMING') {
-      list = list.filter((p) => Boolean(p.nextAppointmentDate));
+      list = list.filter((p) => Boolean(scheduledNextDate(p.nextAppointmentDate)));
     } else if (selectedFilter === 'ALERT') {
       list = list.filter((p) => p.medicalAlerts && p.medicalAlerts.length > 0);
+    } else if (selectedFilter === 'OVERDUE') {
+      list = list.filter((p) => {
+        if (!p.lastVisitDate) return true; // Never seen = overdue
+        const lastVisit = new Date(p.lastVisitDate);
+        return lastVisit < sixMonthsAgo;
+      });
     }
+    
+    // Filter by date range
+    if (dateRangeStart || dateRangeEnd) {
+      list = list.filter((p) => {
+        if (!p.lastVisitDate) return false;
+        const lastVisit = new Date(p.lastVisitDate);
+        const start = dateRangeStart ? new Date(dateRangeStart) : new Date('1900-01-01');
+        const end = dateRangeEnd ? new Date(dateRangeEnd) : new Date();
+        return lastVisit >= start && lastVisit <= end;
+      });
+    }
+    
+    // Filter by procedure type
+    if (selectedProcedure) {
+      list = list.filter((p) => {
+        // Check treatment plan history
+        const procedures = Object.values(p.dentalChart)
+          .map((t) => t.treatmentPlanned?.toLowerCase())
+          .filter(Boolean);
+        return procedures.some((proc) => proc?.includes(selectedProcedure.toLowerCase()));
+      });
+    }
+    
+    // Text search
     const q = query.trim().toLowerCase();
     if (!q) return list;
     return list.filter((p) => {
@@ -44,41 +86,65 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [patients, query, selectedFilter]);
+  }, [patients, query, selectedFilter, dateRangeStart, dateRangeEnd, selectedProcedure]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedList = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, currentPage]);
 
   return (
     <div className="space-y-4">
       {/* Top CRM Stats Bar */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-semibold">Total Patient Dossiers</span>
-            <Users className="h-4 w-4 text-teal-600" />
+            <Users className="h-4 w-4 text-[var(--color-brand)]" />
           </div>
           <div className="mt-1 text-xl font-bold font-mono text-slate-900">{patients.length}</div>
         </div>
         <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-semibold">Scheduled Recalls</span>
-            <Calendar className="h-4 w-4 text-teal-600" />
+            <Calendar className="h-4 w-4 text-[var(--color-brand)]" />
           </div>
           <div className="mt-1 text-xl font-bold font-mono text-slate-900">
-            {patients.filter((p) => Boolean(p.nextAppointmentDate)).length}
+            {patients.filter((p) => Boolean(scheduledNextDate(p.nextAppointmentDate))).length}
+          </div>
+        </div>
+        <div className="rounded-xl border border-rose-200/90 bg-rose-50 p-3.5 shadow-2xs">
+          <div className="flex items-center justify-between text-rose-700">
+            <span className="text-xs font-semibold">Overdue Recalls</span>
+            <Calendar className="h-4 w-4" />
+          </div>
+          <div className="mt-1 text-xl font-bold font-mono text-rose-900">
+            {patients.filter((p) => {
+              if (!p.lastVisitDate) return true;
+              const lastVisit = new Date(p.lastVisitDate);
+              return lastVisit < sixMonthsAgo;
+            }).length}
+            <span className="ml-1 text-xs font-medium text-rose-600">6mo+</span>
           </div>
         </div>
         <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold">EMR Charting Completeness</span>
-            <ArrowUpRight className="h-4 w-4 text-emerald-600" />
+            <span className="text-xs font-semibold">Medical Alert Flags</span>
+            <AlertCircle className="h-4 w-4 text-amber-500" />
           </div>
-          <div className="mt-1 text-xl font-bold font-mono text-emerald-700">100% Verified</div>
+          <div className="mt-1 text-xl font-bold font-mono text-slate-900">
+            {patients.filter((p) => p.medicalAlerts && p.medicalAlerts.length > 0).length}
+            <span className="ml-1 text-xs font-medium text-slate-400">flagged</span>
+          </div>
         </div>
       </div>
 
       {/* Search & Filter Header */}
       <div className="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 border border-teal-200 text-teal-700 shadow-2xs">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--color-brand-subtle)] border border-[var(--color-brand)]/30 text-[var(--color-brand)] shadow-2xs">
             <UserRound className="h-5 w-5" />
           </div>
           <div>
@@ -115,6 +181,17 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setSelectedFilter('OVERDUE')}
+              className={`rounded-md px-2.5 py-1 text-xs font-bold transition-all ${
+                selectedFilter === 'OVERDUE'
+                  ? 'bg-rose-50 text-rose-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-rose-700'
+              }`}
+            >
+              Overdue Recalls
+            </button>
+            <button
+              type="button"
               onClick={() => setSelectedFilter('ALERT')}
               className={`rounded-md px-2.5 py-1 text-xs font-bold transition-all ${
                 selectedFilter === 'ALERT'
@@ -126,6 +203,59 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
             </button>
           </div>
 
+          {/* Date Range Picker */}
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5 text-slate-400" />
+              <span className="text-[10px] text-slate-500 font-medium">Last visit:</span>
+            </div>
+            <input
+              type="date"
+              value={dateRangeStart}
+              onChange={(e) => setDateRangeStart(e.target.value)}
+              className="rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-700 bg-white focus:outline-none focus:border-[var(--color-brand)]"
+              aria-label="Start date"
+            />
+            <span className="text-[10px] text-slate-400">to</span>
+            <input
+              type="date"
+              value={dateRangeEnd}
+              onChange={(e) => setDateRangeEnd(e.target.value)}
+              className="rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-700 bg-white focus:outline-none focus:border-[var(--color-brand)]"
+              aria-label="End date"
+            />
+            {(dateRangeStart || dateRangeEnd) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateRangeStart('');
+                  setDateRangeEnd('');
+                }}
+                className="text-[10px] text-slate-500 hover:text-slate-700 underline"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {/* Procedure Type Filter */}
+          <select
+            value={selectedProcedure}
+            onChange={(e) => setSelectedProcedure(e.target.value)}
+            className="rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-700 bg-white focus:outline-none focus:border-[var(--color-brand)]"
+            aria-label="Filter by procedure"
+          >
+            <option value="">All procedures</option>
+            <option value="RCT">Root Canal (RCT)</option>
+            <option value="Scaling">Scaling</option>
+            <option value="Extraction">Extraction</option>
+            <option value="Crown">Crown</option>
+            <option value="Implant">Implant</option>
+            <option value="Filling">Filling</option>
+            <option value="Whitening">Whitening</option>
+            <option value="Bridge">Bridge</option>
+          </select>
+
           <div className="relative w-full sm:w-64">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
             <input
@@ -133,7 +263,7 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by name, MRN, phone…"
-              className="w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-teal-500 transition-all"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-[var(--color-brand)] transition-all"
               aria-label="Search patients"
             />
           </div>
@@ -159,7 +289,7 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
             <button
               type="button"
               onClick={onAddPatient}
-              className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-teal-700 shadow-2xs transition-all"
+              className="tactile-btn inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-brand)] px-3.5 py-2 text-xs font-bold text-white hover:bg-[var(--color-brand-hover)] shadow-2xs transition-all"
             >
               + Register Walk-In / Patient
             </button>
@@ -179,25 +309,26 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filtered.map((p) => {
+                {pagedList.map((p) => {
                   const hasMedicalAlert = p.medicalAlerts && p.medicalAlerts.length > 0;
+                  const nextVisit = nextVisitLabel(p.nextAppointmentDate);
                   return (
                     <tr
                       key={p.id}
-                      className="group transition-colors hover:bg-teal-50/30"
+                      className="group transition-colors hover:bg-[var(--color-brand-subtle)]/40"
                     >
                       <td className="px-4 py-3">
                         <button
                           type="button"
                           onClick={() => onSelectPatient?.(p)}
-                          className="flex items-center gap-3 text-left w-full group-hover:text-teal-900"
+                          className="flex items-center gap-3 text-left w-full group-hover:text-[var(--color-brand-hover)]"
                         >
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-50 border border-teal-100 font-bold text-teal-800 text-xs">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-brand-subtle)] border border-[var(--color-brand)]/20 font-bold text-[var(--color-brand-hover)] text-xs">
                             {p.fullName.slice(0, 2).toUpperCase()}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-slate-900 truncate group-hover:text-teal-700">
+                              <span className="font-bold text-slate-900 truncate group-hover:text-[var(--color-brand)]">
                                 {p.fullName}
                               </span>
                               {hasMedicalAlert && (
@@ -228,10 +359,10 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        {p.nextAppointmentDate ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
+                        {nextVisit ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-brand-subtle)] border border-[var(--color-brand)]/30 px-2 py-0.5 text-[10px] font-semibold text-[var(--color-brand-hover)]">
                             <Calendar className="h-2.5 w-2.5" />
-                            {p.nextAppointmentDate}
+                            {nextVisit}
                           </span>
                         ) : (
                           <span className="text-slate-400 text-[11px]">No recall set</span>
@@ -250,7 +381,7 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
                             <button
                               type="button"
                               onClick={() => onCollectPatient(p)}
-                              className="tactile-btn inline-flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-teal-700 shadow-2xs"
+                              className="tactile-btn inline-flex items-center gap-1 rounded-lg bg-[var(--color-brand)] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-brand-hover)] shadow-2xs"
                             >
                               Collect / Bill
                             </button>
@@ -263,6 +394,35 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
               </tbody>
             </table>
           </div>
+          {totalPages > 1 && (
+            <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs text-slate-600">
+              <span>
+                Showing {Math.min(filtered.length, (currentPage - 1) * PAGE_SIZE + 1)}–
+                {Math.min(filtered.length, currentPage * PAGE_SIZE)} of {filtered.length} patients
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+                >
+                  Prev
+                </button>
+                <span className="font-mono text-xs font-semibold">
+                  {currentPage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-2.5 py-1 rounded border border-slate-200 bg-white text-slate-700 font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

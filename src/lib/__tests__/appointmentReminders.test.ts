@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAppointmentReminderMessage } from '../appointmentReminders';
+import { buildAppointmentReminderMessage, patientGreetingName } from '../appointmentReminders';
 
 describe('buildAppointmentReminderMessage', () => {
   it('includes clinic, branch, time, complaint, and doctor', () => {
@@ -19,5 +19,9 @@ describe('buildAppointmentReminderMessage', () => {
     expect(msg).toContain('Dr. Ananya Iyer, BDS');
     expect(msg).toContain('Branch: Indiranagar (INDIR)');
     expect(msg).toContain('Reply STOP to opt out');
+  });
+
+  it('uses the given name when the chart prefixes Master', () => {
+    expect(patientGreetingName('Master Aarav Patel')).toBe('Aarav');
   });
 });

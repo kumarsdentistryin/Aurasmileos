@@ -10,8 +10,11 @@ import {
 import { specialtyFullLabel, specialtyLabel } from '../clinicSpecialty';
 import {
   buildBranchCode,
+  isValidInviteEmail,
   isPasswordValid,
   MIN_PASSWORD_LENGTH,
+  roleDescription,
+  validateClinicBasics,
 } from '../onboardingHelpers';
 import type { DbClinic, DbClinicMember } from '../supabase';
 
@@ -54,6 +57,28 @@ describe('onboardingHelpers', () => {
     expect(isPasswordValid('short')).toBe(false);
     expect(isPasswordValid('123456789')).toBe(false);
     expect(isPasswordValid('1234567890')).toBe(true);
+  });
+
+  it('validates invite email shape without accepting whitespace or missing domains', () => {
+    expect(isValidInviteEmail('doctor@clinic.in')).toBe(true);
+    expect(isValidInviteEmail(' doctor@clinic.in ')).toBe(true);
+    expect(isValidInviteEmail('doctor@clinic')).toBe(false);
+    expect(isValidInviteEmail('doctor clinic.in')).toBe(false);
+    expect(isValidInviteEmail('')).toBe(false);
+  });
+
+  it('validates the required clinic setup fields with recovery-friendly messages', () => {
+    expect(validateClinicBasics({ clinicName: '', city: 'Bengaluru' })).toContain(
+      'clinic legal name'
+    );
+    expect(validateClinicBasics({ clinicName: 'AuraSmile', city: '' })).toContain('clinic city');
+    expect(validateClinicBasics({ clinicName: ' AuraSmile ', city: ' Bengaluru ' })).toBeNull();
+  });
+
+  it('explains the responsibility of each clinic role', () => {
+    expect(roleDescription('OWNER')).toContain('team access');
+    expect(roleDescription('DOCTOR')).toContain('clinical notes');
+    expect(roleDescription('FRONT_DESK')).toContain('day queue');
   });
 });
 

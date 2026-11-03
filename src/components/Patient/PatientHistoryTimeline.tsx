@@ -79,6 +79,23 @@ function formatWhen(iso: string): string {
   });
 }
 
+function historyDayLabel(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Date unavailable';
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function recordStateLabel(event: PatientHistoryEvent): string {
+  if (event.recordState === 'DRAFT') return 'Draft plan';
+  if (event.recordState === 'ACCEPTANCE') return 'Plan decision';
+  if (event.recordState === 'ISSUED') return 'Issued';
+  return event.source === 'cloud' ? 'Cloud-confirmed' : 'Saved on device';
+}
+
 /**
  * Lifetime clinical timeline — notes, Rx, consent, receipts, imaging, plan, recall.
  */
@@ -88,17 +105,27 @@ export const PatientHistoryTimeline: React.FC<PatientHistoryTimelineProps> = ({
 }) => {
   const [events, setEvents] = useState<PatientHistoryEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'ALL' | PatientHistoryKind>('ALL');
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    void loadPatientHistory(patient, clinicDbId).then((rows) => {
-      if (!cancelled) {
-        setEvents(rows);
-        setLoading(false);
-      }
-    });
+    setLoadError(null);
+    void loadPatientHistory(patient, clinicDbId)
+      .then((rows) => {
+        if (!cancelled) {
+          setEvents(rows);
+          setLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setEvents([]);
+          setLoading(false);
+          setLoadError(err instanceof Error ? err.message : 'Could not load patient history.');
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -106,6 +133,16 @@ export const PatientHistoryTimeline: React.FC<PatientHistoryTimelineProps> = ({
 
   const visible =
     filter === 'ALL' ? events : events.filter((e) => e.kind === filter);
+  const grouped = visible.reduce<Array<{ label: string; events: PatientHistoryEvent[] }>>(
+    (groups, event) => {
+      const label = historyDayLabel(event.atIso);
+      const current = groups[groups.length - 1];
+      if (current?.label === label) current.events.push(event);
+      else groups.push({ label, events: [event] });
+      return groups;
+    },
+    []
+  );
 
   const filters: Array<{ id: 'ALL' | PatientHistoryKind; label: string }> = [
     { id: 'ALL', label: 'All' },
@@ -140,6 +177,7 @@ export const PatientHistoryTimeline: React.FC<PatientHistoryTimelineProps> = ({
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
+            aria-pressed={filter === f.id}
             className={`tactile-btn rounded-md border px-2.5 py-1.5 text-[11px] font-semibold ${
               filter === f.id
                 ? 'border-teal-300 bg-teal-50 text-teal-900'
@@ -153,13 +191,27 @@ export const PatientHistoryTimeline: React.FC<PatientHistoryTimelineProps> = ({
 
       {loading ? (
         <p className="py-10 text-center text-xs text-slate-400">Loading history…</p>
+      ) : loadError ? (
+        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-5 text-center text-xs text-rose-800">
+          <p className="font-semibold">History could not be loaded.</p>
+          <p className="mt-1">{loadError}</p>
+        </div>
       ) : visible.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-200 bg-white py-14 text-center text-xs text-slate-400">
           No clinical history yet — save notes, Rx, consent, or a bill to start the timeline.
         </div>
       ) : (
-        <ol className="relative space-y-3 border-l border-slate-200 pl-4">
-          {visible.map((ev) => {
+        <div className="space-y-5">
+          {grouped.map((group) => (
+            <section key={group.label} aria-labelledby={`history-${group.label}`}>
+              <h3
+                id={`history-${group.label}`}
+                className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-500"
+              >
+                {group.label}
+              </h3>
+              <ol className="relative space-y-3 border-l border-slate-200 pl-4">
+                {group.events.map((ev) => {
             const meta = KIND_META[ev.kind];
             const Icon = meta.Icon;
             return (
@@ -190,13 +242,19 @@ export const PatientHistoryTimeline: React.FC<PatientHistoryTimelineProps> = ({
                       {ev.meta && (
                         <p className="mt-1 text-[11px] text-slate-400">{ev.meta}</p>
                       )}
+                      <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        {recordStateLabel(ev)}
+                      </p>
                     </div>
                   </div>
                 </div>
               </li>
             );
-          })}
-        </ol>
+                })}
+              </ol>
+            </section>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -22,13 +22,41 @@ export const OPEN_TRIAL_ENTITLEMENT: ClinicEntitlement = {
   trialEndsAt: null,
 };
 
-/** Pilot length mirrored in marketingCopy.TRIAL_LENGTH_DAYS and DB RPC. */
-export const DEFAULT_TRIAL_DAYS = 14;
+export const PERMANENT_FOUNDER_ENTITLEMENT: ClinicEntitlement = {
+  plan: 'pro',
+  subscriptionStatus: 'active',
+  trialEndsAt: null,
+};
+
+/**
+ * Checks if a clinic is the flagship testing / founder clinic ("Kumars Microscopic Dental").
+ * Permanent main account with lifetime pro access, 0 expiry, no trial restrictions.
+ */
+export function isPermanentFounderClinic(
+  clinic?: { name?: string | null; branch_code?: string | null } | string | null
+): boolean {
+  if (!clinic) return false;
+  const target = typeof clinic === 'string' ? clinic : `${clinic.name ?? ''} ${clinic.branch_code ?? ''}`;
+  const normalized = target.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return (
+    normalized.includes('kumarmicroscopic') ||
+    normalized.includes('kumarsmicroscopic') ||
+    normalized.includes('kumardental') ||
+    normalized.includes('kumarsdental') ||
+    normalized.includes('kumarsdentistry')
+  );
+}
 
 export function clinicToEntitlement(
-  clinic: Pick<DbClinic, 'plan' | 'subscription_status' | 'trial_ends_at'> | null | undefined
+  clinic: (Pick<DbClinic, 'plan' | 'subscription_status' | 'trial_ends_at'> & Partial<Pick<DbClinic, 'name' | 'branch_code'>>) | null | undefined
 ): ClinicEntitlement {
   if (!clinic) return { ...OPEN_TRIAL_ENTITLEMENT };
+
+  // Kumars Microscopic Dental Care is the flagship permanent account (no expiry, testing & clinical operations)
+  if (isPermanentFounderClinic(clinic)) {
+    return { ...PERMANENT_FOUNDER_ENTITLEMENT };
+  }
+
   const rawPlan = clinic.plan;
   const status = clinic.subscription_status;
   const plan: ClinicPlan =

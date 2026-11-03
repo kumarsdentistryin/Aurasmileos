@@ -58,6 +58,14 @@ export interface ClinicSessionSelection {
 
 export const CLINIC_DOCTORS: ClinicDoctorOption[] = [
   {
+    id: 'doc-prem',
+    displayName: 'Dr. Prem Kumar, MDS',
+    specialty: 'Prosthodontics & Implantology',
+    registrationLabel: 'Reg: KDC/D-10294 (Owner & Principal)',
+    role: 'DOCTOR',
+    memberRole: 'OWNER',
+  },
+  {
     id: 'doc-vikram',
     displayName: 'Dr. Vikram Rao, MDS',
     specialty: 'Endodontics',
@@ -132,6 +140,8 @@ interface DoctorAuthModalProps {
   onConfirm: (selection: ClinicSessionSelection) => void;
   /** Live station unlock: demand password even if a Supabase session already exists */
   requirePasswordReentry?: boolean;
+  /** Optional active roster doctors list */
+  availableDoctors?: ClinicDoctorOption[];
 }
 
 export const DoctorAuthModal: React.FC<DoctorAuthModalProps> = ({
@@ -140,7 +150,9 @@ export const DoctorAuthModal: React.FC<DoctorAuthModalProps> = ({
   onClose,
   onConfirm,
   requirePasswordReentry = false,
+  availableDoctors,
 }) => {
+  const doctorsList = availableDoctors?.length ? availableDoctors : CLINIC_DOCTORS;
   const liveMode = isSupabaseConfigured() && !isDemoMode();
   const [clinicScale, setClinicScale] = useState<ClinicScale>(
     initialSelection.clinicScale ?? 'MULTI'
@@ -296,7 +308,7 @@ export const DoctorAuthModal: React.FC<DoctorAuthModalProps> = ({
       return;
     }
 
-    const doctor = CLINIC_DOCTORS.find((d) => d.id === doctorId) ?? CLINIC_DOCTORS[0];
+    const doctor = doctorsList.find((d) => d.id === doctorId) ?? doctorsList[0];
     const branchBase =
       clinicScale === 'SINGLE'
         ? CLINIC_BRANCHES[0]
@@ -517,7 +529,7 @@ export const DoctorAuthModal: React.FC<DoctorAuthModalProps> = ({
               </h3>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {CLINIC_DOCTORS.map((doc) => {
+              {doctorsList.map((doc) => {
                 const selected = doctorId === doc.id;
                 return (
                   <button

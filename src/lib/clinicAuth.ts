@@ -14,10 +14,11 @@ import {
   getSupabase,
   isSupabaseConfigured,
 } from './supabase';
-import { clampChairCount, clinicToEntitlement } from './entitlements';
+import { clampChairCount, clinicToEntitlement, type ClinicEntitlement } from './entitlements';
 import { trackOnboardingEvent, upsertClinicLead } from './funnelTracking';
 import { emitClinicCreated } from './integrations/emit';
 import { isPasswordValid, MIN_PASSWORD_LENGTH } from './onboardingHelpers';
+import { toUserFacingError } from './userFacingErrors';
 
 export type LiveMembership = {
   member: DbClinicMember;
@@ -136,7 +137,12 @@ export async function signInWithPassword(
     return { ok: false, error: 'Clinic sign-in is not available right now. Try again later or use the demo.' };
   }
   const { error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    return {
+      ok: false,
+      error: toUserFacingError(error, 'Sign-in failed. Check your email and password, then try again.'),
+    };
+  }
   await claimClinicInvite();
   return { ok: true };
 }
@@ -206,7 +212,12 @@ export async function signUpWithPassword(
     return { ok: false, error: 'Clinic sign-up is not available right now. Try again later or use the demo.' };
   }
   const { data, error } = await sb.auth.signUp({ email, password });
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    return {
+      ok: false,
+      error: toUserFacingError(error, 'Sign-up failed. Check your details and try again.'),
+    };
+  }
   if (!data.user) return { ok: false, error: 'Sign-up did not return a user' };
   await claimClinicInvite();
   return { ok: true, userId: data.user.id };
@@ -296,13 +307,15 @@ export function listDemoStaff(): ClinicStaffOption[] {
     ...d,
     memberId: d.id,
     specialtyCode:
-      d.id === 'doc-priya'
-        ? 'ORAL_SURGERY'
-        : d.id === 'doc-vikram'
-          ? 'MICRO_ENDO'
-          : d.id === 'desk-reception'
-            ? 'FRONT_DESK'
-            : 'GENERAL',
+      d.id === 'doc-prem'
+        ? 'GENERAL'
+        : d.id === 'doc-priya'
+          ? 'ORAL_SURGERY'
+          : d.id === 'doc-vikram'
+            ? 'MICRO_ENDO'
+            : d.id === 'desk-reception'
+              ? 'FRONT_DESK'
+              : 'GENERAL',
   }));
 }
 
@@ -530,7 +543,8 @@ export function staffOptionToSession(
   branch: ClinicSessionSelection['branch'],
   chairId?: string,
   clinicDbId?: string | null,
-  clinicScale: ClinicSessionSelection['clinicScale'] = 'SINGLE'
+  clinicScale: ClinicSessionSelection['clinicScale'] = 'SINGLE',
+  entitlement?: ClinicEntitlement
 ): ClinicSessionSelection {
   const allowed = OPERATORY_CHAIRS.filter((c) => branch.chairIds.includes(c.id));
   const chair =
@@ -545,6 +559,7 @@ export function staffOptionToSession(
     clinicScale: branch.chairIds.length > 1 ? clinicScale : 'SINGLE',
     clinicDbId: clinicDbId ?? null,
     authUserId: staff.userId ?? null,
+    entitlement,
   };
 }
 
@@ -560,7 +575,8 @@ export async function sessionFromStaffPick(
       const { data: clinic } = await sb.from('clinics').select('*').eq('id', clinicDbId).maybeSingle();
       if (clinic) {
         const branch = resolveBranch(clinic as DbClinic);
-        return staffOptionToSession(staff, branch, chairId, clinicDbId, 'SINGLE');
+        const entitlement = clinicToEntitlement(clinic as DbClinic);
+        return staffOptionToSession(staff, branch, chairId, clinicDbId, 'SINGLE', entitlement);
       }
     }
   }

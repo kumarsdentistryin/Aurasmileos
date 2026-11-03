@@ -108,21 +108,31 @@ export const ToothSvg: React.FC<ToothSvgProps> = ({
   return (
     <div
       onClick={() => onSelectTooth(toothId)}
-      className={`tactile-btn flex flex-col items-center cursor-pointer rounded-md p-1 motion-colors ${
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelectTooth(toothId);
+        }
+      }}
+      role="button"
+      tabIndex={0}
+      aria-pressed={isSelected}
+      aria-label={`Tooth #${toothId}, ${condition}${affectedSurfaces.length ? `, surfaces ${affectedSurfaces.join(', ')}` : ''}`}
+      className={`tactile-btn flex flex-col items-center cursor-pointer rounded-[2px] p-1 motion-colors ${
         isSelected
-          ? 'bg-teal-50 ring-2 ring-[var(--color-brand)]'
-          : 'hover:bg-slate-100/80'
+          ? 'bg-teal-50/80 ring-2 ring-teal-700'
+          : 'hover:bg-slate-200/50'
       }`}
       title={`Tooth #${toothId} · ${condition}${
         affectedSurfaces.length > 0 ? ` (${affectedSurfaces.join(', ')})` : ''
       }`}
     >
       <span
-        className={`mb-1 rounded px-1.5 py-0.5 font-mono text-xs font-bold motion-colors ${
+        className={`mb-1 rounded-[2px] px-1.5 py-0.2 font-mono text-[11px] font-bold motion-colors ${
           isSelected
-            ? 'bg-[var(--color-brand)] text-white'
+            ? 'bg-slate-900 text-white'
             : condition !== 'SOUND'
-              ? 'bg-slate-200 text-slate-900'
+              ? 'bg-slate-200 text-slate-900 border border-slate-300'
               : 'text-slate-600'
         }`}
       >

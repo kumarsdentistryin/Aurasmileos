@@ -87,12 +87,12 @@ export interface EndoCanalMeasurement {
 }
 
 export interface PulpVitalityTests {
-  coldTest: 'NORMAL' | 'HYPERSENSITIVE' | 'LINGERING' | 'NON_RESPONSIVE';
-  electricPulpTest: string; // e.g. "Reading 64/80 (Necrotic)"
-  percussionTest: 'NEGATIVE' | 'MILD_TENDERNESS' | 'SEVERE_PAIN';
-  palpationTest: 'NEGATIVE' | 'TENDER' | 'SWELLING_PRESENT';
+  coldTest: 'NOT_TESTED' | 'NORMAL' | 'HYPERSENSITIVE' | 'LINGERING' | 'NON_RESPONSIVE';
+  electricPulpTest: string; // e.g. "Reading 64/80 (Necrotic)" or "NOT_TESTED"
+  percussionTest: 'NOT_TESTED' | 'NEGATIVE' | 'MILD_TENDERNESS' | 'SEVERE_PAIN';
+  palpationTest: 'NOT_TESTED' | 'NEGATIVE' | 'TENDER' | 'SWELLING_PRESENT';
   periodontalProbingDepthMm: number;
-  mobilityGrade: 'GRADE_0' | 'GRADE_I' | 'GRADE_II' | 'GRADE_III';
+  mobilityGrade: 'NOT_TESTED' | 'GRADE_0' | 'GRADE_I' | 'GRADE_II' | 'GRADE_III';
 }
 
 export interface ClinicalCaseSheet {

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ClinicEntitlement, ClinicPlan } from '../../lib/entitlements';
 import { daysLeftInTrial } from '../../lib/entitlements';
+import { requestVerifiedPlanActivation } from '../../lib/subscriptionActivation';
 
 interface ClinicSubscriptionModalProps {
   isOpen: boolean;
@@ -93,25 +94,18 @@ const SUBSCRIPTION_TIERS: {
   },
 ];
 
-declare global {
-  interface Window {
-    Razorpay?: any;
-  }
-}
-
 export const ClinicSubscriptionModal: React.FC<ClinicSubscriptionModalProps> = ({
   isOpen,
   onClose,
+  clinicDbId,
   clinicName,
   doctorName,
-  clinicEmail = 'doctor@aurasmile.clinic',
-  clinicPhone = '9876543210',
   entitlement,
   onPlanActivated,
 }) => {
   const [selectedPlanId, setSelectedPlanId] = useState<ClinicPlan>('growth');
   const [billingCycle, setBillingCycle] = useState<'annual' | 'monthly'>('annual');
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const [successReceipt, setSuccessReceipt] = useState<{
     planName: string;
     amountInr: number;
@@ -127,85 +121,24 @@ export const ClinicSubscriptionModal: React.FC<ClinicSubscriptionModalProps> = (
     billingCycle === 'annual' ? selectedTier.annualPriceInr : selectedTier.monthlyPriceInr;
   const daysLeft = daysLeftInTrial(entitlement.trialEndsAt);
 
-  const handleRazorpayPayment = () => {
-    setIsProcessing(true);
-
-    const loadRazorpayScript = () => {
-      return new Promise((resolve) => {
-        if (window.Razorpay) {
-          resolve(true);
-          return;
-        }
-        const script = document.createElement('script');
-        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-        script.onload = () => resolve(true);
-        script.onerror = () => resolve(false);
-        document.body.appendChild(script);
-      });
-    };
-
-    loadRazorpayScript().then((loaded) => {
-      if (!loaded) {
-        setIsProcessing(false);
-        alert('Could not load Razorpay SDK. Please check your internet connection.');
-        return;
-      }
-
-      const keyId =
-        (import.meta.env.VITE_RAZORPAY_KEY_ID as string) || 'rzp_test_placeholder';
-
-      const options = {
-        key: keyId,
-        amount: amountInr * 100, // in paise
-        currency: 'INR',
-        name: 'AuraSmile OS',
-        description: `${selectedTier.name} (${billingCycle === 'annual' ? 'Annual' : 'Monthly'})`,
-        prefill: {
-          name: doctorName,
-          email: clinicEmail,
-          contact: clinicPhone,
-        },
-        theme: {
-          color: '#0f766e',
-        },
-        handler: (response: { razorpay_payment_id: string }) => {
-          setIsProcessing(false);
-          const paymentRef = response.razorpay_payment_id || `RZP_${Date.now()}`;
-          finalizeActivation(selectedTier.id, paymentRef, amountInr);
-        },
-        modal: {
-          ondismiss: () => {
-            setIsProcessing(false);
-          },
-        },
-      };
-
-      try {
-        const rzp = new window.Razorpay(options);
-        rzp.open();
-      } catch (err) {
-        setIsProcessing(false);
-        // Fallback for test mode without real API keys
-        const mockRef = `RZP_DEMO_${Math.floor(100000 + Math.random() * 900000)}`;
-        if (
-          confirm(
-            `Razorpay Test Sandbox: Simulate instant payment verification of ₹${amountInr.toLocaleString(
-              'en-IN'
-            )} for ${selectedTier.name}?`
-          )
-        ) {
-          finalizeActivation(selectedTier.id, mockRef, amountInr);
-        }
-      }
+  const handleActivationRequest = async () => {
+    setPaymentError(null);
+    const result = await requestVerifiedPlanActivation({
+      clinicId: clinicDbId ?? '',
+      plan: selectedPlanId,
+      billingCycle,
     });
-  };
+    if (!result.verified) {
+      setSuccessReceipt(null);
+      setPaymentError(result.error);
+      return;
+    }
 
-  const finalizeActivation = (planId: ClinicPlan, paymentRef: string, amount: number) => {
-    onPlanActivated(planId, paymentRef);
+    onPlanActivated(result.plan, result.paymentReference);
     setSuccessReceipt({
       planName: selectedTier.name,
-      amountInr: amount,
-      paymentRef,
+      amountInr,
+      paymentRef: result.paymentReference,
       date: new Date().toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
@@ -302,20 +235,36 @@ export const ClinicSubscriptionModal: React.FC<ClinicSubscriptionModalProps> = (
         ) : (
           /* Plan Selection & Payment View */
           <div className="p-6">
-            {/* Trial Status Banner */}
-            <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-900">
+            {/* Trial / Subscription Status Banner */}
+            <div className={`mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border p-3.5 ${
+              entitlement.plan === 'pro' && entitlement.subscriptionStatus === 'active' && !entitlement.trialEndsAt
+                ? 'border-teal-300 bg-teal-50/90 text-teal-950'
+                : 'border-amber-200 bg-amber-50 text-amber-900'
+            }`}>
               <div className="flex items-center gap-2.5">
-                <Info className="h-5 w-5 shrink-0 text-amber-600" />
+                <Info className={`h-5 w-5 shrink-0 ${
+                  entitlement.plan === 'pro' && entitlement.subscriptionStatus === 'active' && !entitlement.trialEndsAt
+                    ? 'text-teal-700'
+                    : 'text-amber-600'
+                }`} />
                 <div className="text-xs leading-relaxed">
                   <span className="font-bold">
-                    {entitlement.subscriptionStatus === 'active'
+                    {entitlement.plan === 'pro' && entitlement.subscriptionStatus === 'active' && !entitlement.trialEndsAt
+                      ? 'Master Account: Lifetime Active (Kumars Microscopic Dental / Testing Master)'
+                      : entitlement.subscriptionStatus === 'active'
                       ? 'Plan Status: Active'
                       : daysLeft !== null
                       ? `Live Pilot: ${daysLeft} days remaining`
                       : 'Live Pilot Mode Active'}
                   </span>
-                  <span className="text-amber-700 ml-1">
-                    · Live AI Voice outbound calling is locked during trial to protect against unauthorized toll charges.
+                  <span className={`ml-1 ${
+                    entitlement.plan === 'pro' && entitlement.subscriptionStatus === 'active' && !entitlement.trialEndsAt
+                      ? 'text-teal-800'
+                      : 'text-amber-700'
+                  }`}>
+                    {entitlement.plan === 'pro' && entitlement.subscriptionStatus === 'active' && !entitlement.trialEndsAt
+                      ? '· Full unconstrained write access, all 3 operatory suites, AI Voice, growth automations enabled forever.'
+                      : '· Live AI Voice outbound calling is locked during trial to protect against unauthorized toll charges.'}
                   </span>
                 </div>
               </div>
@@ -415,7 +364,7 @@ export const ClinicSubscriptionModal: React.FC<ClinicSubscriptionModalProps> = (
             <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
               <div className="border-b border-slate-200 pb-3 mb-4">
                 <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                  Payment Checkout (Razorpay)
+                  Online plan activation
                 </h4>
                 <p className="text-[11px] text-slate-500">
                   Total: ₹{amountInr.toLocaleString('en-IN')} for {selectedTier.name} ({billingCycle})
@@ -425,28 +374,32 @@ export const ClinicSubscriptionModal: React.FC<ClinicSubscriptionModalProps> = (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 py-2">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-teal-50 border border-teal-200 px-2 py-0.5 text-[11px] font-bold text-teal-800">
-                      <CreditCard className="h-3 w-3 text-teal-600" />
-                      Razorpay Checkout
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                      <CreditCard className="h-3 w-3 text-slate-600" />
+                      Secure activation
                     </span>
-                    <span className="text-[11px] text-emerald-700 font-semibold">
-                      ⚡ Instant 2-Second Verification
+                    <span className="text-[11px] text-amber-700 font-semibold">
+                      Verification required
                     </span>
                   </div>
                   <p className="text-xs font-semibold text-slate-800">
-                    Pay securely via UPI (Google Pay, PhonePe, Paytm), NetBanking, Credit/Debit Cards or EMI.
+                    Choose a plan and request secure activation for your clinic.
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    No manual UTR copy-pasting required. Your clinic plan & features activate automatically the second payment completes.
+                    Online activation uses a verified clinic payment service. No entitlement changes occur without a verified server response.
                   </p>
+                  {paymentError && (
+                    <p role="alert" className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-900">
+                      {paymentError}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
-                  onClick={handleRazorpayPayment}
-                  disabled={isProcessing}
-                  className="tactile-btn inline-flex items-center gap-2 rounded-xl bg-teal-600 px-7 py-3.5 text-xs font-bold text-white hover:bg-teal-700 shadow-md hover:shadow-lg shrink-0 disabled:opacity-50 transition-all"
+                  onClick={() => void handleActivationRequest()}
+                  className="tactile-btn inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-7 py-3.5 text-xs font-bold text-slate-700 hover:bg-slate-200 shadow-sm shrink-0 transition-all"
                 >
-                  {isProcessing ? 'Connecting Gateway...' : `Pay ₹${amountInr.toLocaleString('en-IN')} via Razorpay`}
+                  Request activation
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>

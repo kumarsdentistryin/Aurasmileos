@@ -1,23 +1,20 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { loadSettings } from './settings';
 
 /**
- * AuraSmile OS — Supabase free-tier client.
- * Set VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY in `.env.local`.
- * Until keys exist, `isSupabaseConfigured()` is false and the app stays on mock data.
+ * AuraSmile OS — Supabase client.
+ * Prefer VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY. When a Vercel build
+ * leaves those empty (kumarsdentals-projects / aurasmileos-zeta), use the
+ * same public project defaults as loadSettings() so staff login still reaches
+ * the clinic. The anon key is the browser key, not the service secret.
  */
 
-const DEFAULT_SUPABASE_URL = 'https://axhmbluvfsylifsvachc.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF4aG1ibHV2ZnN5bGlmc3ZhY2hjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2MzcyMTEsImV4cCI6MjEwNTIxMzIxMX0.Fy7FtXlzYFC9gMqUVL18WgmjvzyN9LSIJT3QrKgoxNI';
-
-const rawUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
-const rawAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim();
-
-const url = rawUrl && rawUrl.startsWith('http') ? rawUrl : DEFAULT_SUPABASE_URL;
+const loaded = loadSettings();
+const url = loaded.supabaseUrl.startsWith('http') ? loaded.supabaseUrl : '';
 const anonKey =
-  rawAnonKey && rawAnonKey.length > 20 && !rawAnonKey.includes('YOUR_')
-    ? rawAnonKey
-    : DEFAULT_SUPABASE_ANON_KEY;
+  loaded.supabaseAnonKey.length > 20 && !loaded.supabaseAnonKey.includes('YOUR_')
+    ? loaded.supabaseAnonKey
+    : '';
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(url && anonKey && url.startsWith('http') && anonKey.length > 20);

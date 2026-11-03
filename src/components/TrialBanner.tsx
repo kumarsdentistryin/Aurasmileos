@@ -21,7 +21,7 @@ export const TrialBanner: React.FC<TrialBannerProps> = ({ mode, daysLeft, onUpgr
             onClick={onUpgrade}
             className="tactile-btn underline font-bold hover:text-red-950"
           >
-            Activate Subscription (Razorpay / UPI) →
+            Request plan activation →
           </button>
         )}
       </div>

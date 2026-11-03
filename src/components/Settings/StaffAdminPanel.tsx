@@ -17,6 +17,7 @@ import {
 } from '../../lib/clinicAuth';
 import { ClinicSpecialty, SPECIALTY_OPTIONS, specialtyFullLabel } from '../../lib/clinicSpecialty';
 import { getSupabase } from '../../lib/supabase';
+import { toUserFacingError } from '../../lib/userFacingErrors';
 
 interface StaffAdminPanelProps {
   clinicDbId: string;
@@ -49,7 +50,7 @@ export const StaffAdminPanel: React.FC<StaffAdminPanelProps> = ({ clinicDbId }) 
       const sb = getSupabase();
       if (!sb) {
         setIsOwner(false);
-        setNote('Supabase not configured');
+        setNote('Staff administration is temporarily unavailable. Please try again later.');
         return;
       }
       const { data: sessionData } = await sb.auth.getSession();
@@ -68,7 +69,7 @@ export const StaffAdminPanel: React.FC<StaffAdminPanelProps> = ({ clinicDbId }) 
         .maybeSingle();
       if (error) {
         setIsOwner(false);
-        setNote(error.message);
+        setNote(toUserFacingError(error, 'We could not check staff access. Please try again.'));
         return;
       }
       const owner = mine?.role === 'OWNER';
@@ -113,13 +114,13 @@ export const StaffAdminPanel: React.FC<StaffAdminPanelProps> = ({ clinicDbId }) 
     const sb = getSupabase();
     if (!sb) {
       setBusy(false);
-      setNote('Supabase not configured');
+        setNote('Staff administration is temporarily unavailable. Please try again later.');
       return;
     }
     const { error } = await sb.rpc('revoke_clinic_member', { p_member_id: memberId });
     setBusy(false);
     if (error) {
-      setNote(error.message);
+      setNote(toUserFacingError(error, 'We could not revoke staff access. Please try again.'));
       return;
     }
     await reload();

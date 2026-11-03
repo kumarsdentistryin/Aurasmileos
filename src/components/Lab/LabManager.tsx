@@ -23,7 +23,9 @@ import {
   listLabOrders,
   updateLabOrderStatus,
 } from '../../lib/labOrderRepository';
-import { Sparkles, AlertTriangle, Plus, CheckCircle2, Award, FilePlus2 } from 'lucide-react';
+import { Sparkles, AlertTriangle, Plus, CheckCircle2, Award, FilePlus2, ExternalLink } from 'lucide-react';
+import { WhatsAppIcon } from '../icons/WhatsAppIcon';
+import { buildPatientWhatsAppUrl } from '../../lib/settings';
 
 interface LabManagerProps {
   patient?: Patient | null;
@@ -43,6 +45,7 @@ export const LabManager: React.FC<LabManagerProps> = ({
   const [selectedOrder, setSelectedOrder] = useState<LabOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [showNewModal, setShowNewModal] = useState(false);
+  const [persistenceNotice, setPersistenceNotice] = useState<string | null>(null);
 
   const [newPatientName, setNewPatientName] = useState(patient?.fullName ?? '');
   const [newPatientId, setNewPatientId] = useState(patient?.id ?? '');
@@ -119,7 +122,12 @@ export const LabManager: React.FC<LabManagerProps> = ({
   };
 
   const handleAdvanceStatus = (orderId: string, nextStatus: LabOrderStatus) => {
-    void updateLabOrderStatus(clinicDbId, orderId, nextStatus).then(() => {
+    setPersistenceNotice(null);
+    void updateLabOrderStatus(clinicDbId, orderId, nextStatus).then((result) => {
+      if (!result.ok) {
+        setPersistenceNotice('Lab status could not be saved. The previous status is still shown; please retry.');
+        return;
+      }
       setOrders((prev) =>
         prev.map((o) => {
           if (o.id !== orderId) return o;
@@ -134,6 +142,7 @@ export const LabManager: React.FC<LabManagerProps> = ({
   const handleCreateOrder = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPatientName.trim()) return;
+    setPersistenceNotice(null);
     void createLabOrder(clinicDbId, {
       patientId: newPatientId,
       patientName: newPatientName.trim(),
@@ -155,7 +164,10 @@ export const LabManager: React.FC<LabManagerProps> = ({
         ? `Linked treatment plan line ${newPlanLineId}.`
         : 'Standard marginal fit with anatomical occlusal anatomy.',
     }).then((result) => {
-      if (!result.ok) return;
+      if (!result.ok) {
+        setPersistenceNotice('Lab slip could not be saved with the clinic record. Please retry.');
+        return;
+      }
       setOrders((prev) => [result.order, ...prev]);
       setSelectedOrder(result.order);
       setShowNewModal(false);
@@ -165,16 +177,12 @@ export const LabManager: React.FC<LabManagerProps> = ({
 
   return (
     <div className="space-y-4">
-      <div
-        role="status"
-        className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-950"
-      >
-        {isLive
-          ? patient
-            ? `Lab slips for ${patient.fullName} — synced to clinic`
-            : 'Live lab slips — create a slip or open a patient from Today'
-          : 'Device / demo lab slips — not cloud-synced'}
-      </div>
+      {persistenceNotice && (
+        <div role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+          {persistenceNotice}
+        </div>
+      )}
+
 
       <div className="surface-card p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center space-x-3">
@@ -435,6 +443,22 @@ export const LabManager: React.FC<LabManagerProps> = ({
                 {selectedOrder.patientAppointmentDate}
               </strong>
             </div>
+
+            {selectedOrder.status === 'RECEIVED_IN_CLINIC' && (
+              <a
+                href={buildPatientWhatsAppUrl(
+                  patient?.phoneNumber || '',
+                  `Namaste ${selectedOrder.patientName.split(' ')[0]} ji! Your custom ${selectedOrder.restorationType.replace(/_/g, ' ')} for tooth #${selectedOrder.toothId} has arrived at our clinic. Please reply or call to confirm your trial and fitment appointment.`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tactile-btn mt-2.5 flex items-center justify-center gap-1.5 w-full rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-2 shadow-xs transition-colors"
+              >
+                <WhatsAppIcon className="w-3.5 h-3.5" />
+                <span>WhatsApp Patient · Crown Ready</span>
+                <ExternalLink className="w-3 h-3 opacity-80" />
+              </a>
+            )}
           </div>
         </div>
         )}

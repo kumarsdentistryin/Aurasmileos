@@ -87,6 +87,30 @@ export const ADVICE_CHIPS: ClinicalChip[] = [
   { id: 'crown', label: 'Crown Prep Next', narrative: 'Attend scheduled crown preparation visit.' },
 ];
 
+/** Add a chip-generated suggestion without replacing clinician-authored text. */
+export function appendClinicalSuggestion(existing: string, suggestion: string): string {
+  const current = existing.trim();
+  const next = suggestion.trim();
+  if (!next) return current;
+  if (!current) return next;
+  if (current.toLocaleLowerCase().includes(next.toLocaleLowerCase())) return current;
+  return `${current}${/[.!?]$/.test(current) ? '' : '.'} ${next}`;
+}
+
+/** Remove only an exact chip-generated fragment; unrelated authored text stays intact. */
+export function removeClinicalSuggestion(existing: string, suggestion: string): string {
+  const current = existing.trim();
+  const next = suggestion.trim();
+  if (!current || !next) return current;
+  return current
+    .split(next)
+    .join('')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([.!?])/g, '$1')
+    .replace(/([.!?])\s*([.!?])/g, '$1')
+    .trim();
+}
+
 export function buildComplaintNarrative(
   painIds: string[],
   durationId: string | null,
@@ -204,12 +228,120 @@ export const PLAN_QUICK_BUNDLES: TreatmentMacro[] = [
   TREATMENT_MACROS.find((m) => m.id === 'surgical-disimpact')!,
 ];
 
+const THIRD_MOLAR_IDS = new Set([18, 28, 38, 48]);
+
 export function macrosForCondition(condition: ToothCondition): TreatmentMacro[] {
   const matched = TREATMENT_MACROS.filter((m) => m.forConditions.includes(condition));
   if (matched.length) return matched;
   return TREATMENT_MACROS.filter((m) => m.id === 'composite');
 }
 
+/** Third-molar surgery is only offered on 18, 28, 38, and 48. */
+export function macrosForTooth(condition: ToothCondition, toothId?: number): TreatmentMacro[] {
+  return macrosForCondition(condition).filter(
+    (macro) => macro.id !== 'surgical-disimpact' || (toothId != null && THIRD_MOLAR_IDS.has(toothId))
+  );
+}
+
+/**
+ * Replace the chip sentence already in the field.
+ * A newer chip line that extends the previous one replaces it.
+ * Text the clinician typed stays, with the new line added after it.
+ */
+export function mergeOwnedNarrative(current: string, previous: string, next: string): string {
+  const trimmed = current.trim();
+  const prior = previous.trim();
+  const incoming = next.trim();
+  if (!incoming) {
+    if (!trimmed || trimmed === prior) return '';
+    if (prior && trimmed.includes(prior)) {
+      return trimmed.replace(prior, '').replace(/\s{2,}/g, ' ').trim();
+    }
+    return trimmed;
+  }
+  if (!trimmed || trimmed === prior) return incoming;
+  if (prior && trimmed.includes(prior)) {
+    return trimmed.replace(prior, incoming).replace(/\s{2,}/g, ' ').trim();
+  }
+  const stem = trimmed.replace(/[.]+$/, '');
+  if (stem && incoming.startsWith(stem)) return incoming;
+  return `${trimmed} ${incoming}`.replace(/\s{2,}/g, ' ').trim();
+}
+
+/** Keep one complaint sentence. A longer specific line wins over a generic duplicate. */
+export function collapseRepeatedNarrative(text: string): string {
+  const parts = text
+    .split(/(?=Patient reports )/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length < 2) return text.trim();
+  const reports = parts.filter((part) => /^Patient reports /i.test(part));
+  const other = parts.filter((part) => !/^Patient reports /i.test(part));
+  if (reports.length === 0) return text.trim();
+  const specific = reports.filter((part) => !/dental discomfort/i.test(part));
+  const pool = specific.length ? specific : reports;
+  const kept = pool.reduce((best, part) => {
+    const stem = best.replace(/[.]+$/, '');
+    const partStem = part.replace(/[.]+$/, '');
+    if (part.startsWith(stem) || stem.startsWith(partStem)) {
+      return part.length >= best.length ? part : best;
+    }
+    return part.length >= best.length ? part : best;
+  });
+  return [kept, ...other].join(' ').replace(/\s{2,}/g, ' ').trim();
+}
+
+/** Change only the duration on an existing complaint, and keep the symptom already written. */
+export function replaceComplaintDuration(
+  current: string,
+  durationNarrative: string,
+  toothId: number
+): string {
+  const collapsed = collapseRepeatedNarrative(current);
+  const site = `in relation to tooth #${toothId}`;
+  const siteAt = collapsed.toLowerCase().indexOf(site);
+  if (siteAt === -1) {
+    return durationNarrative
+      ? `Patient reports dental discomfort ${site} ${durationNarrative}.`
+      : `Patient reports dental discomfort ${site}.`;
+  }
+  const start = collapsed.lastIndexOf('Patient reports', siteAt);
+  const sentenceStart = start === -1 ? 0 : start;
+  const after = collapsed.slice(siteAt + site.length);
+  const dot = after.indexOf('.');
+  const sentenceEnd = dot === -1 ? collapsed.length : siteAt + site.length + dot + 1;
+  const symptom = collapsed.slice(sentenceStart, siteAt + site.length);
+  const rebuilt = `${symptom}${durationNarrative ? ` ${durationNarrative}` : ''}.`;
+  return `${collapsed.slice(0, sentenceStart)}${rebuilt}${collapsed.slice(sentenceEnd)}`
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function formatMacroLine(macro: TreatmentMacro, toothId: number): string {
   return `${macro.plan} for tooth #${toothId} · ~${macro.minutes} min`;
+}
+
+function planTokens(text: string): Set<string> {
+  const tokens = new Set(
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .split(' ')
+      .filter((word) => word.length > 2)
+  );
+  if (tokens.has('endodontic') || text.toLowerCase().includes('rct')) tokens.add('rct');
+  return tokens;
+}
+
+/** Typical clinic fee when the chart names a known plan but no accepted line has a price yet. */
+export function suggestFeePaiseForPlan(plan: string | null | undefined): number | null {
+  const planned = planTokens(plan ?? '');
+  if (planned.size === 0) return null;
+  let best: { hits: number; fee: number } | null = null;
+  for (const macro of TREATMENT_MACROS) {
+    const hits = [...planTokens(`${macro.label} ${macro.plan}`)].filter((word) => planned.has(word)).length;
+    if (hits < 2) continue;
+    if (!best || hits > best.hits) best = { hits, fee: macro.typicalFeePaise };
+  }
+  return best?.fee ?? null;
 }

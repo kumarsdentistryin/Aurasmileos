@@ -5,21 +5,22 @@
 
 :root {
   --motion-duration-press: 100ms;
-  --motion-duration: 150ms;
-  --motion-duration-panel: 150ms;
-  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --motion-press-scale: 0.98;
+  --motion-duration: 140ms;
+  --motion-duration-panel: 180ms;
+  /* Strong ease-out curve from animations.dev / Emil Kowalski design engineering */
+  --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-press-scale: 0.97;
 }
 
-/* Flat tactile press — DESIGN.md buttons */
+/* Flat tactile press — Emil design engineering: 0.97 scale on active for tactile responsiveness */
 .tactile-btn {
   transition:
-    transform var(--motion-duration-press) var(--motion-ease-standard),
-    background-color var(--motion-duration) var(--motion-ease-standard),
-    border-color var(--motion-duration) var(--motion-ease-standard),
-    box-shadow var(--motion-duration) var(--motion-ease-standard),
-    color var(--motion-duration) var(--motion-ease-standard);
+    transform var(--motion-duration-press) var(--motion-ease-out),
+    background-color var(--motion-duration) var(--motion-ease-out),
+    border-color var(--motion-duration) var(--motion-ease-out),
+    box-shadow var(--motion-duration) var(--motion-ease-out),
+    color var(--motion-duration) var(--motion-ease-out);
 }
 
 .tactile-btn:active:not(:disabled) {
@@ -39,7 +40,7 @@
 @keyframes workspaceIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -49,6 +50,39 @@
 
 .workspace-panel {
   animation: workspaceIn var(--motion-duration-panel) var(--motion-ease-out);
+}
+
+/* Saved confirmation — quiet settle, result still conveyed by text+icon+color */
+@keyframes savedPop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.saved-pop {
+  animation: savedPop var(--motion-duration) var(--motion-ease-out);
+}
+
+/* Month book opens from its button. Scale from that corner, never from zero. */
+@keyframes monthPop {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.month-pop {
+  transform-origin: top right;
+  animation: monthPop var(--motion-duration) var(--motion-ease-out);
 }
 
 /* Soft attention pulse for clinical flags — not neon glow */
@@ -118,9 +152,9 @@
   }
 }
 
-/* Keyboard focus — clinical navy, not purple glow */
+/* Keyboard focus — brand teal, matching index.css (resolves cascade conflict) */
 .clinical-focus:focus-visible {
-  outline: 2px solid var(--color-navy-primary, #0a192f);
+  outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
 
@@ -159,6 +193,8 @@
   }
 
   .workspace-panel,
+  .saved-pop,
+  .month-pop,
   .badge-pulse,
   .hero-active-tooth,
   .clinical-skeleton {

@@ -6,6 +6,13 @@ import type {
   VitaShade,
 } from '../domain/lab';
 import { getSupabase, isSupabaseConfigured } from './supabase';
+import {
+  readEncryptedJson,
+  writeEncryptedJson,
+  setEncryptedStorageContext,
+} from './encryptedStorage';
+
+import { MOCK_LAB_ORDERS } from '../data/mockPhase2Data';
 
 const LOCAL_KEY = 'aurasmile.labOrders.v1';
 
@@ -13,18 +20,56 @@ function scope(clinicId: string | null | undefined): string {
   return clinicId || 'demo';
 }
 
-function readLocal(clinicId: string | null | undefined): LabOrder[] {
-  try {
-    const raw = localStorage.getItem(`${LOCAL_KEY}:${scope(clinicId)}`);
-    if (!raw) return [];
-    return JSON.parse(raw) as LabOrder[];
-  } catch {
-    return [];
+// Memory cache for lab orders
+const labCache = new Map<string, LabOrder[]>();
+
+export function setLabOrderStorageContext(clinicDbId: string | null, isDemo: boolean): void {
+  setEncryptedStorageContext(clinicDbId, isDemo);
+  if (!clinicDbId || isDemo) {
+    labCache.clear();
   }
 }
 
+export async function readLocalAsync(clinicId: string | null | undefined): Promise<LabOrder[]> {
+  const key = `${LOCAL_KEY}:${scope(clinicId)}`;
+  const cached = labCache.get(key);
+  if (cached && cached.length > 0) return cached;
+  
+  const rows = await readEncryptedJson<LabOrder[]>(key, []);
+  if (rows.length === 0 && scope(clinicId) === 'demo') {
+    labCache.set(key, MOCK_LAB_ORDERS);
+    return MOCK_LAB_ORDERS;
+  }
+  labCache.set(key, rows);
+  return rows;
+}
+
+function readLocal(clinicId: string | null | undefined): LabOrder[] {
+  const key = `${LOCAL_KEY}:${scope(clinicId)}`;
+  const cached = labCache.get(key);
+  if (cached && cached.length > 0) return cached;
+  if (scope(clinicId) === 'demo') {
+    labCache.set(key, MOCK_LAB_ORDERS);
+    return MOCK_LAB_ORDERS;
+  }
+  return cached || [];
+}
+
+export async function writeLocalAsync(clinicId: string | null | undefined, rows: LabOrder[]): Promise<void> {
+  const key = `${LOCAL_KEY}:${scope(clinicId)}`;
+  const bounded = rows.slice(0, 400);
+  labCache.set(key, bounded);
+  await writeEncryptedJson(key, bounded);
+}
+
 function writeLocal(clinicId: string | null | undefined, rows: LabOrder[]): void {
-  localStorage.setItem(`${LOCAL_KEY}:${scope(clinicId)}`, JSON.stringify(rows.slice(0, 400)));
+  const key = `${LOCAL_KEY}:${scope(clinicId)}`;
+  const bounded = rows.slice(0, 400);
+  labCache.set(key, bounded);
+  // Fire-and-forget async write
+  writeEncryptedJson(key, bounded).catch(err => {
+    console.error('[AuraSmile PHI] Lab order write failed:', err);
+  });
 }
 
 function newId(): string {
@@ -143,14 +188,17 @@ export async function createLabOrder(
   input: Omit<LabOrder, 'id'>
 ): Promise<{ ok: true; order: LabOrder } | { ok: false; error: string }> {
   const order: LabOrder = { id: newId(), ...input };
-  writeLocal(clinicId, [order, ...readLocal(clinicId)]);
 
-  if (!useCloud(clinicId) || !clinicId) return { ok: true, order };
+  if (!useCloud(clinicId) || !clinicId) {
+    writeLocal(clinicId, [order, ...readLocal(clinicId)]);
+    return { ok: true, order };
+  }
   const sb = getSupabase();
-  if (!sb) return { ok: true, order };
+  if (!sb) return { ok: false, error: 'Lab slip could not be saved with the clinic record. Please retry.' };
 
   const { error } = await sb.from('lab_orders').insert(orderToInsert(clinicId, order));
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: 'Lab slip could not be saved with the clinic record. Please retry.' };
+  writeLocal(clinicId, [order, ...readLocal(clinicId)]);
   return { ok: true, order };
 }
 
@@ -159,12 +207,13 @@ export async function updateLabOrderStatus(
   orderId: string,
   status: LabOrderStatus
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const next = readLocal(clinicId).map((o) => (o.id === orderId ? { ...o, status } : o));
-  writeLocal(clinicId, next);
-
-  if (!useCloud(clinicId) || !clinicId) return { ok: true };
+  if (!useCloud(clinicId) || !clinicId) {
+    const next = readLocal(clinicId).map((o) => (o.id === orderId ? { ...o, status } : o));
+    writeLocal(clinicId, next);
+    return { ok: true };
+  }
   const sb = getSupabase();
-  if (!sb) return { ok: true };
+  if (!sb) return { ok: false, error: 'Lab status could not be saved with the clinic record. Please retry.' };
 
   const { error } = await sb
     .from('lab_orders')
@@ -172,6 +221,8 @@ export async function updateLabOrderStatus(
     .eq('id', orderId)
     .eq('clinic_id', clinicId);
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: 'Lab status could not be saved with the clinic record. Please retry.' };
+  const next = readLocal(clinicId).map((o) => (o.id === orderId ? { ...o, status } : o));
+  writeLocal(clinicId, next);
   return { ok: true };
 }

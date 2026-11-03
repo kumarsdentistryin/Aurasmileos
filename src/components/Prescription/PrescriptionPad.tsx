@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Patient } from '../../domain/types';
 import {
   PrescribedDrug,
@@ -23,10 +23,13 @@ import { ClinicBranding } from '../../lib/clinicBranding';
 import { QuickChip } from '../ui/QuickChip';
 import { WhatsAppIcon } from '../icons/WhatsAppIcon';
 import { buildPatientWhatsAppUrl } from '../../lib/settings';
-import { ADVICE_CHIPS, buildAdviceNarrative } from '../../domain/clinicalChips';
+import { toUserFacingError } from '../../lib/userFacingErrors';
+import { ADVICE_CHIPS, appendClinicalSuggestion, buildAdviceNarrative } from '../../domain/clinicalChips';
 import {
+  latestCaseSheetForPatient,
   latestPrescriptionForPatient,
   persistPrescription,
+  syncRemotePrescriptionsForPatient,
 } from '../../lib/clinicalPersistence';
 
 interface PrescriptionPadProps {
@@ -46,7 +49,7 @@ export const PrescriptionPad: React.FC<PrescriptionPadProps> = ({
   branding,
   clinicDbId = null,
 }) => {
-  const saved = latestPrescriptionForPatient(patient.id);
+  const saved = latestPrescriptionForPatient(patient.id, clinicDbId);
   const [drugs, setDrugs] = useState<PrescribedDrug[]>(() =>
     saved?.drugs?.length ? saved.drugs : buildSafeStarterRegimen(patient.medicalAlerts)
   );
@@ -59,10 +62,48 @@ export const PrescriptionPad: React.FC<PrescriptionPadProps> = ({
     INDIAN_DENTAL_DRUG_MASTER[0]?.brandName ?? ''
   );
 
-  const [diagnosis, setDiagnosis] = useState<string>(saved?.diagnosis ?? '');
+  const [diagnosis, setDiagnosis] = useState<string>(() => {
+    if (saved?.diagnosis?.trim()) return saved.diagnosis;
+    const latestSheet = latestCaseSheetForPatient(patient.id, clinicDbId);
+    return latestSheet?.provisionalDiagnosis ?? '';
+  });
   const [adviceChipIds, setAdviceChipIds] = useState<string[]>(['saline', 'soft-diet', 'follow-up']);
-  const advice = useMemo(() => buildAdviceNarrative(adviceChipIds), [adviceChipIds]);
+  const [customAdvice, setCustomAdvice] = useState<string>(
+    saved?.advice ?? buildAdviceNarrative(['saline', 'soft-diet', 'follow-up'])
+  );
+
+  const handleToggleAdviceChip = (chipId: string) => {
+    const next = adviceChipIds.includes(chipId)
+      ? adviceChipIds.filter((x) => x !== chipId)
+      : [...adviceChipIds, chipId];
+    setAdviceChipIds(next);
+    if (!adviceChipIds.includes(chipId)) {
+      setCustomAdvice((current) =>
+        appendClinicalSuggestion(current, buildAdviceNarrative([chipId]))
+      );
+      setSaveNote('Suggestion added to editable advice. Review before saving.');
+    }
+  };
+  const advice = customAdvice;
   const [waLocale, setWaLocale] = useState<PostCareLocale>('en');
+
+  useEffect(() => {
+    let cancelled = false;
+    if (clinicDbId) {
+      void syncRemotePrescriptionsForPatient(patient.id, clinicDbId).then((rxs) => {
+        if (!cancelled && rxs.length > 0 && !saved) {
+          const latest = rxs[0];
+          setDrugs(latest.drugs);
+          if (latest.diagnosis) setDiagnosis(latest.diagnosis);
+          if (latest.advice) setCustomAdvice(latest.advice);
+          setSaveNote(`Synced from the clinic record (${new Date(latest.issuedAtIso).toLocaleString()})`);
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [patient.id, clinicDbId, saved]);
 
   const allergyCheck = useMemo(
     () => checkPrescriptionAllergies(patient.medicalAlerts, drugs),
@@ -77,7 +118,7 @@ export const PrescriptionPad: React.FC<PrescriptionPadProps> = ({
     }
     setIssueError(null);
     setDrugs(result.drugs);
-    setDiagnosis(result.diagnosis);
+    setDiagnosis((current) => (current.trim() ? current : result.diagnosis));
   };
 
   const postCareWaUrl = useMemo(() => {
@@ -250,11 +291,12 @@ export const PrescriptionPad: React.FC<PrescriptionPadProps> = ({
     }
   };
 
-  const handleSaveRx = () => {
+  const handleSaveRx = async () => {
     try {
       assertPrescriptionSafeToIssue(patient.medicalAlerts, drugs);
       setIssueError(null);
-      persistPrescription({
+      setSaveNote('Saving prescription…');
+      const result = await persistPrescription({
         patientId: patient.id,
         patientMrn: patient.mrn,
         patientName: patient.fullName,
@@ -265,16 +307,25 @@ export const PrescriptionPad: React.FC<PrescriptionPadProps> = ({
         advice,
         issuedAtIso: new Date().toISOString(),
         clinicDbId,
-      }).then((result) => {
-        setSaveNote(
-          result.storage === 'local+supabase'
-            ? 'Prescription saved locally + Supabase.'
-            : 'Prescription saved on this device.'
-        );
       });
-      setSaveNote('Saving prescription…');
+      if (!result.ok) {
+        setSaveNote(null);
+        setIssueError(result.error);
+        return;
+      }
+      setSaveNote(
+        result.storage === 'local+supabase'
+          ? 'Prescription saved securely to the clinic record.'
+          : 'Draft saved on this device.'
+      );
     } catch (err) {
-      setIssueError(err instanceof Error ? err.message : 'Cannot save unsafe prescription');
+      setSaveNote(null);
+      setIssueError(
+        toUserFacingError(
+          err,
+          'Prescription could not be saved. Your draft is still on this device; please retry.'
+        )
+      );
     }
   };
 
@@ -363,10 +414,11 @@ export const PrescriptionPad: React.FC<PrescriptionPadProps> = ({
             type="button"
             onClick={handleOpenPreview}
             disabled={allergyCheck.hasCriticalWarning || drugs.length === 0}
-            className="tactile-btn flex items-center space-x-1.5 text-xs bg-[var(--color-aegean)] hover:bg-[var(--color-aegean-hover)] text-white font-semibold px-3 py-1.5 rounded disabled:opacity-40 disabled:cursor-not-allowed"
+            className="tactile-btn flex items-center space-x-1.5 text-xs font-mono font-bold uppercase tracking-tight bg-[#0D7377] hover:bg-[#0A5C5F] text-white px-3 py-1.5 rounded-[2px] disabled:opacity-40 disabled:cursor-not-allowed shadow-xs"
+            title="Open the Rx preview, then use the browser print dialog"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>Preview & Print</span>
+            <span>Preview & print Rx</span>
           </button>
         </div>
       </div>
@@ -560,17 +612,27 @@ export const PrescriptionPad: React.FC<PrescriptionPadProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
-              Diagnosis
-            </label>
-            <p className="w-full text-xs p-2 rounded border border-slate-200 bg-slate-50 min-h-[2.5rem]">
-              {diagnosis}
-            </p>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-[11px] font-mono font-bold text-slate-700 uppercase">
+                Diagnosis (Editable)
+              </label>
+              <span className="text-[10px] font-mono text-slate-400 uppercase">// TYPE OR CHIP</span>
+            </div>
+            <textarea
+              rows={2}
+              value={diagnosis}
+              onChange={(e) => setDiagnosis(e.target.value)}
+              placeholder="e.g. Acute Irreversible Pulpitis #16 / Deep Dentinal Caries"
+              className="w-full text-xs font-mono p-2 rounded-[2px] border border-slate-300 bg-slate-50 focus:bg-white text-slate-900 leading-relaxed focus:outline-none focus:ring-1 focus:ring-[#0D7377]"
+            />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-700 uppercase mb-1">
-              Advice chips
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-[11px] font-mono font-bold text-slate-700 uppercase">
+                Advice & Post-Care (Editable)
+              </label>
+              <span className="text-[10px] font-mono text-slate-400 uppercase">// TAP OR EDIT</span>
+            </div>
             <div className="flex flex-wrap gap-1.5 mb-2">
               {ADVICE_CHIPS.map((c) => (
                 <QuickChip
@@ -578,15 +640,17 @@ export const PrescriptionPad: React.FC<PrescriptionPadProps> = ({
                   label={c.label}
                   selected={adviceChipIds.includes(c.id)}
                   muted
-                  onClick={() =>
-                    setAdviceChipIds((ids) =>
-                      ids.includes(c.id) ? ids.filter((x) => x !== c.id) : [...ids, c.id]
-                    )
-                  }
+                  onClick={() => handleToggleAdviceChip(c.id)}
                 />
               ))}
             </div>
-            <p className="text-xs text-slate-600">{advice}</p>
+            <textarea
+              rows={2}
+              value={customAdvice}
+              onChange={(e) => setCustomAdvice(e.target.value)}
+              placeholder="Warm saline rinses, soft diet instructions..."
+              className="w-full text-xs font-mono p-2 rounded-[2px] border border-slate-300 bg-slate-50 focus:bg-white text-slate-900 leading-relaxed focus:outline-none focus:ring-1 focus:ring-[#0D7377]"
+            />
           </div>
         </div>
 
@@ -604,7 +668,7 @@ export const PrescriptionPad: React.FC<PrescriptionPadProps> = ({
       <PrintPreviewModal
         open={previewOpen}
         title="Prescription preview"
-        subtitle="Check the Rx, then print for the patient"
+        subtitle="Check the Rx, then print it or choose “Save as PDF” in your browser"
         onClose={() => setPreviewOpen(false)}
       >
         <div className="space-y-5 text-slate-900">

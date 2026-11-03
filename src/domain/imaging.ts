@@ -36,6 +36,7 @@ export interface ClinicalDentalImage {
   brightnessPercent: number; // 50 to 180 (default: 100)
   isInverted: boolean;
   calibratedMmPerPixel: number; // e.g. 0.05 mm per pixel
+  isCalibrationConfirmed: boolean; // Doctor must confirm calibration before measurements
   measurements: CaliperMeasurement[];
   pathologyBoxes: PathologyBoundingBox[];
   clinicalNotes: string;

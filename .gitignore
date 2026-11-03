@@ -6,4 +6,7 @@ dist
 *.log
 .DS_Store
 .vercel
-.vercel
+.freebuff
+.kiro
+test-results
+vite.config.ts.timestamp-*

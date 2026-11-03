@@ -175,7 +175,7 @@ export const PricingPage: React.FC = () => {
             to="/app?demo=1&tab=operatory"
             className="tactile-btn inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.97]"
           >
-            Try free sandbox demo
+            View demo
           </Link>
         </div>
 

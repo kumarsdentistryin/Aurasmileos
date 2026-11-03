@@ -15,10 +15,12 @@ import {
 } from '../../domain/fdi';
 import { ToothSvg } from './ToothSvg';
 import { ConditionPalette } from './ConditionPalette';
-import { CheckCircle2, RotateCcw, AlertCircle, Mic, MicOff, Sparkles } from 'lucide-react';
+import { CheckCircle2, RotateCcw, AlertCircle, Mic, MicOff, Sparkles, Undo2, FileText, ClipboardList } from 'lucide-react';
 import { formatMacroLine, macrosForCondition } from '../../domain/clinicalChips';
 import { formatPaiseToInr } from '../../domain/financials';
 import { QuickChip } from '../ui/QuickChip';
+import { conditionTaxonomyKind } from '../../domain/toothTaxonomy';
+import { PeriodontalBpeMatrix } from './PeriodontalBpeMatrix';
 
 interface OdontogramProps {
   dentalChart: Record<number, ToothState>;
@@ -28,6 +30,13 @@ interface OdontogramProps {
   defaultDentition?: 'adult' | 'deciduous';
   /** Soft-lock / expired trial — chart stays viewable but not editable. */
   readOnly?: boolean;
+  /** Workspace persistence feedback from the owning shell. */
+  persistenceStatus?: string | null;
+  /** Optional chairside handoffs without coupling the chart to routing. */
+  onOpenCaseNote?: () => void;
+  onOpenTreatmentPlan?: () => void;
+  /** Optional callback when doctor selects or focuses on a tooth */
+  onSelectTooth?: (toothId: ToothId) => void;
   /** Chart macro → also create a treatment plan line */
   onApplyMacro?: (macro: {
     id: string;
@@ -46,6 +55,10 @@ export const Odontogram: React.FC<OdontogramProps> = ({
   defaultDentition = 'adult',
   readOnly = false,
   onApplyMacro,
+  persistenceStatus = null,
+  onOpenCaseNote,
+  onOpenTreatmentPlan,
+  onSelectTooth,
 }) => {
   const startPediatric = defaultDentition === 'deciduous';
   const [isPediatric, setIsPediatric] = useState<boolean>(startPediatric);
@@ -53,8 +66,10 @@ export const Odontogram: React.FC<OdontogramProps> = ({
     startPediatric ? 55 : 16
   );
   const [activeCondition, setActiveCondition] = useState<ToothCondition>('CARIES');
+  const [selectedSurface, setSelectedSurface] = useState<ToothSurface | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [resetArmed, setResetArmed] = useState(false);
+  const [undoEntry, setUndoEntry] = useState<{ toothId: ToothId; previous: ToothState } | null>(null);
 
   const selectedToothState: ToothState = dentalChart[selectedToothId] || {
     toothId: selectedToothId,
@@ -64,11 +79,28 @@ export const Odontogram: React.FC<OdontogramProps> = ({
   };
 
   const allowedSurfaces = getValidSurfacesForTooth(selectedToothId);
+  const commitToothUpdate = (toothId: ToothId, next: ToothState) => {
+    const previous = dentalChart[toothId] || {
+      toothId,
+      condition: 'SOUND' as const,
+      affectedSurfaces: [],
+      lastUpdated: new Date().toISOString().split('T')[0],
+    };
+    setUndoEntry({ toothId, previous });
+    onUpdateToothState(toothId, next);
+  };
+  const handleSelectTooth = (toothId: ToothId) => {
+    setSelectedToothId(toothId);
+    setSelectedSurface(null);
+    onSelectTooth?.(toothId);
+  };
 
   // Surface toggle handler
   const handleToggleSurface = (toothId: ToothId, surface: ToothSurface) => {
     if (readOnly) return;
     setSelectedToothId(toothId);
+    setSelectedSurface(surface);
+    onSelectTooth?.(toothId);
     setValidationError(null);
 
     const current = dentalChart[toothId] || {
@@ -92,7 +124,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
 
     const updatedCondition = updatedSurfaces.length > 0 ? (current.condition === 'SOUND' ? activeCondition : current.condition) : current.condition;
 
-    onUpdateToothState(toothId, {
+    commitToothUpdate(toothId, {
       ...current,
       condition: updatedCondition,
       affectedSurfaces: updatedSurfaces,
@@ -128,7 +160,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
       surfaces = center ? [center] : [];
     }
 
-    onUpdateToothState(selectedToothId, {
+    commitToothUpdate(selectedToothId, {
       ...current,
       condition: cond,
       affectedSurfaces: surfaces,
@@ -138,7 +170,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
 
   const handleNotesChange = (notes: string) => {
     if (readOnly) return;
-    onUpdateToothState(selectedToothId, {
+    commitToothUpdate(selectedToothId, {
       ...selectedToothState,
       notes,
       lastUpdated: new Date().toISOString().split('T')[0],
@@ -147,7 +179,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
 
   const handleTreatmentChange = (treatmentPlanned: string) => {
     if (readOnly) return;
-    onUpdateToothState(selectedToothId, {
+    commitToothUpdate(selectedToothId, {
       ...selectedToothState,
       treatmentPlanned,
       lastUpdated: new Date().toISOString().split('T')[0],
@@ -259,7 +291,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
       lastUpdated: new Date().toISOString().split('T')[0],
     };
 
-    onUpdateToothState(targetTooth, {
+    commitToothUpdate(targetTooth, {
       ...toothState,
       condition: condition ?? toothState.condition,
       affectedSurfaces: detectedSurfaces.length > 0 ? detectedSurfaces : toothState.affectedSurfaces,
@@ -271,6 +303,15 @@ export const Odontogram: React.FC<OdontogramProps> = ({
     if (condition) {
       setActiveCondition(condition);
     }
+  };
+
+  const handleUndo = () => {
+    if (readOnly || !undoEntry) return;
+    onUpdateToothState(undoEntry.toothId, undoEntry.previous);
+    setSelectedToothId(undoEntry.toothId);
+    setSelectedSurface(null);
+    setUndoEntry(null);
+    setValidationError(null);
   };
 
   // Clinical Summary Totals
@@ -333,6 +374,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
           ))}
 
           {!resetArmed ? (
+            <>
             <button
               type="button"
               onClick={() => setResetArmed(true)}
@@ -343,6 +385,18 @@ export const Odontogram: React.FC<OdontogramProps> = ({
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
             </button>
+            {undoEntry && !readOnly && (
+              <button
+                type="button"
+                onClick={handleUndo}
+                className="tactile-btn inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-slate-700 hover:border-[var(--color-brand)] hover:text-[var(--color-brand)]"
+                title="Undo the last tooth or surface change"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                Undo last change
+              </button>
+            )}
+            </>
           ) : (
             <div className="ml-1 flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-medium text-rose-800">Clear entire chart?</span>
@@ -369,9 +423,9 @@ export const Odontogram: React.FC<OdontogramProps> = ({
             type="button"
             onClick={startVoiceDictation}
             disabled={readOnly || isListening}
-            className={`tactile-btn inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-all shadow-2xs ${
+            className={`tactile-btn inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all shadow-2xs ${
               isListening
-                ? 'bg-rose-600 text-white animate-pulse'
+                ? 'bg-amber-600 text-white'
                 : 'bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)]'
             }`}
             title="Hands-free chairside dental dictation"
@@ -379,12 +433,12 @@ export const Odontogram: React.FC<OdontogramProps> = ({
             {isListening ? (
               <>
                 <MicOff className="h-3.5 w-3.5" />
-                <span>Listening...</span>
+                <span>Listening…</span>
               </>
             ) : (
               <>
-                <Mic className="h-3.5 w-3.5 text-teal-200" />
-                <span>Voice Scribe</span>
+                <Mic className="h-3.5 w-3.5" />
+                <span>Voice</span>
               </>
             )}
           </button>
@@ -413,28 +467,51 @@ export const Odontogram: React.FC<OdontogramProps> = ({
         onSelectCondition={handleApplyCondition}
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
+          <span className="font-semibold text-slate-800">Chart key</span>
+          <span><strong className="text-slate-900">Finding</strong> = existing condition</span>
+          <span><strong className="text-slate-900">Treatment</strong> = charted treatment state</span>
+          <span><strong className="text-slate-900">Plan</strong> = acceptance is tracked below</span>
+        </div>
+        {persistenceStatus && (
+          <span
+            role="status"
+            className={`font-medium ${
+              /error|issue|failed/i.test(persistenceStatus) ? 'text-rose-700' : 'text-slate-600'
+            }`}
+          >
+            Save / sync: {persistenceStatus}
+          </span>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
         <div className="surface-card xl:col-span-8 p-4">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
+          <div className="mb-3 flex items-baseline justify-between gap-2 border-b border-[var(--color-border)] pb-2">
             <div>
-              <h2 className="text-sm font-bold tracking-tight text-slate-900">FDI chart</h2>
-              <p className="text-[11px] text-slate-500">Tap tooth · toggle surfaces</p>
+              <h2 className="text-sm font-bold text-slate-900">
+                FDI Odontogram
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isPediatric ? 'Deciduous · 20 teeth' : 'Permanent · 32 teeth'} · DCI anatomical surface mapping
+              </p>
             </div>
-            <span className="text-[10px] font-medium text-slate-400">DCI standard</span>
+            <span className="text-xs font-medium text-emerald-700">Live</span>
           </div>
 
           {validationError && (
-            <div className="mb-3 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs text-rose-800">
+            <div className="mb-3 flex items-center gap-2 rounded-[2px] border border-rose-300 bg-rose-50 p-2 text-xs font-mono text-rose-800">
               <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
               <span>{validationError}</span>
             </div>
           )}
 
           <div className="mb-3">
-            <div className="mb-1 text-center text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-              Upper
+            <div className="mb-1 text-center text-xs font-semibold text-slate-500">
+              Upper arch
             </div>
-            <div className="rounded-xl border border-slate-200/90 bg-[var(--color-canvas-deep)] p-3">
+            <div className="rounded-[2px] border border-slate-300 bg-[var(--color-canvas-deep)] p-3">
               <div className="flex items-center justify-center space-x-1 overflow-x-auto pb-1 sm:space-x-1.5">
                 <div className="flex items-center space-x-0.5 sm:space-x-1">
                   {(isPediatric ? DECIDUOUS_TEETH_Q5 : ADULT_TEETH_Q1).map((tId) => (
@@ -443,7 +520,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
                       toothId={tId}
                       state={dentalChart[tId]}
                       isSelected={selectedToothId === tId}
-                      onSelectTooth={setSelectedToothId}
+                      onSelectTooth={handleSelectTooth}
                       onToggleSurface={handleToggleSurface}
                     />
                   ))}
@@ -460,7 +537,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
                       toothId={tId}
                       state={dentalChart[tId]}
                       isSelected={selectedToothId === tId}
-                      onSelectTooth={setSelectedToothId}
+                      onSelectTooth={handleSelectTooth}
                       onToggleSurface={handleToggleSurface}
                     />
                   ))}
@@ -470,10 +547,10 @@ export const Odontogram: React.FC<OdontogramProps> = ({
           </div>
 
           <div>
-            <div className="mb-1 text-center text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-              Lower
+            <div className="mb-1 text-center text-xs font-semibold text-slate-500">
+              Lower arch
             </div>
-            <div className="rounded-xl border border-slate-200/90 bg-[var(--color-canvas-deep)] p-3">
+            <div className="rounded-[2px] border border-slate-300 bg-[var(--color-canvas-deep)] p-3">
               <div className="flex items-center justify-center space-x-1 overflow-x-auto pb-1 sm:space-x-1.5">
                 <div className="flex items-center space-x-0.5 sm:space-x-1">
                   {(isPediatric ? DECIDUOUS_TEETH_Q8 : ADULT_TEETH_Q4).map((tId) => (
@@ -482,7 +559,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
                       toothId={tId}
                       state={dentalChart[tId]}
                       isSelected={selectedToothId === tId}
-                      onSelectTooth={setSelectedToothId}
+                      onSelectTooth={handleSelectTooth}
                       onToggleSurface={handleToggleSurface}
                     />
                   ))}
@@ -499,7 +576,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
                       toothId={tId}
                       state={dentalChart[tId]}
                       isSelected={selectedToothId === tId}
-                      onSelectTooth={setSelectedToothId}
+                      onSelectTooth={handleSelectTooth}
                       onToggleSurface={handleToggleSurface}
                     />
                   ))}
@@ -509,28 +586,46 @@ export const Odontogram: React.FC<OdontogramProps> = ({
           </div>
         </div>
 
-        <div className="surface-card space-y-3 p-4 xl:col-span-4">
-          <div className="border-b border-slate-100 pb-2">
+        <div className="surface-card space-y-3.5 p-4 xl:col-span-4">
+          <div className="border-b border-[var(--color-border)] pb-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                Selected
-              </span>
-              <span className="rounded-md bg-teal-50 px-2 py-0.5 font-mono text-xs font-bold text-[var(--color-brand)]">
+              <span className="text-xs font-medium text-slate-500">Selected tooth</span>
+              <span className="rounded-md border border-[var(--color-brand)] bg-[var(--color-brand-subtle)] px-2 py-0.5 font-mono text-xs font-bold text-[var(--color-brand)]">
                 #{selectedToothId}
               </span>
             </div>
             <h2 className="mt-1 text-sm font-bold tracking-tight text-slate-900">
               {getAnatomicalToothName(selectedToothId)}
             </h2>
+            <p className="mt-1 text-[11px] text-slate-500">
+              {selectedSurface
+                ? `Surface ${selectedSurface} selected`
+                : 'Select a surface to chart a site-specific finding'}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {onOpenCaseNote && (
+                <button type="button" onClick={onOpenCaseNote} className="tactile-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-[var(--color-brand)] hover:text-[var(--color-brand)]">
+                  <FileText className="h-3.5 w-3.5" /> Open case note
+                </button>
+              )}
+              {onOpenTreatmentPlan && (
+                <button type="button" onClick={onOpenTreatmentPlan} className="tactile-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:border-[var(--color-brand)] hover:text-[var(--color-brand)]">
+                  <ClipboardList className="h-3.5 w-3.5" /> Open treatment plan
+                </button>
+              )}
+            </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+            <label className="clinical-label mb-1 block">
               Condition
             </label>
             <div className="flex items-center gap-2">
               <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-800">
-                {selectedToothState.condition}
+                {conditionTaxonomyKind(selectedToothState.condition) === 'state' ? 'Finding' : 'Treatment state'}: {selectedToothState.condition}
+                <span className="ml-1 font-normal text-slate-500">
+                  ({conditionTaxonomyKind(selectedToothState.condition)})
+                </span>
               </span>
               <button
                 type="button"
@@ -544,8 +639,8 @@ export const Odontogram: React.FC<OdontogramProps> = ({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-              Plan (1 tap)
+            <label className="mb-1.5 block text-xs font-medium text-slate-500">
+              Quick plan
             </label>
             <div className="flex flex-wrap gap-1.5">
               {macrosForCondition(selectedToothState.condition).map((macro) => (
@@ -566,12 +661,13 @@ export const Odontogram: React.FC<OdontogramProps> = ({
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+            <label className="mb-1 block text-xs font-medium text-slate-500">
               Surfaces
             </label>
             <div className="grid grid-cols-5 gap-1.5">
               {allowedSurfaces.map((s) => {
                 const isSelected = selectedToothState.affectedSurfaces.includes(s);
+                const isFocused = selectedSurface === s;
                 return (
                   <button
                     key={s}
@@ -579,12 +675,17 @@ export const Odontogram: React.FC<OdontogramProps> = ({
                     onClick={() => handleToggleSurface(selectedToothId, s)}
                     disabled={readOnly}
                     className={`tactile-btn tooth-surface-chip min-h-[44px] min-w-[44px] rounded-lg border text-center font-mono text-sm font-bold motion-colors disabled:opacity-40 ${
-                      isSelected
+                      isFocused
+                        ? 'border-slate-900 bg-slate-900 text-white ring-2 ring-[var(--color-brand)]'
+                        : isSelected
                         ? 'border-[var(--color-brand)] bg-[var(--color-brand)] text-white'
                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
                     {s}
+                    <span className="sr-only">
+                      {isSelected ? ', selected' : ', not selected'}
+                    </span>
                   </button>
                 );
               })}
@@ -592,7 +693,7 @@ export const Odontogram: React.FC<OdontogramProps> = ({
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+            <label className="mb-1 block text-xs font-medium text-slate-500">
               Findings
             </label>
             <textarea
@@ -606,8 +707,8 @@ export const Odontogram: React.FC<OdontogramProps> = ({
           </div>
 
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-              Treatment
+            <label className="mb-1 block text-xs font-medium text-slate-500">
+              Treatment planned
             </label>
             <input
               type="text"
@@ -632,6 +733,15 @@ export const Odontogram: React.FC<OdontogramProps> = ({
           </div>
         </div>
       </div>
+
+      <PeriodontalBpeMatrix
+        onAddPerioPlan={
+          onApplyMacro
+            ? (suggestion) => onApplyMacro(suggestion, selectedToothId)
+            : undefined
+        }
+        readOnly={readOnly}
+      />
     </div>
   );
 };

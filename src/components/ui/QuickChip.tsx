@@ -9,7 +9,7 @@ type QuickChipProps = {
   disabled?: boolean;
 };
 
-/** Glove-friendly 1-tap clinical chip — Aegean select, matte idle. */
+/** Glove-friendly 1-tap clinical chip — Precision surgical teal select, crisp matte idle. */
 export const QuickChip: React.FC<QuickChipProps> = ({
   label,
   selected = false,
@@ -22,13 +22,14 @@ export const QuickChip: React.FC<QuickChipProps> = ({
     type="button"
     title={title}
     disabled={disabled}
+    aria-pressed={selected}
     onClick={onClick}
-    className={`tactile-btn clinical-focus inline-flex items-center min-h-[40px] px-3 py-2 rounded-md border text-[12px] font-semibold motion-colors disabled:pointer-events-none disabled:opacity-40 ${
+    className={`tactile-btn clinical-focus inline-flex items-center min-h-10 px-3 py-1.5 rounded-full border text-[13px] font-medium leading-none motion-colors disabled:pointer-events-none disabled:opacity-40 select-none ${
       selected
-        ? 'bg-[var(--color-aegean)] text-white border-[var(--color-aegean)]'
+        ? 'bg-[var(--color-brand)] text-white border-[var(--color-brand)]'
         : muted
-          ? 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'
-          : 'bg-[var(--color-surface)] text-slate-800 border-slate-200 hover:border-[var(--color-aegean)] hover:text-[var(--color-aegean)]'
+          ? 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900'
+          : 'bg-white text-slate-800 border-slate-200 hover:border-[var(--color-brand)] hover:text-[var(--color-brand)]'
     }`}
   >
     {label}

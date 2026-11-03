@@ -243,12 +243,7 @@ export const DentalPipelineCRM: React.FC = () => {
 
   return (
     <div className="space-y-4 -mx-1 sm:mx-0">
-      <div
-        role="status"
-        className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-950"
-      >
-        Demo data — not synced
-      </div>
+
       {/* Masthead */}
       <div className="surface-card p-4 flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200">
         <div className="flex items-center space-x-3">

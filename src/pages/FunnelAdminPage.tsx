@@ -21,13 +21,13 @@ export const FunnelAdminPage: React.FC = () => {
   useEffect(() => {
     void (async () => {
       if (!isSupabaseConfigured()) {
-        setNote('Supabase not configured');
+        setNote('This export is not available right now. Please try again later.');
         setReady(true);
         return;
       }
       const sb = getSupabase();
       if (!sb) {
-        setNote('Supabase not configured');
+        setNote('This export is not available right now. Please try again later.');
         setReady(true);
         return;
       }

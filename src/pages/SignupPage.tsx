@@ -13,6 +13,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { trackOnboardingEvent, upsertClinicLead } from '../lib/funnelTracking';
 import { setStaffLocked } from '../lib/clinicSession';
 import { isPasswordValid, MIN_PASSWORD_LENGTH } from '../lib/onboardingHelpers';
+import { toUserFacingError } from '../lib/userFacingErrors';
 import { Armchair, ShieldCheck, Users } from 'lucide-react';
 
 const SIGNUP_FUNNEL = [
@@ -36,7 +37,7 @@ export const SignupPage: React.FC = () => {
     setError(null);
     if (!isSupabaseConfigured()) {
       setError(
-        'Live clinic signup needs clinic cloud configured. Explore the demo workstation meanwhile.'
+        'Live clinic signup is temporarily unavailable. You can explore the demo workstation or try again later.'
       );
       return;
     }
@@ -47,6 +48,10 @@ export const SignupPage: React.FC = () => {
     setBusy(true);
     try {
       const trimmedEmail = email.trim();
+      if (!trimmedEmail) {
+        setError('Enter your work email to continue.');
+        return;
+      }
       await trackOnboardingEvent({ step: 'signup_started', email: trimmedEmail });
       const result = await signUpWithPassword(trimmedEmail, password);
       if (!result.ok) {
@@ -90,6 +95,13 @@ export const SignupPage: React.FC = () => {
       );
       setStaffLocked(false);
       navigate('/onboarding');
+    } catch (err) {
+      setError(
+        toUserFacingError(
+          err,
+          'We could not finish creating your account. Please try again.'
+        )
+      );
     } finally {
       setBusy(false);
     }
@@ -134,12 +146,13 @@ export const SignupPage: React.FC = () => {
               Create your clinic
             </h1>
             <p className="mt-2 text-[13px] leading-relaxed text-slate-500">
-              Free pilot · up to 3 chairs. No card at signup.
+              Free pilot · up to 3 chairs. No card at signup. You’ll set up the clinic after this account step.
             </p>
             <form onSubmit={(e) => void handleSubmit(e)} className="mt-8 space-y-4">
-              <label className={authLabelClass}>
+              <label className={authLabelClass} htmlFor="signup-owner-name">
                 Your name
                 <input
+                  id="signup-owner-name"
                   type="text"
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
@@ -147,9 +160,10 @@ export const SignupPage: React.FC = () => {
                   className={authInputClass}
                 />
               </label>
-              <label className={authLabelClass}>
+              <label className={authLabelClass} htmlFor="signup-email">
                 Work email
                 <input
+                  id="signup-email"
                   type="email"
                   required
                   value={email}
@@ -158,9 +172,10 @@ export const SignupPage: React.FC = () => {
                   autoComplete="username"
                 />
               </label>
-              <label className={authLabelClass}>
+              <label className={authLabelClass} htmlFor="signup-password">
                 Password · min {MIN_PASSWORD_LENGTH} characters
                 <AuthPasswordInput
+                  id="signup-password"
                   required
                   minLength={MIN_PASSWORD_LENGTH}
                   value={password}
@@ -169,7 +184,7 @@ export const SignupPage: React.FC = () => {
                 />
               </label>
               {error && (
-                <p className="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-[12px] text-rose-700">
+                <p role="alert" aria-live="assertive" className="rounded-lg border border-rose-100 bg-rose-50 px-3 py-2 text-[12px] text-rose-700">
                   {error}
                 </p>
               )}

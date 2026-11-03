@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { PublicShell } from '../components/Public/PublicShell';
-import { MARKETING_FAQS } from './marketingCopy';
+import { MarketingFaqAccordion } from '../components/Public/MarketingFaqAccordion';
 
 export const FaqPage: React.FC = () => {
   return (
@@ -19,13 +19,8 @@ export const FaqPage: React.FC = () => {
           OS does today.
         </p>
 
-        <div className="mt-12 max-w-2xl divide-y divide-slate-200 border-y border-slate-200">
-          {MARKETING_FAQS.map((item) => (
-            <div key={item.q} className="py-6">
-              <h2 className="font-display text-[15px] font-bold text-slate-900">{item.q}</h2>
-              <p className="mt-2 text-[13px] leading-relaxed text-slate-600">{item.a}</p>
-            </div>
-          ))}
+        <div className="max-w-3xl">
+          <MarketingFaqAccordion title="Questions clinics ask before setup" />
         </div>
 
         <div className="mt-12 flex flex-col gap-3 sm:flex-row">
@@ -46,7 +41,7 @@ export const FaqPage: React.FC = () => {
             to="/app?demo=1&tab=operatory"
             className="tactile-btn inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.97]"
           >
-            Try free sandbox
+            View demo
           </Link>
         </div>
       </div>
