@@ -250,28 +250,30 @@ function LoginForm() {
             </p>
           </div>
 
-          {/* Demo credentials with 1-click fill */}
-          <div className="mt-7 rounded-xl border border-slate-200/80 bg-slate-50/80 p-4">
-            <div className="flex items-center justify-between">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                Demo Clinic Access
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setValue('email', 'admin@demo-dental.com', { shouldValidate: true })
-                  setValue('password', 'Admin@123', { shouldValidate: true })
-                }}
-                className="rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-700 ring-1 ring-inset ring-slate-200 transition-colors hover:bg-teal-50 hover:ring-teal-300"
-              >
-                1-Click Fill
-              </button>
+          {/* Demo credentials with 1-click fill (dev/demo only) */}
+          {process.env.NODE_ENV !== 'production' && (
+            <div className="mt-7 rounded-xl border border-slate-200/80 bg-slate-50/80 p-4">
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                  Demo Clinic Access
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setValue('email', 'admin@demo-dental.com', { shouldValidate: true })
+                    setValue('password', 'Admin@123', { shouldValidate: true })
+                  }}
+                  className="rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-700 ring-1 ring-inset ring-slate-200 transition-colors hover:bg-teal-50 hover:ring-teal-300"
+                >
+                  1-Click Fill
+                </button>
+              </div>
+              <div className="mt-2.5 space-y-0.5 font-mono text-xs text-slate-600">
+                <p>admin@demo-dental.com</p>
+                <p>Admin@123</p>
+              </div>
             </div>
-            <div className="mt-2.5 space-y-0.5 font-mono text-xs text-slate-600">
-              <p>admin@demo-dental.com</p>
-              <p>Admin@123</p>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </div>
