@@ -180,6 +180,7 @@
   "Failed to fetch lab vendors": "Die Fremdlabore konnten nicht geladen werden",
   "Failed to fetch leave request": "Der Urlaubsantrag konnte nicht geladen werden",
   "Failed to fetch leave requests": "Die Urlaubsanträge konnten nicht geladen werden",
+  "Failed to load recall queue": "Die Recall-Liste konnte nicht geladen werden",
   "Failed to fetch medication": "Das Medikament konnte nicht geladen werden",
   "Failed to fetch medications": "Die Medikamente konnten nicht geladen werden",
   "Failed to fetch memberships": "Die Mitgliedschaften konnten nicht geladen werden",
