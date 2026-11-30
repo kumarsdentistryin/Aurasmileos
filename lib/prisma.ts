@@ -7,7 +7,10 @@ type Adapter = NonNullable<ConstructorParameters<typeof PrismaClient>[0]['adapte
 
 // Prisma 7 talks to PostgreSQL (Supabase / Postgres) through pg + @prisma/adapter-pg.
 function createAdapter(): Adapter {
-  const url = process.env.DATABASE_URL
+  const url =
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    process.env.POSTGRES_URL
   if (!url) {
     // `next build` loads this module without a database. Fail on first use,
     // as Prisma did before, rather than on import.
