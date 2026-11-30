@@ -61,7 +61,12 @@ const LIVE_QUEUE_PREVIEW = [
 ]
 
 export default async function HomePage() {
-  const session = await getServerSession()
+  let session = null
+  try {
+    session = await getServerSession()
+  } catch {
+    session = null
+  }
   if (session?.user) {
     redirect('/dashboard')
   }
