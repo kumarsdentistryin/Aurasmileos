@@ -1,0 +1,525 @@
+@import 'tailwindcss';
+/* animate-in/out, fade-*, zoom-*, slide-* (Radix enter/exit animations). */
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+@utility container {
+  margin-inline: auto;
+  padding-inline: 2rem;
+  @media (width >= --theme(--breakpoint-sm)) {
+    max-width: none;
+  }
+  @media (width >= 1400px) {
+    max-width: 1400px;
+  }
+}
+
+@theme {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/*
+  More Tailwind CSS v3 defaults that v4 changed and the app's styles were
+  written against.
+*/
+@theme {
+  /* A ring without a color utility: v3's blue-500 at 50%, not currentcolor. */
+  --default-ring-color: rgb(59 130 246 / 0.5);
+}
+
+@layer base {
+  /* Placeholders without a placeholder utility: v3's gray-400. */
+  input::placeholder,
+  textarea::placeholder {
+    color: #9ca3af;
+  }
+
+  /* v3 gave buttons a pointer cursor; v4 leaves the default arrow. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/*
+  space-x-* / space-y-* as in v3. v4 puts the gap after every child but the
+  last; v3 put it before every child but the first. They differ when a child
+  can't take a vertical margin — an inline <label> above an <input> can't, so
+  under v4 the label-to-field gap vanished from nearly every form.
+
+  First, undo v4's margin with no specificity (so a child's own margin
+  utility still wins, as in v3); then v3's rule, for each size the app uses.
+  tests/unit/tailwind-compat.test.ts fails if a size is used that isn't here.
+*/
+@layer utilities {
+  :where(
+    :is(
+        .space-y-0,
+        .space-y-0\.5,
+        .space-y-1,
+        .space-y-1\.5,
+        .space-y-2,
+        .space-y-2\.5,
+        .space-y-3,
+        .space-y-4,
+        .space-y-5,
+        .space-y-6,
+        .space-y-7,
+        .space-y-8
+      )
+      > :not(:last-child)
+  ) {
+    margin-block-end: 0;
+  }
+  :where(:is(.space-x-2, .space-x-4, .space-x-8, .-space-x-px) > :not(:last-child)) {
+    margin-inline-end: 0;
+  }
+
+  .space-y-0 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .space-y-0\.5 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 0.5);
+    margin-bottom: 0;
+  }
+  .space-y-1 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 1);
+    margin-bottom: 0;
+  }
+  .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 1.5);
+    margin-bottom: 0;
+  }
+  .space-y-2 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 2);
+    margin-bottom: 0;
+  }
+  .space-y-2\.5 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 2.5);
+    margin-bottom: 0;
+  }
+  .space-y-3 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 3);
+    margin-bottom: 0;
+  }
+  .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 4);
+    margin-bottom: 0;
+  }
+  .space-y-5 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 5);
+    margin-bottom: 0;
+  }
+  .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 6);
+    margin-bottom: 0;
+  }
+  .space-y-7 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 7);
+    margin-bottom: 0;
+  }
+  .space-y-8 > :not([hidden]) ~ :not([hidden]) {
+    margin-top: calc(var(--spacing) * 8);
+    margin-bottom: 0;
+  }
+
+  .space-x-2 > :not([hidden]) ~ :not([hidden]) {
+    margin-left: calc(var(--spacing) * 2);
+    margin-right: 0;
+  }
+  .space-x-4 > :not([hidden]) ~ :not([hidden]) {
+    margin-left: calc(var(--spacing) * 4);
+    margin-right: 0;
+  }
+  .space-x-8 > :not([hidden]) ~ :not([hidden]) {
+    margin-left: calc(var(--spacing) * 8);
+    margin-right: 0;
+  }
+  .-space-x-px > :not([hidden]) ~ :not([hidden]) {
+    margin-left: -1px;
+    margin-right: 0;
+  }
+}
+
+/* ─── Tooth condition utilities ─── */
+@utility tooth-sound    { background-color: var(--tooth-sound); border-color: var(--tooth-sound-outline); }
+@utility tooth-caries   { background-color: var(--tooth-caries); }
+@utility tooth-composite { background-color: var(--tooth-composite); }
+@utility tooth-amalgam  { background-color: var(--tooth-amalgam); }
+@utility tooth-crown    { background-color: var(--tooth-crown); }
+@utility tooth-rct      { background-color: var(--tooth-rct); }
+@utility tooth-extraction { background-color: var(--tooth-extraction); }
+@utility tooth-missing  { background-color: var(--tooth-missing); }
+@utility tooth-implant  { background-color: var(--tooth-implant); }
+@utility tooth-fracture { background-color: var(--tooth-fracture); }
+
+@utility card-interactive {
+  @apply transition-all duration-200 hover:shadow-md hover:border-primary/20 cursor-pointer;
+}
+
+/* Responsive table wrapper */
+
+@utility table-responsive {
+  @apply w-full overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0;
+  & table {
+    @apply min-w-160;
+  }
+}
+
+/* Mobile-friendly form layout */
+
+@utility form-grid {
+  @apply grid grid-cols-1 sm:grid-cols-2 gap-4;
+}
+
+@utility form-grid-3 {
+  @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4;
+}
+
+/* Stacked layout for mobile stat cards */
+
+@utility stat-grid {
+  @apply grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4;
+}
+
+/* Mobile header actions */
+
+@utility page-container {
+  @apply mx-auto w-full max-w-400 px-4 py-6 sm:px-6 lg:px-8;
+}
+
+@utility page-container-narrow {
+  @apply mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8;
+}
+
+@utility page-container-compact {
+  @apply mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:px-8;
+}
+
+@utility page-header {
+  @apply flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4;
+}
+
+@utility page-actions {
+  @apply flex flex-wrap items-center gap-2;
+}
+
+@utility ui-eyebrow {
+  @apply font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-slate-500;
+}
+
+@utility ui-section-label {
+  @apply font-mono text-sm font-bold uppercase tracking-wider text-slate-600;
+}
+
+@utility ui-section-accent {
+  @apply font-mono text-xs font-bold uppercase tracking-wider text-primary;
+}
+
+/* Required field marker */
+
+@utility label-required {
+  &::after {
+    content: ' *';
+    @apply text-destructive;
+  }
+}
+
+@layer base {
+  :root {
+    /* AuraSmile OS — Surgical Matte clinical workspace */
+    --background: 210 40% 98%;
+    --foreground: 215 28% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 215 28% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 28% 9%;
+    /* Deep Aegean blue — calm, clinical, and consistent with the brand system */
+    --primary: 208 79% 28%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 20% 96%;
+    --secondary-foreground: 215 28% 9%;
+    --muted: 210 20% 96%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 204 60% 94%;
+    --accent-foreground: 208 79% 24%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    /* 1px slate borders — structural */
+    --border: 214 20% 90%;
+    --input: 214 20% 90%;
+    --ring: 208 79% 28%;
+    /* Tight radius — professional SaaS, not bubbly */
+    --radius: 0.375rem;
+    /* Chart colors — muted, clinical palette */
+    --chart-1: 208 79% 28%;
+    --chart-2: 160 60% 42%;
+    --chart-3: 199 80% 45%;
+    --chart-4: 35 90% 52%;
+    --chart-5: 346 72% 48%;
+    --chart-6: 262 50% 52%;
+  }
+
+  /* Keep dark tokens (forcedTheme=light means these never apply in-app) */
+  .dark {
+    --background: 215 28% 9%;
+    --foreground: 210 20% 97%;
+    --card: 215 25% 11%;
+    --card-foreground: 210 20% 97%;
+    --popover: 215 25% 11%;
+    --popover-foreground: 210 20% 97%;
+    --primary: 208 79% 42%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 215 20% 16%;
+    --secondary-foreground: 210 20% 97%;
+    --muted: 215 20% 16%;
+    --muted-foreground: 215 16% 60%;
+    --accent: 215 20% 16%;
+    --accent-foreground: 208 79% 82%;
+    --destructive: 0 62% 30%;
+    --destructive-foreground: 210 20% 97%;
+    --border: 215 20% 18%;
+    --input: 215 20% 18%;
+    --ring: 208 79% 42%;
+    --chart-1: 208 79% 48%;
+    --chart-2: 160 60% 50%;
+    --chart-3: 199 80% 52%;
+    --chart-4: 35 90% 58%;
+    --chart-5: 346 72% 55%;
+    --chart-6: 262 50% 58%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer utilities {
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: hsl(var(--muted));
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  /* Print styles */
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+
+    .print-only {
+      display: block !important;
+    }
+
+    body {
+      background: white !important;
+    }
+  }
+
+  .print-only {
+    display: none;
+  }
+
+  /* Recharts dark mode */
+  .recharts-default-tooltip {
+    background-color: hsl(var(--popover)) !important;
+    border-color: hsl(var(--border)) !important;
+    color: hsl(var(--popover-foreground)) !important;
+  }
+
+  .recharts-tooltip-label {
+    color: hsl(var(--popover-foreground)) !important;
+  }
+
+  .recharts-cartesian-grid line {
+    stroke: hsl(var(--border));
+  }
+
+  .recharts-text {
+    fill: hsl(var(--muted-foreground));
+  }
+
+  .recharts-legend-item-text {
+    color: hsl(var(--foreground)) !important;
+  }
+
+  /* Card hover consistency */
+}
+
+/* Focus ring improvement */
+@layer base {
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    @apply outline-hidden ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+/* Enterprise UI animations (adapted from magicui / animate-ui) */
+@keyframes shiny-text {
+  0%, 90%, 100% {
+    background-position: calc(-100% - var(--shiny-width, 100px)) 0;
+  }
+  30%, 60% {
+    background-position: calc(100% + var(--shiny-width, 100px)) 0;
+  }
+}
+
+@keyframes border-beam {
+  100% {
+    offset-distance: 100%;
+  }
+}
+
+.animate-shiny-text {
+  animation: shiny-text 6s infinite;
+}
+
+.animate-border-beam {
+  animation: border-beam var(--duration, 10s) infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shiny-text,
+  .animate-border-beam,
+  .motion-safe\:animate-shine {
+    animation: none;
+  }
+}
+
+/* ─── MagicUI: shine-border ─── */
+@keyframes shine {
+  0% { background-position: 0% 0%; }
+  50% { background-position: 100% 100%; }
+  to { background-position: 0% 0%; }
+}
+
+.motion-safe\:animate-shine {
+  animation: shine var(--duration, 14s) infinite linear;
+}
+
+/* ─── AuraSmile OS Design Tokens ─── */
+:root {
+  /* Tooth condition colors */
+  --tooth-sound: #FAF9F5;
+  --tooth-sound-outline: #94A3B8;
+  --tooth-caries: #B91C1C;
+  --tooth-composite: #3B6998;
+  --tooth-amalgam: #475569;
+  --tooth-crown: #B45309;
+  --tooth-rct: #166534;
+  --tooth-extraction: #9F1239;
+  --tooth-missing: #64748B;
+  --tooth-implant: #5B4B8A;
+  --tooth-fracture: #C2410C;
+
+  /* Extended brand tokens */
+  --medical-aegean: #0F4C81;
+  --surgical-slate: #134E5E;
+  --surgical-sage: #166534;
+  --sage-light: #2E7D73;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --ease-clinical: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* ─── Focus ring upgrade ─── */
+@layer base {
+  :focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
