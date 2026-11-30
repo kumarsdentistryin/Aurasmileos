@@ -275,19 +275,21 @@ export default function DoctorVideoPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="page-container space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="sm" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          {t('back')}
-        </Button>
-        <div className="flex-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold">{t('title')}</h1>
-            {statusBadge(consultation.status)}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          <Button variant="ghost" size="sm" onClick={() => router.back()} className="shrink-0">
+            <ArrowLeft className="h-4 w-4 mr-1.5" />
+            {t('back')}
+          </Button>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl sm:text-2xl font-bold truncate">{t('title')}</h1>
+              {statusBadge(consultation.status)}
+            </div>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              {formatDateTime(consultation.scheduledAt)}
+            </p>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {formatDateTime(consultation.scheduledAt)}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(consultation.status === 'SCHEDULED' || consultation.status === 'IN_PROGRESS') && (
