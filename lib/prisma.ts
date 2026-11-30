@@ -20,8 +20,13 @@ function createAdapter(): Adapter {
       connect: () => Promise.reject(new Error('DATABASE_URL is not set')),
     }
   }
+  const isLocal = url.includes('localhost') || url.includes('127.0.0.1')
+  const cleanUrl = isLocal
+    ? url
+    : url.replace(/([?&])sslmode=[^&]*/g, '$1').replace(/[?&]$/, '')
   const pool = new Pool({
-    connectionString: url,
+    connectionString: cleanUrl,
+    ssl: isLocal ? undefined : { rejectUnauthorized: false },
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
