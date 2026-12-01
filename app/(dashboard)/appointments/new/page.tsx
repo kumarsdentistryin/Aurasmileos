@@ -64,15 +64,16 @@ export default function NewAppointmentPage() {
   const [patientSearch, setPatientSearch] = useState('')
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null)
   const [selectedDoctor, setSelectedDoctor] = useState('')
-  const [selectedDate, setSelectedDate] = useState('')
+  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split('T')[0])
   const [selectedTime, setSelectedTime] = useState('')
   const [duration, setDuration] = useState('30')
   const [appointmentType, setAppointmentType] = useState('CONSULTATION')
   const [priority, setPriority] = useState('NORMAL')
-  const [chairNumber, setChairNumber] = useState('')
+  const [chairNumber, setChairNumber] = useState('1')
   const [chiefComplaint, setChiefComplaint] = useState('')
   const [notes, setNotes] = useState('')
   const [isVirtual, setIsVirtual] = useState(false)
+  const [showAdvanced, setShowAdvanced] = useState(false)
 
   // Fetch initial data
   useEffect(() => {
@@ -203,7 +204,7 @@ export default function NewAppointmentPage() {
         throw new Error(data.error || t('createFailed'))
       }
 
-      router.push('/appointments')
+      router.push('/appointments/queue')
     } catch (err: any) {
       setError(err.message)
     } finally {
@@ -436,48 +437,17 @@ export default function NewAppointmentPage() {
             </CardContent>
           </Card>
 
-          {/* Appointment Details */}
+          {/* Appointment Details — desk path first */}
           <Card className="md:col-span-2">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Clock className="h-5 w-5" />
                 {t('appointmentDetails')}
               </CardTitle>
-              <CardDescription>{t('appointmentDetailsDesc')}</CardDescription>
+              <CardDescription>Chair, complaint, then book — advanced fields stay tucked away</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid gap-4 md:grid-cols-3">
-                <div className="space-y-2">
-                  <Label>{t('appointmentType')}</Label>
-                  <Select value={appointmentType} onValueChange={setAppointmentType}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="CONSULTATION">{tType('CONSULTATION')}</SelectItem>
-                      <SelectItem value="PROCEDURE">{tType('PROCEDURE')}</SelectItem>
-                      <SelectItem value="FOLLOW_UP">{tType('FOLLOW_UP')}</SelectItem>
-                      <SelectItem value="EMERGENCY">{tType('EMERGENCY')}</SelectItem>
-                      <SelectItem value="CHECK_UP">{tType('CHECK_UP')}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>{t('priority')}</Label>
-                  <Select value={priority} onValueChange={setPriority}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="LOW">{tPriority('LOW')}</SelectItem>
-                      <SelectItem value="NORMAL">{tPriority('NORMAL')}</SelectItem>
-                      <SelectItem value="HIGH">{tPriority('HIGH')}</SelectItem>
-                      <SelectItem value="URGENT">{tPriority('URGENT')}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
                 <div className="space-y-2">
                   <Label>{t('chairNumber')}</Label>
                   <Select value={chairNumber} onValueChange={setChairNumber}>
@@ -488,40 +458,85 @@ export default function NewAppointmentPage() {
                       <SelectItem value="1">{t('chair', { number: 1 })}</SelectItem>
                       <SelectItem value="2">{t('chair', { number: 2 })}</SelectItem>
                       <SelectItem value="3">{t('chair', { number: 3 })}</SelectItem>
-                      <SelectItem value="4">{t('chair', { number: 4 })}</SelectItem>
-                      <SelectItem value="5">{t('chair', { number: 5 })}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
-                <div className="flex items-center justify-between rounded-lg border p-4 md:col-span-3">
-                  <div className="space-y-0.5">
-                    <Label className="flex items-center gap-2">
-                      <Video className="h-4 w-4 text-blue-600" />
-                      {t('virtualVisit')}
-                    </Label>
-                    <p className="text-sm text-muted-foreground">{t('virtualVisitDesc')}</p>
-                  </div>
-                  <Switch checked={isVirtual} onCheckedChange={setIsVirtual} />
-                </div>
-
-                <div className="space-y-2 md:col-span-3">
+                <div className="space-y-2 md:col-span-2">
                   <Label>{t('chiefComplaint')}</Label>
                   <Input
-                    placeholder={t('chiefComplaintPlaceholder')}
+                    placeholder="e.g. Pain on #16, sensitivity"
                     value={chiefComplaint}
                     onChange={(e) => setChiefComplaint(e.target.value)}
                   />
                 </div>
 
-                <div className="space-y-2 md:col-span-3">
-                  <Label>{t('notes')}</Label>
-                  <Input
-                    placeholder={t('notesPlaceholder')}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                  />
+                <div className="md:col-span-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="px-0 text-muted-foreground"
+                    onClick={() => setShowAdvanced((v) => !v)}
+                  >
+                    {showAdvanced ? 'Hide advanced' : 'Show advanced'}
+                  </Button>
                 </div>
+
+                {showAdvanced && (
+                  <>
+                    <div className="space-y-2">
+                      <Label>{t('appointmentType')}</Label>
+                      <Select value={appointmentType} onValueChange={setAppointmentType}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="CONSULTATION">{tType('CONSULTATION')}</SelectItem>
+                          <SelectItem value="PROCEDURE">{tType('PROCEDURE')}</SelectItem>
+                          <SelectItem value="FOLLOW_UP">{tType('FOLLOW_UP')}</SelectItem>
+                          <SelectItem value="EMERGENCY">{tType('EMERGENCY')}</SelectItem>
+                          <SelectItem value="CHECK_UP">{tType('CHECK_UP')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>{t('priority')}</Label>
+                      <Select value={priority} onValueChange={setPriority}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="LOW">{tPriority('LOW')}</SelectItem>
+                          <SelectItem value="NORMAL">{tPriority('NORMAL')}</SelectItem>
+                          <SelectItem value="HIGH">{tPriority('HIGH')}</SelectItem>
+                          <SelectItem value="URGENT">{tPriority('URGENT')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="flex items-center justify-between rounded-lg border p-4 md:col-span-3">
+                      <div className="space-y-0.5">
+                        <Label className="flex items-center gap-2">
+                          <Video className="h-4 w-4 text-blue-600" />
+                          {t('virtualVisit')}
+                        </Label>
+                        <p className="text-sm text-muted-foreground">{t('virtualVisitDesc')}</p>
+                      </div>
+                      <Switch checked={isVirtual} onCheckedChange={setIsVirtual} />
+                    </div>
+
+                    <div className="space-y-2 md:col-span-3">
+                      <Label>{t('notes')}</Label>
+                      <Input
+                        placeholder={t('notesPlaceholder')}
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </CardContent>
           </Card>

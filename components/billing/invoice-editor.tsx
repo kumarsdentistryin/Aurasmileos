@@ -424,7 +424,11 @@ export function InvoiceEditor({ invoiceId }: { invoiceId?: string }) {
           <h1 className="text-3xl font-bold tracking-tight">
             {editing ? tEdit('title', { number: invoiceNo }) : t('title')}
           </h1>
-          <p className="text-muted-foreground">{editing ? tEdit('subtitle') : t('subtitle')}</p>
+          <p className="text-muted-foreground">
+            {editing
+              ? tEdit('subtitle')
+              : 'Procedure + INR · GST when needed · UPI at payment'}
+          </p>
         </div>
       </div>
 

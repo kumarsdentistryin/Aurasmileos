@@ -88,6 +88,8 @@ import { ImageViewer } from '@/components/imaging/image-viewer'
 import { ImageAnnotator, type Annotation } from '@/components/imaging/image-annotator'
 import { ImageCompare } from '@/components/imaging/image-compare'
 import { uploadUrl } from '@/lib/storage/keys'
+import { buildVisitWhatsAppMessage } from '@/lib/floor-board'
+import { buildWhatsAppLink } from '@/lib/whatsapp-utils'
 
 interface Patient {
   id: string
@@ -473,51 +475,54 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
           </BlurFade>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {patient.phone && (
-            <a
-              href={`https://wa.me/91${patient.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-                `Hello ${patient.firstName}, this is Dr. Priya from AuraSmile Dental. Regarding your dental consultation:`
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button
-                variant="outline"
-                className="border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 hover:text-emerald-900 font-medium text-xs h-9 gap-1.5"
-              >
-                <MessageSquare className="h-4 w-4 text-emerald-600" />
-                WhatsApp Patient
-              </Button>
-            </a>
-          )}
+          <Button
+            variant="outline"
+            className="text-xs h-9 gap-1.5"
+            onClick={() => setActiveTab('dental-chart')}
+          >
+            <Smile className="h-4 w-4 text-teal-700" />
+            Open chart
+          </Button>
           <Link href={`/prescriptions/new?patientId=${patient.id}`}>
-            <Button
-              variant="outline"
-              className="border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 hover:text-teal-900 font-medium text-xs h-9 gap-1.5"
-            >
-              <Pill className="h-4 w-4 text-teal-600" />
+            <Button variant="outline" className="text-xs h-9 gap-1.5">
+              <Pill className="h-4 w-4 text-teal-700" />
               Write Rx
             </Button>
           </Link>
           <Link href={`/billing/invoices/new?patientId=${patient.id}`}>
-            <Button
-              variant="outline"
-              className="border-slate-300 font-medium text-xs h-9 gap-1.5"
+            <Button className="bg-teal-700 hover:bg-teal-800 text-white text-xs h-9 gap-1.5">
+              <CreditCard className="h-4 w-4" />
+              Bill &amp; UPI
+            </Button>
+          </Link>
+          {patient.phone && (
+            <a
+              href={buildWhatsAppLink(
+                patient.phone,
+                buildVisitWhatsAppMessage({
+                  clinicName: 'our clinic',
+                  patientName: `${patient.firstName} ${patient.lastName}`,
+                })
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
             >
-              <CreditCard className="h-4 w-4 text-slate-700" />
-              Bill &amp; UPI QR
+              <Button variant="outline" className="text-xs h-9 gap-1.5">
+                <MessageSquare className="h-4 w-4 text-emerald-700" />
+                WhatsApp
+              </Button>
+            </a>
+          )}
+          <Link href={`/appointments/new?patientId=${patient.id}`}>
+            <Button variant="ghost" className="text-xs h-9 text-muted-foreground">
+              <Calendar className="h-3.5 w-3.5 mr-1.5" />
+              {t('bookAppointment')}
             </Button>
           </Link>
           <Link href={`/patients/${patient.id}/edit`}>
-            <Button variant="outline" className="text-xs h-9">
+            <Button variant="ghost" className="text-xs h-9 text-muted-foreground">
               <Edit className="h-3.5 w-3.5 mr-1.5" />
               {t('edit')}
-            </Button>
-          </Link>
-          <Link href={`/appointments/new?patientId=${patient.id}`}>
-            <Button className="bg-teal-600 hover:bg-teal-700 text-white text-xs h-9">
-              <Calendar className="h-3.5 w-3.5 mr-1.5" />
-              {t('bookAppointment')}
             </Button>
           </Link>
         </div>
