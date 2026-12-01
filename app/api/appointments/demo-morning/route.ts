@@ -4,12 +4,10 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
-import type { AppointmentStatus, AppointmentType } from '@/lib/generated/prisma/client'
-
 const DEMO_SLOTS: Array<{
   time: string
-  status: AppointmentStatus
-  type: AppointmentType
+  status: 'COMPLETED' | 'IN_PROGRESS' | 'CHECKED_IN' | 'CONFIRMED'
+  type: 'FOLLOW_UP' | 'PROCEDURE' | 'CONSULTATION' | 'CHECK_UP'
   chair: number
   complaint: string
 }> = [
@@ -89,7 +87,10 @@ export async function POST() {
         where: {
           hospitalId,
           isActive: true,
-          role: { in: ['DOCTOR', 'ADMIN'] },
+          user: {
+            role: { in: ['DOCTOR', 'ADMIN'] },
+            isActive: true,
+          },
         },
         orderBy: { createdAt: 'asc' },
         take: 4,
@@ -158,9 +159,7 @@ export async function POST() {
     })
   } catch (err) {
     logger.error({ err }, 'demo-morning seed failed')
-    return NextResponse.json(
-      { error: await translateError('Failed to seed morning book') },
-      { status: 500 }
-    )
+    const detail = err instanceof Error ? err.message : 'Failed to seed morning book'
+    return NextResponse.json({ error: detail }, { status: 500 })
   }
 }
