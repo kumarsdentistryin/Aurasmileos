@@ -53,13 +53,8 @@ export function Header({ user }: HeaderProps) {
 
       {/* Right cluster */}
       <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-        {/* Live status & IST clock */}
-        <div className="hidden lg:flex items-center gap-2 mr-1 border-r border-slate-200/70 pr-3">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Live
-          </span>
-          <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">IST</span>
+        {/* Quiet 12-hour IST clock for the clinic desk */}
+        <div className="mr-1 hidden items-center border-r border-slate-200/70 pr-3 lg:flex">
           <ClockDisplay />
         </div>
 
@@ -78,9 +73,9 @@ function ClockDisplay() {
     const updateTime = () => {
       setTime(
         new Date().toLocaleTimeString('en-IN', {
-          hour: '2-digit',
+          hour: 'numeric',
           minute: '2-digit',
-          hour12: false,
+          hour12: true,
           timeZone: 'Asia/Kolkata',
         })
       )
@@ -94,5 +89,9 @@ function ClockDisplay() {
     return () => window.clearTimeout(timeoutId)
   }, [])
 
-  return <span className="text-[11px] font-mono text-slate-500">{time ?? '--:--'}</span>
+  return (
+    <span className="text-xs tabular-nums text-slate-600" suppressHydrationWarning>
+      {time ?? '—'}
+    </span>
+  )
 }

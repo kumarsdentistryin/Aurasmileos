@@ -94,10 +94,10 @@ function LoginForm() {
             Who is arriving, who is in the chair, and what is still to bill
           </p>
 
-          <div className="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div className="flex items-baseline justify-between border-b border-slate-200 px-4 py-3">
               <p className="text-sm font-medium text-slate-950">Tuesday morning</p>
-              <p className="font-mono text-xs text-slate-500">Sample</p>
+              <p className="text-xs text-slate-500">Preview</p>
             </div>
             <ul>
               {SAMPLE_MORNING.map((visit) => {

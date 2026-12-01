@@ -14,12 +14,13 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    // Owner-admins often treat patients in 1–3 chair clinics; keep them bookable.
     const doctors = await prisma.staff.findMany({
       where: {
         hospitalId,
         isActive: true,
         user: {
-          role: 'DOCTOR',
+          role: { in: ['DOCTOR', 'ADMIN'] },
           isActive: true,
         },
       },

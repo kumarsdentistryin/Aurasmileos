@@ -55,12 +55,12 @@ export interface NavSection {
 
 export const navigation: NavSection[] = [
   {
-    title: 'Overview',
+    title: 'Floor',
     items: [
       {
-        title: 'AI Chat',
-        href: '/chat',
-        icon: BotMessageSquare,
+        title: "Today's queue",
+        href: '/appointments/queue',
+        icon: Activity,
       },
       {
         title: 'Dashboard',
@@ -88,12 +88,23 @@ export const navigation: NavSection[] = [
             icon: Calendar,
           },
           {
+            title: "Today's Queue",
+            href: '/appointments/queue',
+            icon: Activity,
+          },
+          {
             title: 'Waitlist',
             href: '/appointments/waitlist',
             icon: Clock,
             roles: ['ADMIN', 'RECEPTIONIST'],
           },
         ],
+      },
+      {
+        title: 'AI Chat',
+        href: '/chat',
+        icon: BotMessageSquare,
+        roles: ['ADMIN', 'DOCTOR'],
       },
       {
         title: 'Video Consults',

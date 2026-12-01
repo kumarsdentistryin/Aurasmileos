@@ -5297,6 +5297,7 @@
   },
   "nav": {
     "Overview": "Overview",
+    "Floor": "Floor",
     "Patient Care": "Patient Care",
     "Finance": "Finance",
     "Engagement": "Engagement",
@@ -5304,6 +5305,8 @@
     "Administration": "Administration",
     "AI Chat": "AI Chat",
     "Dashboard": "Dashboard",
+    "Today's queue": "Today's queue",
+    "Today's Queue": "Today's queue",
     "Patients": "Patients",
     "Appointments": "Appointments",
     "All Appointments": "All Appointments",

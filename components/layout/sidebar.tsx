@@ -18,10 +18,9 @@ interface SidebarProps {
   plan?: string
 }
 
-export function Sidebar({ role, hospitalName, hospitalLogo, plan }: SidebarProps) {
+export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
   const t = useTranslations('layout')
   const tNav = useTranslations('nav')
-  const tPlan = useTranslations('settings.subscription.planBadge')
   const pathname = usePathname()
   const navigation = getNavigationForRole(role)
   const { isCollapsed, toggleSidebar } = useSidebar()
@@ -42,7 +41,7 @@ export function Sidebar({ role, hospitalName, hospitalLogo, plan }: SidebarProps
           )}
         >
           <Link
-            href="/dashboard"
+            href="/appointments/queue"
             className={cn(
               'flex items-center gap-2.5 transition-colors duration-150',
               isCollapsed && 'justify-center'
@@ -60,20 +59,11 @@ export function Sidebar({ role, hospitalName, hospitalLogo, plan }: SidebarProps
               </div>
             )}
             {!isCollapsed && (
-              <div className="flex flex-col min-w-0">
-                <span className="text-[13px] font-semibold leading-tight truncate max-w-32.5 text-slate-900">
+              <div className="flex min-w-0 flex-col">
+                <span className="max-w-36 truncate text-sm font-medium leading-tight text-slate-950">
                   {hospitalName || t('defaultClinic')}
                 </span>
-                {plan && (
-                  <span
-                    className={cn(
-                      'text-[9px] font-mono leading-tight tracking-widest uppercase',
-                      plan === 'FREE' ? 'text-slate-400' : 'text-primary'
-                    )}
-                  >
-                    {tPlan.has(plan) ? tPlan(plan) : plan}
-                  </span>
-                )}
+                <span className="truncate text-xs text-slate-500">AuraSmile OS</span>
               </div>
             )}
           </Link>

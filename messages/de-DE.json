@@ -5297,6 +5297,7 @@
   },
   "nav": {
     "Overview": "Übersicht",
+    "Floor": "Praxisboden",
     "Patient Care": "Patientenversorgung",
     "Finance": "Finanzen",
     "Engagement": "Kundenbindung",
@@ -5304,6 +5305,8 @@
     "Administration": "Verwaltung",
     "AI Chat": "KI-Chat",
     "Dashboard": "Dashboard",
+    "Today's queue": "Heutige Warteschlange",
+    "Today's Queue": "Heutige Warteschlange",
     "Patients": "Patienten",
     "Appointments": "Termine",
     "All Appointments": "Alle Termine",
