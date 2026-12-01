@@ -23,11 +23,11 @@
   },
   "auth": {
     "login": {
-      "heading": "Welcome back",
-      "subheading": "Sign in to your AuraSmile OS account",
+      "heading": "Sign in",
+      "subheading": "The morning book opens after this",
       "email": "Email",
       "password": "Password",
-      "emailPlaceholder": "admin@demo-dental.com",
+      "emailPlaceholder": "you@clinic.com",
       "passwordPlaceholder": "Enter your password",
       "submit": "Sign in",
       "ssoButton": "Sign in with SSO",

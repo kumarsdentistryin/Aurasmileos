@@ -7,12 +7,18 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Activity, Loader2, Shield, Users, Calendar, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { Activity, Loader2, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
-import { DotPattern } from '@/components/ui/enterprise-primitives'
+
+const SAMPLE_MORNING = [
+  { time: '08:40', name: 'Sunita Devi', tooth: '#46', state: 'Done' },
+  { time: '09:30', name: 'Rajesh Sharma', tooth: '#16', state: 'In chair' },
+  { time: '09:50', name: 'Priya Sundaram', tooth: '#21', state: 'Waiting' },
+  { time: '11:00', name: 'Aarav Patel', tooth: '#84', state: 'Arriving' },
+] as const
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -33,7 +39,6 @@ function LoginForm() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -70,91 +75,58 @@ function LoginForm() {
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans">
       {/* ── Left Clinical Swiss brand panel ── */}
-      <div className="relative hidden lg:flex lg:w-[460px] xl:w-[520px] flex-shrink-0 flex-col justify-between overflow-hidden border-r border-slate-200 bg-slate-50 p-10 text-slate-950">
-        <DotPattern className="opacity-45 fill-slate-300/70 mask-[radial-gradient(ellipse_at_top_left,white,transparent_80%)]" />
-
-        {/* Logo */}
-        <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-600 text-white shadow-xs">
-              <Activity className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm font-bold tracking-tight text-slate-950 leading-tight">
-                AuraSmile OS
-              </p>
-              <p className="text-[10px] font-mono text-teal-700 uppercase tracking-widest">
-                Pan-India Clinical Cloud
-              </p>
-            </div>
+      <div className="hidden lg:flex lg:w-[480px] xl:w-[520px] shrink-0 flex-col justify-between border-r border-slate-200 bg-slate-50 p-8 text-slate-950">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-800 text-white">
+            <Activity className="h-4 w-4" aria-hidden="true" />
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            v4.0 Live
-          </span>
-        </div>
-
-        {/* Center Value Props */}
-        <div className="relative z-10 my-auto space-y-7 py-8">
           <div>
-            <h2 className="text-3xl font-bold tracking-tight text-slate-950 leading-[1.15]">
-              Dental practice management built for India.
-            </h2>
-            <p className="mt-3 text-sm text-slate-600 leading-relaxed">
-              GST-compliant billing, UPI-first payments, FDI dental charting, and automated WhatsApp patient care in one structured clinical suite.
-            </p>
-          </div>
-
-          {/* Stats strip */}
-          <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 shadow-2xs">
-            {[
-              { n: '500+', label: 'Clinics' },
-              { n: '50K+', label: 'Patients' },
-              { n: '99.9%', label: 'Uptime' },
-            ].map(({ n, label }) => (
-              <div key={label} className="bg-white px-4 py-3.5 text-center">
-                <p className="font-mono text-lg font-bold text-teal-700 tabular-nums">{n}</p>
-                <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                  {label}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          {/* Feature list */}
-          <div className="space-y-3">
-            {[
-              { icon: Shield, text: 'HIPAA-grade data security with full audit logs' },
-              { icon: Users, text: 'Multi-doctor, multi-branch clinic support' },
-              { icon: Calendar, text: 'Smart chair scheduling with WhatsApp Follow-Ups' },
-            ].map(({ icon: Icon, text }) => (
-              <div key={text} className="flex items-center gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-teal-200 bg-teal-50 text-teal-700">
-                  <Icon className="h-3.5 w-3.5" />
-                </div>
-                <p className="text-[13px] font-medium text-slate-700">{text}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* Clinical Trust Card */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-            <p className="text-xs leading-relaxed text-slate-600">
-              &ldquo;Switched our 3-chair Indiranagar practice from legacy desktop software to AuraSmile OS. UPI checkout and WhatsApp post-op care cut front-desk calls by 60%.&rdquo;
-            </p>
-            <div className="mt-3 flex items-center gap-2 text-[11px] font-medium text-slate-500">
-              <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
-              <span>Dr. Prem Kumar, MDS · Bengaluru</span>
-            </div>
+            <p className="text-sm font-medium leading-tight text-slate-950">AuraSmile OS</p>
+            <p className="text-xs text-slate-500">Three chairs, one desk</p>
           </div>
         </div>
 
-        {/* Bottom bar */}
-        <div className="relative z-10 border-t border-slate-200 pt-5">
-          <p className="font-mono text-[10px] text-slate-500">
-            © 2026 AuraSmile OS · Built for Indian Dentistry
+        <div className="py-8">
+          <h2 className="max-w-sm text-3xl font-semibold leading-tight text-slate-950">
+            Three chairs. One morning book.
+          </h2>
+          <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-600">
+            Who is arriving, who is in the chair, and what is still to bill
           </p>
+
+          <div className="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="flex items-baseline justify-between border-b border-slate-200 px-4 py-3">
+              <p className="text-sm font-medium text-slate-950">Tuesday morning</p>
+              <p className="font-mono text-xs text-slate-500">Sample</p>
+            </div>
+            <ul>
+              {SAMPLE_MORNING.map((visit) => {
+                const inChair = visit.state === 'In chair'
+                return (
+                  <li
+                    key={visit.time}
+                    className="grid grid-cols-[56px_1fr_auto] items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0"
+                  >
+                    <span className="font-mono text-xs tabular-nums text-slate-500">{visit.time}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm text-slate-950">{visit.name}</span>
+                      <span className={inChair ? 'font-mono text-xs text-teal-800' : 'font-mono text-xs text-slate-500'}>
+                        {visit.tooth}
+                      </span>
+                    </span>
+                    <span className={inChair ? 'text-xs font-medium text-teal-800' : 'text-xs text-slate-500'}>
+                      {visit.state}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         </div>
+
+        <p className="border-t border-slate-200 pt-4 text-xs text-slate-500">
+          AuraSmile OS · Indian dentistry
+        </p>
       </div>
 
       {/* ── Right form panel ── */}
@@ -165,12 +137,12 @@ function LoginForm() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-white">
               <Activity className="h-4 w-4" />
             </div>
-            <span className="text-sm font-bold tracking-tight text-slate-950">AuraSmile OS</span>
+            <span className="text-sm font-medium text-slate-950">AuraSmile OS</span>
           </div>
 
           {/* Heading */}
           <div className="mb-7">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-950">{t('heading')}</h1>
+            <h1 className="text-2xl font-semibold text-slate-950">{t('heading')}</h1>
             <p className="mt-1.5 text-sm text-slate-500">{t('subheading')}</p>
           </div>
 
@@ -217,7 +189,7 @@ function LoginForm() {
 
             <Button
               type="submit"
-              className="mt-2 h-10 w-full rounded-lg bg-slate-950 text-sm font-semibold text-white hover:bg-teal-700 shadow-xs"
+              className="mt-2 h-10 w-full rounded-lg bg-slate-950 text-sm font-medium text-white hover:bg-teal-800"
               disabled={isLoading}
             >
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -249,31 +221,6 @@ function LoginForm() {
               </a>
             </p>
           </div>
-
-          {/* Demo credentials with 1-click fill (dev/demo only) */}
-          {process.env.NODE_ENV !== 'production' && (
-            <div className="mt-7 rounded-xl border border-slate-200/80 bg-slate-50/80 p-4">
-              <div className="flex items-center justify-between">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                  Demo Clinic Access
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setValue('email', 'admin@demo-dental.com', { shouldValidate: true })
-                    setValue('password', 'Admin@123', { shouldValidate: true })
-                  }}
-                  className="rounded-md bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-700 ring-1 ring-inset ring-slate-200 transition-colors hover:bg-teal-50 hover:ring-teal-300"
-                >
-                  1-Click Fill
-                </button>
-              </div>
-              <div className="mt-2.5 space-y-0.5 font-mono text-xs text-slate-600">
-                <p>admin@demo-dental.com</p>
-                <p>Admin@123</p>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

@@ -27,7 +27,7 @@
       "subheading": "Melden Sie sich bei Ihrem AuraSmile OS-Konto an",
       "email": "E-Mail",
       "password": "Passwort",
-      "emailPlaceholder": "admin@demo-dental.com",
+      "emailPlaceholder": "you@clinic.com",
       "passwordPlaceholder": "Geben Sie Ihr Passwort ein",
       "submit": "Anmelden",
       "ssoButton": "Mit SSO anmelden",

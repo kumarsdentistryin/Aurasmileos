@@ -37,9 +37,6 @@ import { CHART_COLORS } from '@/lib/chart-theme'
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
 import { formatTime } from '@/lib/appointment-utils'
 import { cn } from '@/lib/utils'
-import { SpotlightCard, DotPattern, NumberTicker, BorderBeam } from '@/components/ui/enterprise-primitives'
-import { BlurFade } from '@/components/magicui/blur-fade'
-import { MagicCard } from '@/components/magicui/magic-card'
 
 interface DashboardStats {
   overview: {
@@ -98,7 +95,6 @@ function KpiTile({
   rawValue,
   sub,
   icon: Icon,
-  delay = 0,
   change,
   accent = false,
 }: {
@@ -112,58 +108,45 @@ function KpiTile({
   accent?: boolean
 }) {
   const isPositive = (change ?? 0) >= 0
+  const figure =
+    rawValue !== undefined
+      ? value.startsWith('₹')
+        ? `₹${Math.round(rawValue).toLocaleString('en-IN')}`
+        : Math.round(rawValue).toLocaleString('en-IN')
+      : value
   return (
-    <BlurFade delay={delay} inView>
-      <MagicCard
-        className="group flex min-h-[8.5rem] flex-col justify-between rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow duration-200 hover:shadow-[0_4px_16px_rgba(15,23,42,0.08)]"
-        gradientFrom="#0F4C81"
-        gradientTo="#0d9488"
-        gradientColor="#0F4C8110"
-        gradientOpacity={0.6}
-      >
-        <div className="flex h-full flex-col justify-between gap-3 p-5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">{label}</span>
-            <div className={cn(
-              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-colors",
-              accent
-                ? "bg-teal-50 text-teal-700 ring-teal-200/60 group-hover:bg-teal-100 group-hover:ring-teal-300/60"
-                : "bg-slate-50 text-slate-600 ring-slate-200/80 group-hover:bg-primary/10 group-hover:text-primary group-hover:ring-primary/20"
-            )}>
-              <Icon className="h-4 w-4" aria-hidden="true" />
-            </div>
-          </div>
-          <div>
-            <p className="font-mono text-[1.6rem] font-bold leading-none tracking-tight text-slate-950 tabular-nums">
-              {rawValue !== undefined ? (
-                <NumberTicker
-                  value={rawValue}
-                  formatter={(n) => {
-                    // Replace the numeric part inside value string with animated number
-                    const rounded = Math.round(n)
-                    if (value.startsWith('₹')) {
-                      return `₹${rounded.toLocaleString('en-IN')}`
-                    }
-                    return rounded.toLocaleString('en-IN')
-                  }}
-                />
-              ) : value}
-            </p>
-            <div className="mt-2 flex items-center gap-2">
-              {sub && <p className="text-xs font-medium text-slate-500">{sub}</p>}
-              {change !== undefined && (
-                <span className={cn(
-                  'inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tracking-wide',
-                  isPositive ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/60' : 'bg-red-50 text-red-600 ring-1 ring-inset ring-red-200/60'
-                )}>
-                  {isPositive ? '↑' : '↓'} {Math.abs(change).toFixed(1)}%
-                </span>
-              )}
-            </div>
-          </div>
+    <article className="flex min-h-32 flex-col justify-between rounded-xl border border-slate-200 bg-white p-5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-medium text-slate-500">{label}</span>
+        <div
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+            accent ? 'bg-teal-50 text-teal-800' : 'bg-slate-50 text-slate-600'
+          )}
+        >
+          <Icon className="h-4 w-4" aria-hidden="true" />
         </div>
-      </MagicCard>
-    </BlurFade>
+      </div>
+      <div>
+        <p className="font-mono text-[1.6rem] font-semibold leading-none text-slate-950 tabular-nums">
+          {figure}
+        </p>
+        <div className="mt-2 flex items-center gap-2">
+          {sub && <p className="text-xs text-slate-500">{sub}</p>}
+          {change !== undefined && (
+            <span
+              className={cn(
+                'text-xs font-medium tabular-nums',
+                isPositive ? 'text-emerald-800' : 'text-rose-700'
+              )}
+            >
+              {isPositive ? '+' : ''}
+              {change.toFixed(1)}% vs last month
+            </span>
+          )}
+        </div>
+      </div>
+    </article>
   )
 }
 
@@ -300,14 +283,11 @@ export default function DashboardPage() {
   return (
     <div className="min-h-full bg-[#F8FAFC]">
       <div className="page-container space-y-6">
-        <BlurFade delay={0.02} inView={false}>
-        <section className="relative overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <BorderBeam colorFrom="#0F4C81" colorTo="#134E5E" size={200} duration={12} />
-          <DotPattern className="mask-[radial-gradient(ellipse_at_right,white,transparent_70%)] opacity-50" />
-          <div className="relative z-10 grid gap-6 p-6 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(290px,0.68fr)] lg:items-center">
+        <section className="rounded-xl border border-slate-200 bg-white">
+          <div className="grid gap-6 p-6 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(290px,0.68fr)] lg:items-center">
             <div>
               <div className="flex max-w-xl items-center justify-between gap-3">
-                <p className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                <p className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-[11px] font-medium text-slate-600">
                   <Calendar className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
                   {today}
                 </p>
@@ -321,7 +301,7 @@ export default function DashboardPage() {
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
-              <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+              <h1 className="mt-4 text-2xl font-semibold text-slate-950 sm:text-3xl">
                 {t('todayHeadline')}
               </h1>
               <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-slate-500">
@@ -329,7 +309,7 @@ export default function DashboardPage() {
               </p>
               <div className="mt-5 flex flex-wrap gap-2.5">
                 <Link href="/appointments/queue">
-                  <Button className="min-h-10 gap-2 bg-slate-950 px-4 text-xs font-semibold uppercase tracking-wider text-white hover:bg-teal-700 shadow-xs">
+                  <Button className="min-h-10 gap-2 bg-slate-950 px-4 text-sm font-medium text-white hover:bg-teal-800">
                     {t('openTodayQueue')}
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Button>
@@ -337,7 +317,7 @@ export default function DashboardPage() {
                 <Link href="/appointments/new">
                   <Button
                     variant="outline"
-                    className="min-h-10 gap-2 border-slate-200 bg-white px-4 text-xs font-semibold uppercase tracking-wider text-slate-700 hover:bg-slate-50 hover:text-slate-950"
+                    className="min-h-10 gap-2 border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950"
                   >
                     <Calendar className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
                     {t('bookAppointment')}
@@ -345,7 +325,7 @@ export default function DashboardPage() {
                 </Link>
                 <Link
                   href="/patients/new"
-                  className="inline-flex min-h-10 items-center gap-2 rounded-md border border-transparent px-3 text-xs font-semibold uppercase tracking-wider text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <Users className="h-3.5 w-3.5" aria-hidden="true" />
                   {t('addPatient')}
@@ -353,18 +333,18 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-5 backdrop-blur-xs">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                <p className="text-xs font-medium text-slate-500">
                   {t('todayAppointments')}
                 </p>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-teal-700 ring-1 ring-inset ring-teal-600/20">
-                  <span className="h-1.5 w-1.5 rounded-full bg-teal-500 animate-pulse" />
-                  OPERATORY
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-800">
+                  <span className="h-1.5 w-1.5 rounded-full bg-teal-700" />
+                  On the floor
                 </span>
               </div>
-              <p className="mt-3 font-mono text-4xl font-bold leading-none tracking-tight text-slate-950 tabular-nums">
-                <NumberTicker value={overview.todayAppointments} />
+              <p className="mt-3 font-mono text-4xl font-semibold leading-none text-slate-950 tabular-nums">
+                {formatNumber(overview.todayAppointments)}
               </p>
               <p className="mt-3 text-xs font-medium text-slate-500">
                 {t('completedPending', {
@@ -373,17 +353,16 @@ export default function DashboardPage() {
                 })}
               </p>
               <div className="mt-4 border-t border-slate-200/80 pt-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">Today&apos;s Collection</p>
-                <p className="mt-1 font-mono text-xl font-bold tracking-tight text-slate-800 tabular-nums">
-                  <NumberTicker value={overview.todayRevenue} formatter={(n) => `₹${Math.round(n).toLocaleString('en-IN')}`} />
+                <p className="text-xs text-slate-500">Today&apos;s collection</p>
+                <p className="mt-1 font-mono text-xl font-semibold text-slate-800 tabular-nums">
+                  ₹{Math.round(overview.todayRevenue).toLocaleString('en-IN')}
                 </p>
               </div>
             </div>
           </div>
         </section>
-        </BlurFade>
 
-        <BlurFade delay={0.2} inView>
+
         <section
           aria-labelledby="today-schedule-title"
           className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
@@ -461,9 +440,7 @@ export default function DashboardPage() {
             </div>
           )}
         </section>
-        </BlurFade>
 
-        <BlurFade delay={0.25} inView>
         <section aria-labelledby="practice-snapshot-title">
           <div className="mb-3">
             <h2 id="practice-snapshot-title" className="ui-section-label">
@@ -506,15 +483,11 @@ export default function DashboardPage() {
             />
           </div>
         </section>
-        </BlurFade>
 
-        <BlurFade delay={0.3} inView>
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
           <InsightsPanel />
         </section>
-        </BlurFade>
 
-        <BlurFade delay={0.35} inView>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-5 lg:gap-5">
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-3">
             <div className="border-b border-slate-200 px-5 py-4">
@@ -625,9 +598,7 @@ export default function DashboardPage() {
             </div>
           </section>
         </div>
-        </BlurFade>
 
-        <BlurFade delay={0.4} inView>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div className="border-b border-slate-200 px-5 py-4">
@@ -773,7 +744,6 @@ export default function DashboardPage() {
             </div>
           </section>
         </div>
-        </BlurFade>
       </div>
     </div>
   )
