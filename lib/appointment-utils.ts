@@ -136,5 +136,6 @@ export function getPatientName(patient: { firstName: string; lastName: string })
 
 // Get doctor full name
 export function getDoctorName(doctor: { firstName: string; lastName: string }): string {
-  return `Dr. ${doctor.firstName} ${doctor.lastName}`
+  const full = `${doctor.firstName} ${doctor.lastName}`.replace(/^Dr\.?\s+/i, '').trim()
+  return `Dr. ${full}`
 }

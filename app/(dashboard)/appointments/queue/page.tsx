@@ -278,8 +278,9 @@ export default function QueueManagementPage() {
 
         <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
           {tooth ? <span className="mr-1.5 font-mono text-teal-700">{tooth}</span> : null}
-          {appointment.chiefComplaint ||
-            appointment.appointmentType.replace(/_/g, ' ').toLowerCase()}
+          {(appointment.chiefComplaint ||
+            appointment.appointmentType.replace(/_/g, ' ').toLowerCase()
+          ).replace(/#\s*\d{1,2}\b\s*[—-]?\s*/g, '') || 'Visit'}
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
