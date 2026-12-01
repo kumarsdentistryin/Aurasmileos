@@ -34,7 +34,7 @@ function LoginForm() {
   const t = useTranslations('auth.login')
   const tCommon = useTranslations('common')
   const [isLoading, setIsLoading] = useState(false)
-  const callbackUrl = searchParams.get('callbackUrl') || '/dashboard'
+  const callbackUrl = searchParams.get('callbackUrl') || '/appointments/queue'
 
   const {
     register,

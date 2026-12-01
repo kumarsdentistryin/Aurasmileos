@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Users, CalendarCheck, CalendarPlus } from 'lucide-react'
+import { Users, CalendarCheck, CalendarPlus, Receipt } from 'lucide-react'
+import { isNavItemActive } from '@/config/nav'
 import { Sidebar } from './sidebar'
 import { MobileSidebar } from './mobile-sidebar'
 import { Header } from './header'
@@ -30,11 +31,13 @@ interface DashboardShellProps {
 export function DashboardShell({ children, user, hospital }: DashboardShellProps) {
   const pathname = usePathname()
   const mobileNav = [
-    { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
-    { href: '/appointments/queue', label: 'Queue', icon: CalendarCheck },
+    { href: '/appointments/queue', label: 'Today', icon: CalendarCheck },
+    { href: '/appointments', label: 'Book', icon: CalendarPlus },
     { href: '/patients', label: 'Patients', icon: Users },
-    { href: '/appointments/new', label: 'Book', icon: CalendarPlus },
+    { href: '/billing', label: 'Billing', icon: Receipt },
   ]
+
+  const hideFloatingChat = pathname.startsWith('/appointments/queue')
 
   return (
     <AIProvider>
@@ -72,13 +75,13 @@ export function DashboardShell({ children, user, hospital }: DashboardShellProps
               className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-slate-200/80 bg-white/95 backdrop-blur-md px-2 md:hidden"
             >
               {mobileNav.map(({ href, label, icon: Icon }) => {
-                const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(href))
+                const active = isNavItemActive(pathname, href)
                 return (
                   <Link
                     key={href}
                     href={href}
                     className={`flex min-w-14 flex-col items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors ${
-                      active ? 'text-teal-700 bg-teal-50/80' : 'text-slate-500 hover:text-slate-900'
+                      active ? 'bg-teal-50 text-teal-800' : 'text-slate-500 hover:text-slate-900'
                     }`}
                   >
                     <Icon className="h-4 w-4" />
@@ -91,7 +94,7 @@ export function DashboardShell({ children, user, hospital }: DashboardShellProps
         </div>
       </SidebarProvider>
       <CommandBar />
-      <ChatWidget />
+      {!hideFloatingChat && <ChatWidget />}
       <KeyboardShortcutHelp />
     </AIProvider>
   )

@@ -68,7 +68,7 @@ export default async function HomePage() {
     session = null
   }
   if (session?.user) {
-    redirect('/dashboard')
+    redirect('/appointments/queue')
   }
 
   return (

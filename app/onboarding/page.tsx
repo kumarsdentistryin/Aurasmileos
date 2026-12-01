@@ -120,7 +120,7 @@ export default function OnboardingPage() {
         const data = await response.json()
         setHospitalName(data.name)
         if (data.onboardingCompleted) {
-          router.push('/dashboard')
+          router.push('/appointments/queue')
         }
         // Pre-fill form if data exists
         if (data.address) setValue('address', data.address)
@@ -441,7 +441,7 @@ export default function OnboardingPage() {
                   </div>
                   <h3 className="text-lg font-semibold mb-2">{t('complete.title')}</h3>
                   <p className="text-muted-foreground mb-6">{t('complete.description')}</p>
-                  <Button onClick={() => router.push('/dashboard')} className="w-full">
+                  <Button onClick={() => router.push('/appointments/queue')} className="w-full">
                     {t('complete.goToDashboard')}
                   </Button>
                 </div>

@@ -53,29 +53,19 @@ export interface NavSection {
   items: NavItem[]
 }
 
+/**
+ * Pan-India clinic shell.
+ * Visible structure a 1–3 chair owner recognizes in a sales demo —
+ * not an ERP dump, and not a collapsed "More" drawer that hides the product.
+ */
 export const navigation: NavSection[] = [
   {
-    title: 'Floor',
+    title: 'Clinic',
     items: [
       {
-        title: "Today's queue",
+        title: 'Today',
         href: '/appointments/queue',
         icon: Activity,
-      },
-      {
-        title: 'Dashboard',
-        href: '/dashboard',
-        icon: LayoutDashboard,
-      },
-    ],
-  },
-  {
-    title: 'Patient Care',
-    items: [
-      {
-        title: 'Patients',
-        href: '/patients',
-        icon: Users,
       },
       {
         title: 'Appointments',
@@ -88,11 +78,6 @@ export const navigation: NavSection[] = [
             icon: Calendar,
           },
           {
-            title: "Today's Queue",
-            href: '/appointments/queue',
-            icon: Activity,
-          },
-          {
             title: 'Waitlist',
             href: '/appointments/waitlist',
             icon: Clock,
@@ -101,17 +86,20 @@ export const navigation: NavSection[] = [
         ],
       },
       {
-        title: 'AI Chat',
-        href: '/chat',
-        icon: BotMessageSquare,
-        roles: ['ADMIN', 'DOCTOR'],
+        title: 'Patients',
+        href: '/patients',
+        icon: Users,
       },
       {
-        title: 'Video Consults',
-        href: '/video',
-        icon: Video,
-        roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'],
+        title: 'Dashboard',
+        href: '/dashboard',
+        icon: LayoutDashboard,
       },
+    ],
+  },
+  {
+    title: 'Clinical',
+    items: [
       {
         title: 'Treatments',
         href: '/treatments',
@@ -125,15 +113,27 @@ export const navigation: NavSection[] = [
         roles: ['ADMIN', 'DOCTOR'],
       },
       {
-        title: 'Drug Catalog',
+        title: 'Medicines',
         href: '/medications',
         icon: Pill,
         roles: ['ADMIN', 'DOCTOR'],
       },
+      {
+        title: 'Lab',
+        href: '/lab',
+        icon: FlaskConical,
+        roles: ['ADMIN', 'DOCTOR', 'LAB_TECH'],
+      },
+      {
+        title: 'Video consults',
+        href: '/video',
+        icon: Video,
+        roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'],
+      },
     ],
   },
   {
-    title: 'Finance',
+    title: 'Front desk',
     items: [
       {
         title: 'Billing',
@@ -188,13 +188,39 @@ export const navigation: NavSection[] = [
           },
         ],
       },
-    ],
-  },
-  {
-    title: 'Engagement',
-    items: [
       {
-        title: 'CRM',
+        title: 'WhatsApp & SMS',
+        href: '/communications',
+        icon: MessageSquare,
+        roles: ['ADMIN', 'RECEPTIONIST'],
+        subItems: [
+          {
+            title: 'Send Messages',
+            href: '/communications',
+            icon: MessageSquare,
+          },
+          {
+            title: 'Analytics',
+            href: '/communications/analytics',
+            icon: BarChart3,
+            roles: ['ADMIN'],
+          },
+          {
+            title: 'Automations',
+            href: '/communications/automations',
+            icon: Zap,
+            roles: ['ADMIN'],
+          },
+          {
+            title: 'Feedback',
+            href: '/communications/feedback',
+            icon: Star,
+            roles: ['ADMIN'],
+          },
+        ],
+      },
+      {
+        title: 'Recalls & CRM',
         href: '/crm',
         icon: Heart,
         roles: ['ADMIN', 'RECEPTIONIST'],
@@ -230,8 +256,36 @@ export const navigation: NavSection[] = [
     ],
   },
   {
-    title: 'Operations',
+    title: 'Practice',
     items: [
+      {
+        title: 'Staff',
+        href: '/staff',
+        icon: UserCog,
+        roles: ['ADMIN'],
+        subItems: [
+          {
+            title: 'All Staff',
+            href: '/staff',
+            icon: UserCog,
+          },
+          {
+            title: 'Invites',
+            href: '/staff/invites',
+            icon: UserCog,
+          },
+          {
+            title: 'Attendance',
+            href: '/staff/attendance',
+            icon: Calendar,
+          },
+          {
+            title: 'Leaves',
+            href: '/staff/leaves',
+            icon: Calendar,
+          },
+        ],
+      },
       {
         title: 'Inventory',
         href: '/inventory',
@@ -274,76 +328,6 @@ export const navigation: NavSection[] = [
         roles: ['ADMIN'],
       },
       {
-        title: 'Lab Orders',
-        href: '/lab',
-        icon: FlaskConical,
-        roles: ['ADMIN', 'DOCTOR', 'LAB_TECH'],
-      },
-      {
-        title: 'Communications',
-        href: '/communications',
-        icon: MessageSquare,
-        roles: ['ADMIN', 'RECEPTIONIST'],
-        subItems: [
-          {
-            title: 'Send Messages',
-            href: '/communications',
-            icon: MessageSquare,
-          },
-          {
-            title: 'Analytics',
-            href: '/communications/analytics',
-            icon: BarChart3,
-            roles: ['ADMIN'],
-          },
-          {
-            title: 'Automations',
-            href: '/communications/automations',
-            icon: Zap,
-            roles: ['ADMIN'],
-          },
-          {
-            title: 'Feedback',
-            href: '/communications/feedback',
-            icon: Star,
-            roles: ['ADMIN'],
-          },
-        ],
-      },
-    ],
-  },
-  {
-    title: 'Administration',
-    items: [
-      {
-        title: 'Staff',
-        href: '/staff',
-        icon: UserCog,
-        roles: ['ADMIN'],
-        subItems: [
-          {
-            title: 'All Staff',
-            href: '/staff',
-            icon: UserCog,
-          },
-          {
-            title: 'Invites',
-            href: '/staff/invites',
-            icon: UserCog,
-          },
-          {
-            title: 'Attendance',
-            href: '/staff/attendance',
-            icon: Calendar,
-          },
-          {
-            title: 'Leaves',
-            href: '/staff/leaves',
-            icon: Calendar,
-          },
-        ],
-      },
-      {
         title: 'Reports',
         href: '/reports',
         icon: BarChart3,
@@ -361,6 +345,12 @@ export const navigation: NavSection[] = [
             roles: ['ADMIN'],
           },
         ],
+      },
+      {
+        title: 'Aura assistant',
+        href: '/chat',
+        icon: BotMessageSquare,
+        roles: ['ADMIN', 'DOCTOR'],
       },
       {
         title: 'Settings',
@@ -423,4 +413,38 @@ export function getNavigationForRole(role: string): NavSection[] {
         })),
     }))
     .filter((section) => section.items.length > 0)
+}
+
+/** True when this nav href should show as the current place in the shell. */
+export function isNavItemActive(pathname: string, href: string): boolean {
+  if (pathname === href) return true
+
+  if (href === '/appointments/queue') {
+    return pathname.startsWith('/appointments/queue')
+  }
+
+  if (href === '/appointments') {
+    if (pathname.startsWith('/appointments/queue') || pathname.startsWith('/appointments/new')) {
+      return false
+    }
+    return pathname === '/appointments' || pathname.startsWith('/appointments/')
+  }
+
+  if (href === '/dashboard' || href === '/chat') {
+    return pathname === href
+  }
+
+  if (href === '/billing') {
+    return pathname === '/billing' || pathname.startsWith('/billing/')
+  }
+
+  if (href === '/communications') {
+    return pathname === '/communications' || pathname.startsWith('/communications/')
+  }
+
+  if (href === '/crm') {
+    return pathname === '/crm' || pathname.startsWith('/crm/')
+  }
+
+  return pathname.startsWith(`${href}/`)
 }
