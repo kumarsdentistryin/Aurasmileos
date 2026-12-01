@@ -392,7 +392,7 @@ export default function CRMDashboardPage() {
                     <Link href={`/appointments/new?patientId=${item.patientId}`}>
                       <Button variant="outline" size="sm">
                         <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
-                        Book
+                        Book Today
                       </Button>
                     </Link>
                   </div>

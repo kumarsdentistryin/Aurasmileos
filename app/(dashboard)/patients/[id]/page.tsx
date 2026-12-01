@@ -88,8 +88,11 @@ import { ImageViewer } from '@/components/imaging/image-viewer'
 import { ImageAnnotator, type Annotation } from '@/components/imaging/image-annotator'
 import { ImageCompare } from '@/components/imaging/image-compare'
 import { uploadUrl } from '@/lib/storage/keys'
-import { buildVisitWhatsAppMessage } from '@/lib/floor-board'
-import { buildWhatsAppLink } from '@/lib/whatsapp-utils'
+import { buildPostOpWhatsAppMessage, buildVisitWhatsAppMessage } from '@/lib/floor-board'
+import {
+  buildWhatsAppLink,
+  buildWhatsAppReviewBoosterMessage,
+} from '@/lib/whatsapp-utils'
 
 interface Patient {
   id: string
@@ -496,22 +499,41 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
             </Button>
           </Link>
           {patient.phone && (
-            <a
-              href={buildWhatsAppLink(
-                patient.phone,
-                buildVisitWhatsAppMessage({
-                  clinicName: 'our clinic',
-                  patientName: `${patient.firstName} ${patient.lastName}`,
-                })
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Button variant="outline" className="text-xs h-9 gap-1.5">
-                <MessageSquare className="h-4 w-4 text-emerald-700" />
-                WhatsApp
-              </Button>
-            </a>
+            <>
+              <a
+                href={buildWhatsAppLink(
+                  patient.phone,
+                  buildVisitWhatsAppMessage({
+                    clinicName: 'our clinic',
+                    patientName: `${patient.firstName} ${patient.lastName}`,
+                  })
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Button variant="outline" className="text-xs h-9 gap-1.5">
+                  <MessageSquare className="h-4 w-4 text-emerald-700" />
+                  Thank you
+                </Button>
+              </a>
+              <a
+                href={buildWhatsAppLink(
+                  patient.phone,
+                  buildWhatsAppReviewBoosterMessage({
+                    clinicName: 'our clinic',
+                    doctorName: 'our doctor',
+                    patientName: `${patient.firstName} ${patient.lastName}`,
+                  })
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Button variant="ghost" className="text-xs h-9 gap-1.5 text-muted-foreground">
+                  <MessageSquare className="h-4 w-4" />
+                  Ask review
+                </Button>
+              </a>
+            </>
           )}
           <Link href={`/appointments/new?patientId=${patient.id}`}>
             <Button variant="ghost" className="text-xs h-9 text-muted-foreground">
@@ -1313,9 +1335,20 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                         <TableCell className="text-right">
                           {patient.phone ? (
                             <a
-                              href={`https://wa.me/91${patient.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-                                `Hi ${patient.firstName}, this is Dr. Priya from AuraSmile Dental regarding your ${treatment.procedure.name} treatment. Post-Op Care: Please follow your prescribed medicines, avoid hot/hard foods on that side for 24-48 hours. Let us know if you experience severe pain or swelling.`
-                              )}`}
+                              href={buildWhatsAppLink(
+                                patient.phone,
+                                buildPostOpWhatsAppMessage({
+                                  clinicName: 'our clinic',
+                                  patientName: `${patient.firstName} ${patient.lastName}`,
+                                  procedureName: treatment.procedure.name,
+                                  doctorName: treatment.doctor
+                                    ? `Dr. ${treatment.doctor.firstName} ${treatment.doctor.lastName}`.replace(
+                                        /^Dr\.\s+Dr\.\s+/i,
+                                        'Dr. '
+                                      )
+                                    : null,
+                                })
+                              )}
                               target="_blank"
                               rel="noopener noreferrer"
                             >
@@ -1325,7 +1358,7 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                                 className="h-7 text-xs text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 gap-1 font-medium"
                               >
                                 <MessageSquare className="h-3.5 w-3.5 text-emerald-600" />
-                                Send Post-Op
+                                Post-op
                               </Button>
                             </a>
                           ) : (

@@ -25,7 +25,10 @@ import {
   extractToothFromComplaint,
   suggestFeeInrForAppointmentType,
 } from '@/lib/floor-board'
-import { buildWhatsAppLink } from '@/lib/whatsapp-utils'
+import {
+  buildWhatsAppLink,
+  buildWhatsAppReviewBoosterMessage,
+} from '@/lib/whatsapp-utils'
 import { cn } from '@/lib/utils'
 
 interface Appointment {
@@ -190,22 +193,38 @@ export default function QueueManagementPage() {
       await fetch(`/api/appointments/${id}/check-out`, { method: 'POST' })
     })
 
-  const openWhatsApp = (appointment: Appointment, kind: 'arrive' | 'visit') => {
+  const openWhatsApp = (appointment: Appointment, kind: 'arrive' | 'visit' | 'review') => {
     const patientName = getPatientName(appointment.patient)
     const doctorName = getDoctorName(appointment.doctor)
-    const message =
-      kind === 'arrive'
-        ? buildArrivalWhatsAppMessage({
-            clinicName,
-            patientName,
-            timeLabel: formatTime(appointment.scheduledTime),
-            doctorName,
-          })
-        : buildVisitWhatsAppMessage({
-            clinicName,
-            patientName,
-            complaint: appointment.chiefComplaint,
-          })
+    let message = ''
+    switch (kind) {
+      case 'arrive':
+        message = buildArrivalWhatsAppMessage({
+          clinicName,
+          patientName,
+          timeLabel: formatTime(appointment.scheduledTime),
+          doctorName,
+        })
+        break
+      case 'visit':
+        message = buildVisitWhatsAppMessage({
+          clinicName,
+          patientName,
+          complaint: appointment.chiefComplaint,
+        })
+        break
+      case 'review':
+        message = buildWhatsAppReviewBoosterMessage({
+          clinicName,
+          doctorName,
+          patientName,
+        })
+        break
+      default: {
+        const _exhaustive: never = kind
+        return _exhaustive
+      }
+    }
     window.open(buildWhatsAppLink(appointment.patient.phone, message), '_blank', 'noopener,noreferrer')
   }
 
@@ -312,16 +331,26 @@ export default function QueueManagementPage() {
           )}
 
           {lane === 'checkout' && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8"
-              onClick={() =>
-                router.push(`/billing/invoices/new?patientId=${appointment.patient.id}`)
-              }
-            >
-              Bill
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8"
+                onClick={() =>
+                  router.push(`/billing/invoices/new?patientId=${appointment.patient.id}`)
+                }
+              >
+                Bill
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 px-2 text-muted-foreground"
+                onClick={() => openWhatsApp(appointment, 'review')}
+              >
+                Review
+              </Button>
+            </>
           )}
 
           <Button

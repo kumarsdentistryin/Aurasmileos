@@ -57,3 +57,24 @@ export function buildVisitWhatsAppMessage(params: {
   lines.push(`Reply here if you have any discomfort or questions.`)
   return lines.join('\n')
 }
+
+/** One short post-op note per completed treatment — clinic-aware, no blast copy. */
+export function buildPostOpWhatsAppMessage(params: {
+  clinicName: string
+  patientName: string
+  procedureName: string
+  doctorName?: string | null
+}): string {
+  const name = patientGreetingName(params.patientName)
+  const doctor = params.doctorName ? ` with ${params.doctorName}` : ''
+  return [
+    `Namaste ${name} ji,`,
+    ``,
+    `This is ${params.clinicName}. After your ${params.procedureName}${doctor}:`,
+    `• Take medicines as prescribed`,
+    `• Prefer soft food on that side for 24–48 hours`,
+    `• Message us if pain or swelling increases`,
+    ``,
+    `Wishing you a comfortable recovery.`,
+  ].join('\n')
+}

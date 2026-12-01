@@ -40,10 +40,13 @@ describe('navigation config', () => {
     expect(clinic.items[0].href).toBe('/appointments/queue')
   })
 
-  it('Dashboard has no role restriction', () => {
+  it('Clinic surfaces Recalls for desk roles', () => {
     const clinic = navigation.find((s) => s.title === 'Clinic')!
-    const dashboard = clinic.items.find((i) => i.title === 'Dashboard')!
-    expect(dashboard.roles).toBeUndefined()
+    const recalls = clinic.items.find((i) => i.title === 'Recalls')!
+    expect(recalls.href).toBe('/crm')
+    expect(recalls.roles).toEqual(
+      expect.arrayContaining(['ADMIN', 'RECEPTIONIST', 'DOCTOR'])
+    )
   })
 
   it('Settings requires ADMIN role', () => {
@@ -154,12 +157,14 @@ describe('getNavigationForRole', () => {
     expect(appointments?.subItems?.find((i) => i.title === 'Waitlist')).toBeUndefined()
   })
 
-  it('everyone sees Today and Dashboard', () => {
+  it('everyone sees Today; desk roles see Recalls', () => {
     for (const role of ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'ACCOUNTANT', 'LAB_TECH']) {
       const clinic = getNavigationForRole(role).find((s) => s.title === 'Clinic')!
-      const titles = clinic.items.map((i) => i.title)
-      expect(titles).toContain('Today')
-      expect(titles).toContain('Dashboard')
+      expect(clinic.items.map((i) => i.title)).toContain('Today')
+    }
+    for (const role of ['ADMIN', 'DOCTOR', 'RECEPTIONIST']) {
+      const clinic = getNavigationForRole(role).find((s) => s.title === 'Clinic')!
+      expect(clinic.items.map((i) => i.title)).toContain('Recalls')
     }
   })
 })

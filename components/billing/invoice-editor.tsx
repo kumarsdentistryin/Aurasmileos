@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useTranslations } from 'next-intl'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -84,11 +84,16 @@ const DAY_MS = 86_400_000
  * given its id (/billing/invoices/[id]/edit). Only drafts are edited here; the
  * invoices list offers "Edit" for drafts only. The patient can't change.
  */
-export function InvoiceEditor({ invoiceId }: { invoiceId?: string }) {
+export function InvoiceEditor({
+  invoiceId,
+  prefillPatientId,
+}: {
+  invoiceId?: string
+  prefillPatientId?: string
+}) {
   const editing = Boolean(invoiceId)
   const router = useRouter()
-  const searchParams = useSearchParams()
-  const preSelectedPatientId = searchParams.get('patientId')
+  const preSelectedPatientId = prefillPatientId || undefined
 
   const t = useTranslations('billing.invoiceNew')
   const tInv = useTranslations('billing.invoice')
@@ -163,23 +168,38 @@ export function InvoiceEditor({ invoiceId }: { invoiceId?: string }) {
     }
   }, [patientSearch])
 
-  // Fetch pre-selected patient if provided
+  // Prefill from ?patientId= (internal cuid), not search text
   useEffect(() => {
-    if (preSelectedPatientId) {
-      const fetchPatient = async () => {
-        try {
-          const response = await fetch(`/api/patients?search=${preSelectedPatientId}`)
-          if (!response.ok) throw new Error('Failed to fetch patient')
-          const data = await response.json()
-          if (data.patients.length > 0) {
-            setSelectedPatient(data.patients[0])
+    if (!preSelectedPatientId) return
+    const fetchPatient = async () => {
+      try {
+        const byId = await fetch(`/api/patients/${preSelectedPatientId}`)
+        if (byId.ok) {
+          const data = await byId.json()
+          const p = data.patient
+          if (p?.id) {
+            setSelectedPatient({
+              id: p.id,
+              patientId: p.patientId,
+              firstName: p.firstName,
+              lastName: p.lastName,
+              phone: p.phone,
+              email: p.email ?? null,
+            })
+            return
           }
-        } catch (error) {
-          console.error('Error fetching patient:', error)
         }
+        const fallback = await fetch(
+          `/api/patients?search=${encodeURIComponent(preSelectedPatientId)}`
+        )
+        if (!fallback.ok) return
+        const data = await fallback.json()
+        if (data.patients?.length > 0) setSelectedPatient(data.patients[0])
+      } catch (error) {
+        console.error('Error fetching patient:', error)
       }
-      fetchPatient()
     }
+    fetchPatient()
   }, [preSelectedPatientId])
 
   // Fetch unbilled treatments when patient is selected

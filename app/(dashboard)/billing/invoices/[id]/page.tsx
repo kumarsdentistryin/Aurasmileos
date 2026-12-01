@@ -53,6 +53,7 @@ import {
   Share2,
   Check,
   Loader2,
+  MessageCircle,
 } from 'lucide-react'
 import {
   invoiceStatusConfig,
@@ -63,6 +64,8 @@ import {
 } from '@/lib/billing-utils'
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
 import { PaymentCheckout } from '@/components/billing/payment-checkout'
+import { buildUpiPaymentUri } from '@/lib/upi-utils'
+import { buildWhatsAppInvoiceMessage, buildWhatsAppLink } from '@/lib/whatsapp-utils'
 
 interface Invoice {
   id: string
@@ -172,6 +175,10 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   // Payment link state
   const [linkLoading, setLinkLoading] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
+  const [clinicMeta, setClinicMeta] = useState<{ name: string; upiId: string | null }>({
+    name: 'Clinic',
+    upiId: null,
+  })
 
   const fetchInvoice = async () => {
     try {
@@ -193,6 +200,20 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     fetchInvoice()
   }, [id])
+
+  useEffect(() => {
+    fetch('/api/settings/clinic')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const row = d?.data
+        if (!row) return
+        setClinicMeta({
+          name: row.name || 'Clinic',
+          upiId: row.upiId || null,
+        })
+      })
+      .catch(() => {})
+  }, [])
 
   const handleRecordPayment = async () => {
     if (!paymentAmount || Number(paymentAmount) <= 0) {
@@ -261,6 +282,32 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
     } finally {
       setLinkLoading(false)
     }
+  }
+
+  const handleWhatsAppInvoice = () => {
+    if (!invoice?.patient?.phone) return
+    const total = Number(invoice.totalAmount) || 0
+    const paid = Number(invoice.paidAmount) || 0
+    const patientName = `${invoice.patient.firstName} ${invoice.patient.lastName}`
+    const upiUri =
+      clinicMeta.upiId && total - paid > 0
+        ? buildUpiPaymentUri({
+            vpa: clinicMeta.upiId,
+            payeeName: clinicMeta.name,
+            amountInr: total - paid,
+            transactionNote: `Invoice ${invoice.invoiceNo}`,
+            invoiceNumber: invoice.invoiceNo,
+          })
+        : null
+    const message = buildWhatsAppInvoiceMessage({
+      clinicName: clinicMeta.name,
+      patientName,
+      invoiceNumber: invoice.invoiceNo,
+      totalInr: total,
+      paidInr: paid,
+      upiUri,
+    })
+    window.open(buildWhatsAppLink(invoice.patient.phone, message), '_blank', 'noopener,noreferrer')
   }
 
   const getStatusBadge = (status: string) => {
@@ -705,6 +752,16 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               <CardTitle>{t('actionsTitle')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
+              {invoice.patient.phone && (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={handleWhatsAppInvoice}
+                >
+                  <MessageCircle className="h-4 w-4 mr-2 text-emerald-600" />
+                  Send on WhatsApp
+                </Button>
+              )}
               {['PENDING', 'PARTIALLY_PAID', 'OVERDUE'].includes(invoice.status) && (
                 <Button
                   variant="outline"

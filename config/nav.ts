@@ -1,5 +1,4 @@
 import {
-  LayoutDashboard,
   Users,
   Calendar,
   Stethoscope,
@@ -91,9 +90,10 @@ export const navigation: NavSection[] = [
         icon: Users,
       },
       {
-        title: 'Dashboard',
-        href: '/dashboard',
-        icon: LayoutDashboard,
+        title: 'Recalls',
+        href: '/crm',
+        icon: Heart,
+        roles: ['ADMIN', 'RECEPTIONIST', 'DOCTOR'],
       },
     ],
   },
