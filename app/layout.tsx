@@ -20,7 +20,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: 'AuraSmile OS — Pan-India Dental Practice & Clinical OS',
+    default: 'AuraSmile OS — Dental Clinic Software for India',
     template: '%s | AuraSmile OS',
   },
   description:
@@ -53,14 +53,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_IN',
-    title: 'AuraSmile OS — Pan-India Dental Practice & Clinical OS',
+    title: 'AuraSmile OS — Dental Clinic Software for India',
     description:
       'Enterprise dental clinic and hospital operating system for India. Adult & Pediatric charting, GST billing with UPI QR, visiting specialist payouts, WhatsApp patient care, lab tracking, and inventory.',
     siteName: 'AuraSmile OS',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AuraSmile OS — Pan-India Dental Practice & Clinical OS',
+    title: 'AuraSmile OS — Dental Clinic Software for India',
     description:
       'Enterprise dental clinic and hospital operating system for India. AI-powered clinical workflows, GST billing, patient portal, tele-dentistry.',
   },
@@ -71,7 +71,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'DentalERP',
+    title: 'AuraSmile OS',
   },
 }
 

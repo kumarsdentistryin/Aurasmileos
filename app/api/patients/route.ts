@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireAuthAndRole, checkPatientLimit } from '@/lib/api-helpers'
+import { requireAuthAndRole, checkPatientLimit, CLINIC_DESK_ROLES } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 
@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
 
 // POST - Create new patient
 export async function POST(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...CLINIC_DESK_ROLES])
 
   if (error || !hospitalId) {
     return (

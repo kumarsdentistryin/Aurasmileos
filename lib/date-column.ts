@@ -1,6 +1,22 @@
 const DAY_MS = 86_400_000
 
 /**
+ * Local calendar day as UTC midnight for Prisma `@db.Date` columns.
+ * Avoids IST slip where startOfDay(local) stores as "yesterday" in UTC.
+ */
+export function toDateColumn(date = new Date()): Date {
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+}
+
+export function dateColumnRange(date = new Date()): { start: Date; end: Date } {
+  const start = toDateColumn(date)
+  const end = new Date(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999)
+  )
+  return { start, end }
+}
+
+/**
  * The first UTC midnight at or after `date` (the date itself when it already is
  * one).
  *

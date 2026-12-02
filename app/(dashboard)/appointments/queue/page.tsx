@@ -68,30 +68,39 @@ interface Doctor {
 
 type LaneId = 'arriving' | 'waiting' | 'inChair' | 'checkout'
 
+const LANE_ORDER: LaneId[] = ['arriving', 'waiting', 'inChair', 'checkout']
+
 const LANE_META: Record<
   LaneId,
-  { title: string; empty: string; accent: string }
+  { title: string; empty: string; dot: string }
 > = {
   arriving: {
     title: 'Arriving',
-    empty: 'No one due yet',
-    accent: 'border-t-slate-400',
+    empty: 'No one due',
+    dot: 'bg-slate-400',
   },
   waiting: {
     title: 'Waiting',
-    empty: 'Waiting room clear',
-    accent: 'border-t-amber-500',
+    empty: 'Room clear',
+    dot: 'bg-amber-500',
   },
   inChair: {
     title: 'In chair',
-    empty: 'No chair busy',
-    accent: 'border-t-teal-600',
+    empty: 'Chair free',
+    dot: 'bg-teal-700',
   },
   checkout: {
     title: 'Checkout',
-    empty: 'No bills pending',
-    accent: 'border-t-emerald-600',
+    empty: 'Nothing to bill',
+    dot: 'bg-emerald-600',
   },
+}
+
+function complaintLabel(appointment: Appointment) {
+  const raw =
+    appointment.chiefComplaint ||
+    appointment.appointmentType.replace(/_/g, ' ').toLowerCase()
+  return raw.replace(/#\s*\d{1,2}\b\s*[—-]?\s*/g, '').trim() || 'Visit'
 }
 
 export default function QueueManagementPage() {
@@ -240,7 +249,7 @@ export default function QueueManagementPage() {
     month: 'long',
   })
 
-  const FloorCard = ({
+  const VisitRow = ({
     appointment,
     lane,
   }: {
@@ -250,6 +259,8 @@ export default function QueueManagementPage() {
     const fee = suggestFeeInrForAppointmentType(appointment.appointmentType)
     const tooth = extractToothFromComplaint(appointment.chiefComplaint)
     const busy = busyId === appointment.id
+    const waitMins =
+      lane === 'waiting' && appointment.waitTime != null ? appointment.waitTime : null
 
     let primaryLabel = 'Open'
     let onPrimary: (() => void) | null = () =>
@@ -271,212 +282,255 @@ export default function QueueManagementPage() {
     }
 
     return (
-      <article
-        className={cn(
-          'rounded-lg border bg-background p-3.5',
-          'transition-colors duration-150 hover:border-foreground/20'
-        )}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate font-medium text-foreground">
-              {getPatientName(appointment.patient)}
+      <article className="group border-b border-slate-200/80 bg-white px-3 py-3 last:border-b-0 hover:bg-slate-50/80">
+        <div className="flex items-start gap-3">
+          <time className="w-12 shrink-0 pt-0.5 font-mono text-[12px] tabular-nums text-slate-500">
+            {formatTime(appointment.scheduledTime).replace(' ', '')}
+          </time>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-medium leading-5 text-slate-900">
+                  {getPatientName(appointment.patient)}
+                </p>
+                <p className="mt-0.5 truncate text-[12px] leading-4 text-slate-500">
+                  {appointment.chairNumber ? `Chair ${appointment.chairNumber}` : 'No chair'}
+                  {' · '}
+                  {getDoctorName(appointment.doctor)}
+                  {waitMins != null ? ` · ${waitMins}m wait` : ''}
+                </p>
+              </div>
+              {fee != null && (
+                <p className="shrink-0 font-mono text-[13px] tabular-nums text-teal-800">
+                  ₹{fee.toLocaleString('en-IN')}
+                </p>
+              )}
+            </div>
+
+            <p className="mt-2 line-clamp-2 text-[13px] leading-5 text-slate-600">
+              {tooth ? (
+                <span className="mr-1.5 font-mono text-[12px] font-medium text-teal-800">
+                  {tooth}
+                </span>
+              ) : null}
+              {complaintLabel(appointment)}
             </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {formatTime(appointment.scheduledTime)}
-              {appointment.chairNumber ? ` · Chair ${appointment.chairNumber}` : ''}
-              {` · ${getDoctorName(appointment.doctor)}`}
-            </p>
-          </div>
-          {fee != null && (
-            <p className="shrink-0 font-mono text-sm tabular-nums text-teal-700">
-              ₹{fee.toLocaleString('en-IN')}
-            </p>
-          )}
-        </div>
 
-        <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
-          {tooth ? <span className="mr-1.5 font-mono text-teal-700">{tooth}</span> : null}
-          {(appointment.chiefComplaint ||
-            appointment.appointmentType.replace(/_/g, ' ').toLowerCase()
-          ).replace(/#\s*\d{1,2}\b\s*[—-]?\s*/g, '') || 'Visit'}
-        </p>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Button size="sm" className="h-8" disabled={busy} onClick={onPrimary || undefined}>
-            {primaryLabel}
-          </Button>
-
-          {lane === 'inChair' && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8"
-              disabled={busy}
-              onClick={() => handleCheckout(appointment.id)}
-            >
-              Done
-            </Button>
-          )}
-
-          {lane === 'arriving' && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 px-2 text-muted-foreground"
-              onClick={() => openWhatsApp(appointment, 'arrive')}
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-            </Button>
-          )}
-
-          {lane === 'checkout' && (
-            <>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <Button
                 size="sm"
-                variant="outline"
-                className="h-8"
-                onClick={() =>
-                  router.push(`/billing/invoices/new?patientId=${appointment.patient.id}`)
-                }
+                className="h-8 rounded-md bg-slate-900 px-3 text-[12px] font-medium text-white hover:bg-slate-800"
+                disabled={busy}
+                onClick={onPrimary || undefined}
               >
-                Bill
+                {primaryLabel}
               </Button>
+
+              {lane === 'inChair' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-md border-slate-200 px-2.5 text-[12px]"
+                  disabled={busy}
+                  onClick={() => handleCheckout(appointment.id)}
+                >
+                  Done
+                </Button>
+              )}
+
+              {lane === 'arriving' && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 w-8 px-0 text-slate-500"
+                  aria-label="Message arrival"
+                  onClick={() => openWhatsApp(appointment, 'arrive')}
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                </Button>
+              )}
+
+              {lane === 'checkout' && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-md border-slate-200 px-2.5 text-[12px]"
+                    onClick={() =>
+                      router.push(
+                        `/billing/invoices/new?patientId=${appointment.patient.id}`
+                      )
+                    }
+                  >
+                    Bill
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-[12px] text-slate-500"
+                    onClick={() => openWhatsApp(appointment, 'review')}
+                  >
+                    Review
+                  </Button>
+                </>
+              )}
+
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-8 px-2 text-muted-foreground"
-                onClick={() => openWhatsApp(appointment, 'review')}
+                className="h-8 px-2 text-[12px] text-slate-500"
+                onClick={() => router.push(`/patients/${appointment.patient.id}`)}
               >
-                Review
+                Chart
               </Button>
-            </>
-          )}
-
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 px-2 text-muted-foreground"
-            onClick={() => router.push(`/patients/${appointment.patient.id}`)}
-          >
-            Chart
-          </Button>
+            </div>
+          </div>
         </div>
       </article>
     )
   }
 
   return (
-    <div className="page-container space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            Floor
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Today</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{today}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={selectedDoctor} onValueChange={setSelectedDoctor}>
-            <SelectTrigger className="w-44">
-              <SelectValue placeholder={t('allDoctors')} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('allDoctors')}</SelectItem>
-              {doctors.map((doctor) => (
-                <SelectItem key={doctor.id} value={doctor.id}>
-                  Dr. {doctor.firstName} {doctor.lastName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setRefreshing(true)
-              fetchQueue()
-            }}
-            disabled={refreshing}
-          >
-            <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
-          </Button>
-          <Button asChild size="sm">
-            <Link href="/appointments/new">
-              <CalendarPlus className="mr-1.5 h-4 w-4" />
-              Book
-            </Link>
-          </Button>
-        </div>
-      </div>
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+      <header className="shrink-0 border-b border-slate-200/80 bg-white px-4 py-4 sm:px-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="text-[28px] font-medium tracking-tight text-slate-900">Today</h1>
+              <p className="text-[13px] text-slate-500">{today}</p>
+            </div>
+            <p className="mt-1 truncate text-[13px] text-slate-500">
+              {clinicName}
+              <span className="mx-1.5 text-slate-300">·</span>
+              {totalOnFloor} patients today
+              <span className="mx-1.5 text-slate-300">·</span>
+              {lanes.inChair.length} in chair
+            </p>
+          </div>
 
-      {loading ? (
-        <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
-          Loading the floor…
-        </div>
-      ) : totalOnFloor === 0 ? (
-        <div className="rounded-xl border border-dashed bg-muted/20 px-6 py-16 text-center">
-          <p className="text-lg font-medium">Morning book is clear</p>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Put the first visit on the board — time, chair, complaint — and the floor will fill
-            itself.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <Button asChild>
-              <Link href="/appointments/new">Book this morning</Link>
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden items-center gap-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-[12px] text-slate-600 sm:flex">
+              {LANE_ORDER.map((id) => (
+                <span key={id} className="inline-flex items-center gap-1.5">
+                  <span className={cn('h-1.5 w-1.5 rounded-full', LANE_META[id].dot)} />
+                  <span className="font-mono tabular-nums text-slate-800">
+                    {lanes[id].length}
+                  </span>
+                  <span className="text-slate-400">{LANE_META[id].title}</span>
+                </span>
+              ))}
+            </div>
+
+            <Select value={selectedDoctor} onValueChange={setSelectedDoctor}>
+              <SelectTrigger className="h-9 w-[160px] border-slate-200 bg-white text-[13px]">
+                <SelectValue placeholder={t('allDoctors')} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t('allDoctors')}</SelectItem>
+                {doctors.map((doctor) => (
+                  <SelectItem key={doctor.id} value={doctor.id}>
+                    Dr. {doctor.firstName} {doctor.lastName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
             <Button
               variant="outline"
-              disabled={refreshing}
-              onClick={async () => {
+              size="sm"
+              className="h-9 w-9 border-slate-200 px-0"
+              aria-label="Refresh queue"
+              onClick={() => {
                 setRefreshing(true)
-                try {
-                  const res = await fetch('/api/appointments/demo-morning', { method: 'POST' })
-                  if (res.ok) await fetchQueue()
-                } finally {
-                  setRefreshing(false)
-                }
+                fetchQueue()
               }}
+              disabled={refreshing}
             >
-              Fill sample morning
+              <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
+            </Button>
+
+            <Button asChild size="sm" className="h-9 bg-slate-900 px-3 text-[13px] hover:bg-slate-800">
+              <Link href="/appointments/new">
+                <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
+                Book
+              </Link>
             </Button>
           </div>
         </div>
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-4">
-          {(Object.keys(LANE_META) as LaneId[]).map((laneId) => {
-            const meta = LANE_META[laneId]
-            const items = lanes[laneId]
-            return (
-              <section
-                key={laneId}
-                className={cn(
-                  'rounded-xl border border-t-2 bg-muted/30',
-                  meta.accent
-                )}
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-auto bg-[#F4F6F8] p-4 sm:p-5">
+        {loading ? (
+          <div className="flex h-48 items-center justify-center text-[13px] text-slate-500">
+            Loading today{"'"}s patients…
+          </div>
+        ) : totalOnFloor === 0 ? (
+          <div className="mx-auto flex max-w-lg flex-col items-center rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+            <p className="text-[17px] font-medium text-slate-900">No patients booked today</p>
+            <p className="mt-2 text-[13px] leading-5 text-slate-500">
+              Add the first appointment — time, chair, and reason — and the queue will fill here.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+              <Button asChild className="h-9 bg-slate-900 hover:bg-slate-800">
+                <Link href="/appointments/new">Book appointment</Link>
+              </Button>
+              <Button
+                variant="outline"
+                className="h-9 border-slate-200"
+                disabled={refreshing}
+                onClick={async () => {
+                  setRefreshing(true)
+                  try {
+                    const res = await fetch('/api/appointments/demo-morning', {
+                      method: 'POST',
+                    })
+                    if (res.ok) await fetchQueue()
+                  } finally {
+                    setRefreshing(false)
+                  }
+                }}
               >
-                <header className="flex items-baseline justify-between px-3.5 py-3">
-                  <h2 className="text-sm font-semibold">{meta.title}</h2>
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                    {items.length}
-                  </span>
-                </header>
-                <div className="space-y-2.5 px-2.5 pb-3">
-                  {items.length === 0 ? (
-                    <p className="px-1 py-8 text-center text-xs text-muted-foreground">
-                      {meta.empty}
-                    </p>
-                  ) : (
-                    items.map((apt) => (
-                      <FloorCard key={apt.id} appointment={apt} lane={laneId} />
-                    ))
-                  )}
-                </div>
-              </section>
-            )
-          })}
-        </div>
-      )}
+                Load sample patients
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="overflow-x-auto pb-2">
+            <div className="grid min-w-[1080px] grid-cols-4 items-start gap-3">
+              {LANE_ORDER.map((laneId) => {
+                const meta = LANE_META[laneId]
+                const items = lanes[laneId]
+                return (
+                  <section
+                    key={laneId}
+                    className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                  >
+                    <header className="flex items-center justify-between border-b border-slate-200/80 px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className={cn('h-2 w-2 rounded-full', meta.dot)} aria-hidden />
+                        <h2 className="text-[13px] font-medium text-slate-900">{meta.title}</h2>
+                      </div>
+                      <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-600">
+                        {items.length}
+                      </span>
+                    </header>
+
+                    {items.length === 0 ? (
+                      <p className="px-3 py-5 text-center text-[12px] text-slate-400">
+                        {meta.empty}
+                      </p>
+                    ) : (
+                      items.map((apt) => (
+                        <VisitRow key={apt.id} appointment={apt} lane={laneId} />
+                      ))
+                    )}
+                  </section>
+                )
+              })}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

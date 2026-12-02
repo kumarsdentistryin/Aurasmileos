@@ -149,8 +149,33 @@ async function patientSummary(hospitalId: string, body: Record<string, unknown>)
     })
 
     return NextResponse.json({ success: true, data, cached: false })
-  } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+  } catch {
+    return NextResponse.json({
+      success: true,
+      fallback: true,
+      data: {
+        summary: `${snapshot.name}${snapshot.age ? `, ${snapshot.age} yrs` : ''}. ${appointments.length} recent appointment(s), ${treatments.length} recent treatment(s). Outstanding balance: ₹${outstandingBalance.toLocaleString('en-IN')}.`,
+        highlights: [
+          `Appointments logged: ${appointments.length}`,
+          `Treatments logged: ${treatments.length}`,
+          outstandingBalance > 0
+            ? `Pending balance: ₹${outstandingBalance.toLocaleString('en-IN')}`
+            : 'No pending dues',
+        ],
+        flags:
+          outstandingBalance > 0
+            ? [`Pending dues ₹${outstandingBalance.toLocaleString('en-IN')}`]
+            : [],
+        lastVisit: snapshot.lastVisit
+          ? new Date(snapshot.lastVisit).toLocaleDateString('en-IN')
+          : 'No recent visit',
+        nextAction:
+          appointments.length === 0
+            ? 'Schedule initial consultation'
+            : 'Review latest clinical notes',
+      },
+      cached: false,
+    })
   }
 }
 

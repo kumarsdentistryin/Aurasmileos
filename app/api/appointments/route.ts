@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireAuthAndRole } from '@/lib/api-helpers'
+import { requireAuthAndRole, CLINIC_DESK_ROLES } from '@/lib/api-helpers'
+import { toDateColumn } from '@/lib/date-column'
 import { createRoom } from '@/lib/services/video.service'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
@@ -196,7 +197,7 @@ export async function GET(request: NextRequest) {
 
 // POST - Create new appointment
 export async function POST(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...CLINIC_DESK_ROLES])
 
   if (error || !hospitalId) {
     return (
@@ -283,13 +284,18 @@ export async function POST(request: NextRequest) {
 
     // Check if doctor exists and belongs to this hospital
     const doctor = await prisma.staff.findFirst({
-      where: { id: doctorId, hospitalId },
+      where: {
+        id: doctorId,
+        hospitalId,
+        isActive: true,
+        user: { isActive: true, role: { in: ['DOCTOR', 'ADMIN'] } },
+      },
     })
     if (!doctor) {
       return NextResponse.json({ error: await translateError('Doctor not found') }, { status: 404 })
     }
 
-    const appointmentDate = new Date(scheduledDate)
+    const appointmentDate = toDateColumn(scheduledDateObj)
     const appointment = await retrySerializationConflict(() =>
       prisma.$transaction(
         async (tx) => {

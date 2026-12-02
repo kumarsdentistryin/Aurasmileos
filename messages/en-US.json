@@ -24,7 +24,7 @@
   "auth": {
     "login": {
       "heading": "Sign in",
-      "subheading": "The morning book opens after this",
+      "subheading": "Sign in to your clinic",
       "email": "Email",
       "password": "Password",
       "emailPlaceholder": "you@clinic.com",

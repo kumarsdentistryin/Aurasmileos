@@ -9,6 +9,7 @@
   "A scheduled email cannot have attachments": "Eine geplante E-Mail kann keine Anhänge haben",
   "A user with this email already exists in your hospital": "In Ihrer Praxis gibt es bereits einen Benutzer mit dieser E-Mail-Adresse",
   "A video consultation already exists for this appointment": "Für diesen Termin gibt es bereits eine Videosprechstunde",
+  "Add at least one doctor before loading sample patients": "Fügen Sie mindestens einen Arzt hinzu, bevor Sie Beispielpatienten laden",
   "AI service error": "Fehler beim KI-Dienst",
   "Access denied": "Zugriff verweigert",
   "Active payment plan not found": "Kein aktiver Zahlungsplan gefunden",

@@ -18,7 +18,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { ArrowLeft, Calendar, Clock, User, Search, Check, Loader2, Video } from 'lucide-react'
-import { formatTime } from '@/lib/appointment-utils'
+import { formatTime, getDoctorName } from '@/lib/appointment-utils'
 
 interface Patient {
   id: string
@@ -250,7 +250,7 @@ export default function NewAppointmentPage() {
       </div>
 
       <form onSubmit={handleSubmit}>
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2 md:items-start">
           {/* Patient Selection */}
           <Card>
             <CardHeader>
@@ -353,13 +353,8 @@ export default function NewAppointmentPage() {
                     {doctors.map((doctor) => (
                       <SelectItem key={doctor.id} value={doctor.id}>
                         {doctor.specialization
-                          ? t('doctorNameSpec', {
-                              name: `${doctor.firstName} ${doctor.lastName}`,
-                              spec: doctor.specialization,
-                            })
-                          : t('doctorName', {
-                              name: `${doctor.firstName} ${doctor.lastName}`,
-                            })}
+                          ? `${getDoctorName(doctor)} (${doctor.specialization})`
+                          : getDoctorName(doctor)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -548,7 +543,7 @@ export default function NewAppointmentPage() {
           </div>
         )}
 
-        <div className="mt-6 flex justify-end gap-4">
+        <div className="mt-6 flex justify-end gap-4 pr-16">
           <Link href="/appointments">
             <Button type="button" variant="outline">
               {t('cancel')}

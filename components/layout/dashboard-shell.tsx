@@ -38,6 +38,7 @@ export function DashboardShell({ children, user, hospital }: DashboardShellProps
   ]
 
   const hideFloatingChat = pathname.startsWith('/appointments/queue')
+  const isTodayFloor = pathname.startsWith('/appointments/queue')
 
   return (
     <AIProvider>
@@ -64,8 +65,16 @@ export function DashboardShell({ children, user, hospital }: DashboardShellProps
           {/* Main content */}
           <div className="flex flex-1 flex-col overflow-hidden min-w-0">
             <Header user={user} />
-            <Breadcrumb className="border-b border-slate-200/70 bg-white/95 px-4 py-2 text-[13px] sm:px-6" />
-            <main className="flex-1 overflow-y-auto overflow-x-hidden bg-[#F8FAFC] flex flex-col pb-20 md:pb-8">
+            {!isTodayFloor && (
+              <Breadcrumb className="border-b border-slate-200/70 bg-white/95 px-4 py-2 text-[13px] sm:px-6" />
+            )}
+            <main
+              className={
+                isTodayFloor
+                  ? 'flex min-h-0 flex-1 flex-col overflow-hidden bg-[#F4F6F8] pb-16 md:pb-0'
+                  : 'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden bg-[#F8FAFC] pb-16 md:pb-0'
+              }
+            >
               {children}
             </main>
 

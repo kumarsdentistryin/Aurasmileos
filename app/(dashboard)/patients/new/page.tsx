@@ -403,7 +403,7 @@ export default function NewPatientPage() {
         />
 
         {/* Submit */}
-        <div className="static bottom-auto z-20 -mx-4 -mb-6 flex justify-end gap-3 border-t border-slate-200 bg-white/95 px-4 py-4 shadow-[0_-8px_20px_rgba(15,23,42,0.08)] backdrop-blur-sm sm:sticky sm:bottom-0 sm:-mx-6 sm:pl-6 sm:pr-20 lg:-mx-8 lg:pl-8">
+        <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 pr-16">
           <Link href="/patients">
             <Button type="button" variant="outline">
               {tCommon('actions.cancel')}

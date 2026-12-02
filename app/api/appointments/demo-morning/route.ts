@@ -1,15 +1,23 @@
 import { NextResponse } from 'next/server'
-import { startOfDay, endOfDay } from 'date-fns'
 import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { dateColumnRange, toDateColumn } from '@/lib/date-column'
 const DEMO_SLOTS: Array<{
   time: string
   status: 'COMPLETED' | 'IN_PROGRESS' | 'CHECKED_IN' | 'CONFIRMED'
   type: 'FOLLOW_UP' | 'PROCEDURE' | 'CONSULTATION' | 'CHECK_UP'
   chair: number
   complaint: string
+  patient: {
+    patientId: string
+    firstName: string
+    lastName: string
+    phone: string
+    gender: 'MALE' | 'FEMALE'
+    age: number
+  }
 }> = [
   {
     time: '09:00',
@@ -17,6 +25,14 @@ const DEMO_SLOTS: Array<{
     type: 'FOLLOW_UP',
     chair: 1,
     complaint: 'Review implant #46',
+    patient: {
+      patientId: 'PAT-DEMO-0001',
+      firstName: 'Meera',
+      lastName: 'Iyer',
+      phone: '9876501001',
+      gender: 'FEMALE',
+      age: 42,
+    },
   },
   {
     time: '10:00',
@@ -24,6 +40,14 @@ const DEMO_SLOTS: Array<{
     type: 'PROCEDURE',
     chair: 1,
     complaint: 'Deep caries #16 — RCT start',
+    patient: {
+      patientId: 'PAT-DEMO-0002',
+      firstName: 'Arjun',
+      lastName: 'Nair',
+      phone: '9876501002',
+      gender: 'MALE',
+      age: 34,
+    },
   },
   {
     time: '10:30',
@@ -31,6 +55,14 @@ const DEMO_SLOTS: Array<{
     type: 'CONSULTATION',
     chair: 2,
     complaint: 'Upper anterior composite #21',
+    patient: {
+      patientId: 'PAT-DEMO-0003',
+      firstName: 'Kavya',
+      lastName: 'Reddy',
+      phone: '9876501003',
+      gender: 'FEMALE',
+      age: 29,
+    },
   },
   {
     time: '11:30',
@@ -38,12 +70,20 @@ const DEMO_SLOTS: Array<{
     type: 'CHECK_UP',
     chair: 1,
     complaint: 'Child check-up #84',
+    patient: {
+      patientId: 'PAT-DEMO-0004',
+      firstName: 'Rohan',
+      lastName: 'Pillai',
+      phone: '9876501004',
+      gender: 'MALE',
+      age: 8,
+    },
   },
 ]
 
 /**
  * Seeds a busy morning book for demos when Today is empty.
- * Uses existing patients + bookable doctors — never invents demo credentials.
+ * Upserts named demo patients so the floor never collapses to one repeated name.
  */
 export async function POST() {
   const { error, hospitalId, user } = await requireAuthAndRole(['ADMIN', 'DOCTOR', 'RECEPTIONIST'])
@@ -56,8 +96,8 @@ export async function POST() {
 
   try {
     const now = new Date()
-    const todayStart = startOfDay(now)
-    const todayEnd = endOfDay(now)
+    const { start: todayStart, end: todayEnd } = dateColumnRange(now)
+    const scheduledDate = toDateColumn(now)
 
     const existing = await prisma.appointment.count({
       where: {
@@ -71,41 +111,63 @@ export async function POST() {
       return NextResponse.json({
         ok: true,
         seeded: false,
-        message: 'Morning already has visits',
+        message: 'Today already has visits',
         count: existing,
       })
     }
 
-    const [patients, doctors] = await Promise.all([
-      prisma.patient.findMany({
-        where: { hospitalId, isActive: true },
-        orderBy: { createdAt: 'asc' },
-        take: 8,
-        select: { id: true },
-      }),
-      prisma.staff.findMany({
-        where: {
-          hospitalId,
+    const doctors = await prisma.staff.findMany({
+      where: {
+        hospitalId,
+        isActive: true,
+        user: {
+          role: { in: ['DOCTOR', 'ADMIN'] },
           isActive: true,
-          user: {
-            role: { in: ['DOCTOR', 'ADMIN'] },
-            isActive: true,
-          },
         },
-        orderBy: { createdAt: 'asc' },
-        take: 4,
-        select: { id: true },
-      }),
-    ])
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 4,
+      select: { id: true },
+    })
 
-    if (patients.length === 0 || doctors.length === 0) {
+    if (doctors.length === 0) {
       return NextResponse.json(
         {
           error: await translateError(
-            'Add at least one patient and one doctor before filling the morning book'
+            'Add at least one doctor before loading sample patients'
           ),
         },
         { status: 400 }
+      )
+    }
+
+    const patients = []
+    for (const slot of DEMO_SLOTS) {
+      const p = slot.patient
+      patients.push(
+        await prisma.patient.upsert({
+          where: {
+            hospitalId_patientId: { hospitalId, patientId: p.patientId },
+          },
+          update: {
+            firstName: p.firstName,
+            lastName: p.lastName,
+            phone: p.phone,
+            isActive: true,
+          },
+          create: {
+            hospitalId,
+            patientId: p.patientId,
+            firstName: p.firstName,
+            lastName: p.lastName,
+            phone: p.phone,
+            gender: p.gender,
+            age: p.age,
+            city: 'Chennai',
+            state: 'Tamil Nadu',
+          },
+          select: { id: true },
+        })
       )
     }
 
@@ -120,7 +182,7 @@ export async function POST() {
 
     for (let i = 0; i < DEMO_SLOTS.length; i++) {
       const slot = DEMO_SLOTS[i]
-      const patient = patients[i % patients.length]
+      const patient = patients[i]
       const doctor = doctors[i % doctors.length]
       seq += 1
       const appointmentNo = `${prefix}${String(seq).padStart(4, '0')}`
@@ -131,7 +193,7 @@ export async function POST() {
           appointmentNo,
           patientId: patient.id,
           doctorId: doctor.id,
-          scheduledDate: todayStart,
+          scheduledDate,
           scheduledTime: slot.time,
           duration: 30,
           chairNumber: slot.chair,
@@ -159,7 +221,7 @@ export async function POST() {
     })
   } catch (err) {
     logger.error({ err }, 'demo-morning seed failed')
-    const detail = err instanceof Error ? err.message : 'Failed to seed morning book'
+    const detail = err instanceof Error ? err.message : 'Failed to load sample patients'
     return NextResponse.json({ error: detail }, { status: 500 })
   }
 }

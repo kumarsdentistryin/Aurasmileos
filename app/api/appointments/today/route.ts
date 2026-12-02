@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { startOfDay, endOfDay } from 'date-fns'
 import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { dateColumnRange } from '@/lib/date-column'
 
 // GET - Get today's appointments for queue management
 export async function GET(request: NextRequest) {
@@ -19,9 +19,7 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const doctorId = searchParams.get('doctorId') || ''
 
-    const now = new Date()
-    const todayStart = startOfDay(now)
-    const todayEnd = endOfDay(now)
+    const { start: todayStart, end: todayEnd } = dateColumnRange()
 
     const where: any = {
       hospitalId,

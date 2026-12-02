@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 
-const SAMPLE_MORNING = [
+const SAMPLE_QUEUE = [
   { time: '08:40', name: 'Sunita Devi', tooth: '#46', state: 'Done' },
   { time: '09:30', name: 'Rajesh Sharma', tooth: '#16', state: 'In chair' },
   { time: '09:50', name: 'Priya Sundaram', tooth: '#21', state: 'Waiting' },
@@ -74,38 +74,37 @@ function LoginForm() {
 
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans">
-      {/* ── Left Clinical Swiss brand panel ── */}
-      <div className="hidden lg:flex lg:w-[480px] xl:w-[520px] shrink-0 flex-col justify-between border-r border-slate-200 bg-slate-50 p-8 text-slate-950">
+      {/* Left product preview */}
+      <div className="hidden lg:flex lg:w-[480px] xl:w-[520px] shrink-0 flex-col justify-between border-r border-slate-200 bg-slate-50 px-8 py-8 text-slate-950">
         <div className="flex items-center gap-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-800 text-white">
             <Activity className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
             <p className="text-sm font-medium leading-tight text-slate-950">AuraSmile OS</p>
-            <p className="text-xs text-slate-500">Three chairs, one desk</p>
+            <p className="text-xs text-slate-500">Dental clinic software for India</p>
           </div>
         </div>
 
-        <div className="py-8">
+        <div className="py-6">
           <h2 className="max-w-sm text-3xl font-semibold leading-tight text-slate-950">
-            Three chairs. One morning book.
+            Today&apos;s patients. One screen.
           </h2>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-slate-600">
-            Who is arriving, who is in the chair, and what is still to bill
+            Who is arriving, who is in the chair, and who still needs a bill
           </p>
 
-              <div className="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div className="flex items-baseline justify-between border-b border-slate-200 px-4 py-3">
-              <p className="text-sm font-medium text-slate-950">Tuesday morning</p>
-              <p className="text-xs text-slate-500">Preview</p>
+          <div className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-4 py-2.5">
+              <p className="text-sm font-medium text-slate-950">Today&apos;s queue</p>
             </div>
             <ul>
-              {SAMPLE_MORNING.map((visit) => {
+              {SAMPLE_QUEUE.map((visit) => {
                 const inChair = visit.state === 'In chair'
                 return (
                   <li
                     key={visit.time}
-                    className="grid grid-cols-[56px_1fr_auto] items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0"
+                    className="grid grid-cols-[56px_1fr_auto] items-center gap-3 border-b border-slate-100 px-4 py-2.5 last:border-b-0"
                   >
                     <span className="font-mono text-xs tabular-nums text-slate-500">{visit.time}</span>
                     <span className="min-w-0">
@@ -130,11 +129,11 @@ function LoginForm() {
       </div>
 
       {/* ── Right form panel ── */}
-      <div className="flex flex-1 items-center justify-center bg-white p-6 sm:p-10">
+      <main className="flex flex-1 items-center justify-center bg-white p-6 sm:p-10">
         <div className="w-full max-w-100">
           {/* Mobile logo */}
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-600 text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-800 text-white">
               <Activity className="h-4 w-4" />
             </div>
             <span className="text-sm font-medium text-slate-950">AuraSmile OS</span>
@@ -216,13 +215,13 @@ function LoginForm() {
           <div className="mt-6 text-center">
             <p className="text-xs text-slate-500">
               {t('noAccount')}{' '}
-              <a href="/signup" className="font-semibold text-teal-600 hover:text-teal-700">
+              <a href="/signup" className="font-semibold text-teal-700 hover:text-teal-800">
                 {t('signUp')}
               </a>
             </p>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   )
 }
@@ -234,7 +233,7 @@ export default function LoginPage() {
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-white">
           <div className="flex flex-col items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded bg-teal-600 text-white">
+            <div className="flex h-10 w-10 items-center justify-center rounded bg-teal-800 text-white">
               <Activity className="h-5 w-5" />
             </div>
             <p className="text-[12px] font-mono text-slate-400">Loading AuraSmile OS...</p>

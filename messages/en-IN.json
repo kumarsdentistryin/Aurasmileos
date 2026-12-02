@@ -24,7 +24,7 @@
   "auth": {
     "login": {
       "heading": "Sign in",
-      "subheading": "The morning book opens after this",
+      "subheading": "Sign in to your clinic",
       "email": "Email",
       "password": "Password",
       "emailPlaceholder": "you@clinic.com",
@@ -63,7 +63,7 @@
       "resendButton": "Resend Verification Email"
     },
     "signup": {
-      "vHospitalName": "Hospital name must be at least 2 characters",
+      "vHospitalName": "Clinic name must be at least 2 characters",
       "vAdminName": "Your name must be at least 2 characters",
       "vEmail": "Please enter a valid email address",
       "vPhone": "Phone number must be at least 10 digits",
@@ -75,11 +75,11 @@
       "checkEmail": "Please check your email to verify your account.",
       "errorTitle": "Error",
       "title": "Create your clinic",
-      "subtitle": "Start your free trial with up to 100 patients",
-      "hospitalNameLabel": "Hospital/Clinic Name",
-      "hospitalNamePlaceholder": "Dr. Smith's Dental Clinic",
+      "subtitle": "Start your 14-day free trial — no credit card required",
+      "hospitalNameLabel": "Clinic Name",
+      "hospitalNamePlaceholder": "SmileCare Dental Clinic",
       "yourNameLabel": "Your Name",
-      "yourNamePlaceholder": "Dr. John Smith",
+      "yourNamePlaceholder": "Dr. Prem Kumar",
       "emailLabel": "Email",
       "emailPlaceholder": "doctor@clinic.com",
       "phoneLabel": "Phone Number",
@@ -3976,7 +3976,7 @@
                 "  — SMTP Username: your full email address (e.g., info@yourclinic.com)",
                 "  — SMTP Password: your email account password",
                 "Toggle \"Use SSL\" ON if you chose Port 465, leave OFF for Port 587",
-                "Set \"From Name\" to your clinic name (e.g., \"Dr. Smith's Dental Clinic\")",
+                "Set \"From Name\" to your clinic name (e.g., \"SmileCare Dental Clinic\")",
                 "Set \"From Email\" to your email address",
                 "Click \"Save Settings\"",
                 "Enter a test email address and click \"Send Test Email\" to verify"

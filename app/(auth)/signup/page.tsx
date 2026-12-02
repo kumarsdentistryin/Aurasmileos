@@ -83,10 +83,16 @@ export default function SignupPage() {
 
       toast({
         title: t('accountCreated'),
-        description: t('checkEmail'),
+        description: result.emailSent
+          ? t('checkEmail')
+          : 'Your clinic is ready — sign in to complete setup.',
       })
 
-      router.push(`/verify-email?email=${encodeURIComponent(data.email)}`)
+      router.push(
+        result.emailSent
+          ? `/verify-email?email=${encodeURIComponent(data.email)}`
+          : '/login'
+      )
     } catch {
       toast({
         variant: 'destructive',
@@ -101,20 +107,20 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen flex bg-white">
       {/* ── Left brand panel ── */}
-      <div className="hidden lg:flex lg:w-105 xl:w-120 flex-col border-r border-border bg-[#f8fafc] p-10">
+      <div className="hidden lg:flex lg:w-[460px] xl:w-[500px] shrink-0 flex-col border-r border-slate-200 bg-slate-50 p-10">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded bg-teal-600 text-white">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-800 text-white">
             <Activity className="h-4 w-4" />
           </div>
           <div>
-            <p className="text-[13px] font-semibold text-slate-900 leading-tight">AuraSmile OS</p>
-            <p className="text-[9px] font-mono text-slate-400 uppercase tracking-widest">
-              Pan-India Clinical Cloud
+            <p className="text-sm font-semibold text-slate-950 leading-tight">AuraSmile OS</p>
+            <p className="text-xs text-slate-500">
+              Dental clinic software for India
             </p>
           </div>
         </div>
 
-        <div className="mt-auto space-y-6">
+        <div className="my-auto space-y-6 py-6">
           <div>
             <span className="inline-block text-[10px] font-mono uppercase tracking-[0.12em] text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-sm mb-3">
               14-DAY FREE TRIAL · NO CARD REQUIRED
@@ -153,7 +159,7 @@ export default function SignupPage() {
       </div>
 
       {/* ── Right form panel ── */}
-      <div className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
+      <main className="flex-1 flex items-center justify-center p-8 overflow-y-auto">
         <div className="w-full max-w-105">
           <div className="flex items-center gap-2 mb-6 lg:hidden">
             <div className="flex h-7 w-7 items-center justify-center rounded bg-teal-600 text-white">
@@ -176,7 +182,7 @@ export default function SignupPage() {
                 <Input
                   id="hospitalName"
                   placeholder={t('hospitalNamePlaceholder')}
-                  className="h-9 text-[13px] border-border focus-visible:ring-teal-500"
+                  className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
                   {...register('hospitalName')}
                   disabled={isLoading}
                 />
@@ -192,7 +198,7 @@ export default function SignupPage() {
                 <Input
                   id="adminName"
                   placeholder={t('yourNamePlaceholder')}
-                  className="h-9 text-[13px] border-border focus-visible:ring-teal-500"
+                  className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
                   {...register('adminName')}
                   disabled={isLoading}
                 />
@@ -211,7 +217,7 @@ export default function SignupPage() {
                   id="email"
                   type="email"
                   placeholder={t('emailPlaceholder')}
-                  className="h-9 text-[13px] border-border focus-visible:ring-teal-500 font-mono"
+                  className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
                   {...register('email')}
                   disabled={isLoading}
                 />
@@ -228,7 +234,7 @@ export default function SignupPage() {
                   id="phone"
                   type="tel"
                   placeholder="9876543210"
-                  className="h-9 text-[13px] border-border focus-visible:ring-teal-500 font-mono"
+                  className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
                   {...register('phone')}
                   disabled={isLoading}
                 />
@@ -247,7 +253,7 @@ export default function SignupPage() {
                   id="password"
                   type="password"
                   placeholder={t('passwordPlaceholder')}
-                  className="h-9 text-[13px] border-border focus-visible:ring-teal-500"
+                  className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
                   {...register('password')}
                   disabled={isLoading}
                 />
@@ -264,7 +270,7 @@ export default function SignupPage() {
                   id="confirmPassword"
                   type="password"
                   placeholder={t('confirmPasswordPlaceholder')}
-                  className="h-9 text-[13px] border-border focus-visible:ring-teal-500"
+                  className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
                   {...register('confirmPassword')}
                   disabled={isLoading}
                 />
@@ -276,7 +282,7 @@ export default function SignupPage() {
 
             <Button
               type="submit"
-              className="w-full h-9 bg-teal-600 hover:bg-teal-700 text-white text-[13px] font-medium mt-2"
+              className="mt-2 h-10 w-full rounded-lg bg-slate-950 text-sm font-medium text-white hover:bg-teal-800"
               disabled={isLoading}
             >
               {isLoading && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
@@ -287,16 +293,16 @@ export default function SignupPage() {
           <div className="mt-5 text-center">
             <Link
               href="/login"
-              className="text-[12px] text-teal-600 hover:text-teal-700 font-medium inline-flex items-center gap-1"
+              className="text-[12px] text-teal-700 hover:text-teal-800 font-medium inline-flex items-center gap-1"
             >
               <ArrowLeft className="h-3 w-3" />
               {t('haveAccount')}
             </Link>
           </div>
 
-          <p className="mt-4 text-center text-[11px] text-slate-400">{t('terms')}</p>
+          <p className="mt-4 text-center text-[11px] text-slate-600">{t('terms')}</p>
         </div>
-      </div>
+      </main>
     </div>
   )
 }
