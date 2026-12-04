@@ -93,7 +93,7 @@ export const navigation: NavSection[] = [
         title: 'Recalls',
         href: '/crm',
         icon: Heart,
-        roles: ['ADMIN', 'RECEPTIONIST', 'DOCTOR'],
+        roles: ['DOCTOR'],
       },
     ],
   },

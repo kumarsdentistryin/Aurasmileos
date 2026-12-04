@@ -118,6 +118,7 @@ export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
                             <Link
                               href={item.href}
                               prefetch={true}
+                              aria-label={tNav(item.title)}
                               className={cn(
                                 'flex h-10 w-full items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700',
                                 isActive
@@ -126,7 +127,7 @@ export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
                               )}
                               aria-current={isActive ? 'page' : undefined}
                             >
-                              <Icon className="h-4 w-4" />
+                              <Icon className="h-4 w-4" aria-hidden="true" />
                             </Link>
                           </TooltipTrigger>
                           <TooltipContent side="right">{tNav(item.title)}</TooltipContent>

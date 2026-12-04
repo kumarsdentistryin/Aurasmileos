@@ -116,6 +116,9 @@ export default function PatientsPage() {
   }, [pagination.page, search, genderFilter, bloodGroupFilter])
 
   const getGenderBadge = (gender: string) => {
+    if (!gender) {
+      return <span className="text-sm text-muted-foreground">{t('na')}</span>
+    }
     const colors = {
       MALE: 'bg-blue-100 text-blue-700',
       FEMALE: 'bg-pink-100 text-pink-700',
@@ -304,7 +307,9 @@ export default function PatientsPage() {
                     </TableCell>
                     <TableCell>{getGenderBadge(patient.gender)}</TableCell>
                     <TableCell>
-                      <div className="text-sm">{t('ageYears', { age: patient.age })}</div>
+                      <div className="text-sm">
+                        {patient.age != null ? t('ageYears', { age: patient.age }) : t('na')}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">

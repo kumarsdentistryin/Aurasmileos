@@ -69,9 +69,10 @@ export function MobileSidebar({ role, hospitalName, hospitalLogo }: MobileSideba
             variant="ghost"
             size="icon"
             className="h-10 w-10"
+            aria-label="Close navigation menu"
             onClick={() => setMobileOpen(false)}
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
 

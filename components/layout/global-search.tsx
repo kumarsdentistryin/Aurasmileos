@@ -161,9 +161,10 @@ export function GlobalSearch() {
         <button
           type="button"
           onClick={() => setOpen(true)}
+          aria-label={t('trigger')}
           className="md:hidden p-2 text-muted-foreground hover:text-foreground"
         >
-          <Search className="h-5 w-5" />
+          <Search className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
 

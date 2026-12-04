@@ -58,7 +58,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
     : undefined
 
   return (
-    <ClinicLocaleProvider currency={hospital?.currency || 'INR'}>
+    <ClinicLocaleProvider
+      currency={hospital?.currency || 'INR'}
+      clinicName={hospital?.name}
+      userName={user.name}
+    >
       <DashboardShell user={user} hospital={hospitalInfo}>
         {children}
       </DashboardShell>

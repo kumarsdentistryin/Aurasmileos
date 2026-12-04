@@ -21,6 +21,8 @@ import {
   Upload,
   BookOpen,
   Languages,
+  FileText,
+  Sparkles,
 } from 'lucide-react'
 
 const settingsCategories = [
@@ -69,6 +71,18 @@ const settingsCategories = [
     icon: Upload,
     href: '/settings/import',
     color: 'text-emerald-600 bg-emerald-50',
+  },
+  {
+    key: 'forms',
+    icon: FileText,
+    href: '/settings/forms',
+    color: 'text-violet-600 bg-violet-50',
+  },
+  {
+    key: 'ai',
+    icon: Sparkles,
+    href: '/settings/ai',
+    color: 'text-fuchsia-600 bg-fuchsia-50',
   },
   { key: 'profile', icon: Languages, href: '/settings/profile', color: 'text-sky-600 bg-sky-50' },
 ]

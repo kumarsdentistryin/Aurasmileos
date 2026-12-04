@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, use } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
+import { useClinicFormatters, useClinicLocale } from '@/components/i18n/clinic-locale-provider'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -192,6 +192,9 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
   const tGender = useTranslations('patients.gender')
   const tCommon = useTranslations('common')
   const fmt = useClinicFormatters()
+  const { clinicName, userName } = useClinicLocale()
+  const formatBloodGroup = (bg?: string | null) =>
+    bg ? bg.replace('_POSITIVE', '+').replace('_NEGATIVE', '-') : t('na')
   const docTypeLabel = (type: string) => (t.has(`docTypes.${type}`) ? t(`docTypes.${type}`) : type)
   const { confirm, ConfirmDialogComponent } = useConfirmDialog()
   const [patient, setPatient] = useState<Patient | null>(null)
@@ -469,10 +472,14 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
             </h1>
             <p className="text-muted-foreground">{t('patientId', { id: patient.patientId })}</p>
             <div className="flex items-center gap-2 mt-2">
-              <Badge variant="outline">
-                {tGender.has(patient.gender) ? tGender(patient.gender) : patient.gender}
-              </Badge>
-              {patient.bloodGroup && <Badge variant="secondary">{patient.bloodGroup}</Badge>}
+              {patient.gender && (
+                <Badge variant="outline">
+                  {tGender.has(patient.gender) ? tGender(patient.gender) : patient.gender}
+                </Badge>
+              )}
+              {patient.bloodGroup && (
+                <Badge variant="secondary">{formatBloodGroup(patient.bloodGroup)}</Badge>
+              )}
             </div>
           </div>
           </BlurFade>
@@ -504,7 +511,7 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                 href={buildWhatsAppLink(
                   patient.phone,
                   buildVisitWhatsAppMessage({
-                    clinicName: 'our clinic',
+                    clinicName: clinicName || 'our clinic',
                     patientName: `${patient.firstName} ${patient.lastName}`,
                   })
                 )}
@@ -520,8 +527,8 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                 href={buildWhatsAppLink(
                   patient.phone,
                   buildWhatsAppReviewBoosterMessage({
-                    clinicName: 'our clinic',
-                    doctorName: 'our doctor',
+                    clinicName: clinicName || 'our clinic',
+                    doctorName: userName || 'our doctor',
                     patientName: `${patient.firstName} ${patient.lastName}`,
                   })
                 )}
@@ -657,11 +664,17 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t('gender')}</p>
-                    <p>{tGender.has(patient.gender) ? tGender(patient.gender) : patient.gender}</p>
+                    <p>
+                      {patient.gender
+                        ? tGender.has(patient.gender)
+                          ? tGender(patient.gender)
+                          : patient.gender
+                        : t('na')}
+                    </p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t('bloodGroup')}</p>
-                    <p>{patient.bloodGroup || t('na')}</p>
+                    <p>{formatBloodGroup(patient.bloodGroup)}</p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">{t('occupation')}</p>

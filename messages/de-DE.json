@@ -880,11 +880,11 @@
       "errorTitle": "Error loading billing data",
       "permissionHint": "Your account needs ADMIN or ACCOUNTANT role to view billing reports.",
       "totalBilled": "Total Billed",
-      "invoicesCount": "{count} invoices",
+      "invoicesCount": "{count, plural, =1 {1 invoice} other {# invoices}}",
       "totalCollected": "Total Collected",
       "paymentsReceived": "{count} payments received",
       "outstanding": "Outstanding",
-      "pendingInvoices": "{count} pending invoices",
+      "pendingInvoices": "{count, plural, =1 {1 pending invoice} other {# pending invoices}}",
       "insuranceClaims": "Insurance Claims",
       "settled": "{amount} settled",
       "quickActions": "Quick Actions",
@@ -2616,6 +2616,14 @@
         "import": {
           "title": "Data Import",
           "desc": "Import data from CSV, Excel, or PDF files from your previous ERP"
+        },
+        "forms": {
+          "title": "Consent & Intake Forms",
+          "desc": "Manage digital patient consent forms and intake templates"
+        },
+        "ai": {
+          "title": "AI Assistant Settings",
+          "desc": "Configure AI clinical helpers, forecasting, and provider keys"
         },
         "profile": {
           "title": "My Profile",

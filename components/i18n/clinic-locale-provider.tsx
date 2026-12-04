@@ -9,6 +9,10 @@ import { defaultLocale, getLocaleDefaults } from '@/lib/i18n/config'
 interface ClinicLocaleValue {
   /** The clinic's billing currency (ISO 4217, from Hospital.currency). */
   currency: string
+  /** The clinic's display name (from Hospital.name). */
+  clinicName?: string
+  /** The signed-in user's display name (e.g. doctor/staff name). */
+  userName?: string
 }
 
 // Default to the global default currency so a component rendered outside the
@@ -20,12 +24,19 @@ const ClinicLocaleContext = createContext<ClinicLocaleValue>({
 
 export function ClinicLocaleProvider({
   currency,
+  clinicName,
+  userName,
   children,
 }: {
   currency: string
+  clinicName?: string
+  userName?: string
   children: React.ReactNode
 }) {
-  const value = useMemo(() => ({ currency }), [currency])
+  const value = useMemo(
+    () => ({ currency, clinicName, userName }),
+    [currency, clinicName, userName]
+  )
   return <ClinicLocaleContext.Provider value={value}>{children}</ClinicLocaleContext.Provider>
 }
 
