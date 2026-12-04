@@ -621,7 +621,7 @@
       "days90": "90+ Days",
       "overdue": "Overdue",
       "critical": "Critical",
-      "invoices": "{count} invoices",
+      "invoices": "{count, plural, =1 {1 invoice} other {# invoices}}",
       "outstandingInvoices": "Outstanding Invoices",
       "outstandingTotal": "Total: {amount} from {count} invoices",
       "cols": {
