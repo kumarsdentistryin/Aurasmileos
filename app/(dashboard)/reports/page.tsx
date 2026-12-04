@@ -258,7 +258,7 @@ export default function ReportsPage() {
           <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
           <p className="text-muted-foreground">{t('subtitle')}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select
             value={datePreset}
             onValueChange={(v) => {
@@ -286,14 +286,16 @@ export default function ReportsPage() {
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-35"
+                className="w-44"
+                aria-label={t('fromPlaceholder')}
                 placeholder={t('fromPlaceholder')}
               />
               <Input
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-35"
+                className="w-44"
+                aria-label={t('toPlaceholder')}
                 placeholder={t('toPlaceholder')}
               />
             </>
