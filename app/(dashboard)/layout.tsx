@@ -11,31 +11,31 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect('/login')
   }
 
-  // A password set by an admin or an import must be replaced before anything
-  // else. Read from the database: the session caches the user for minutes.
-  const account = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { mustChangePassword: true },
-  })
+  const hospitalId = (session.user as { hospitalId?: string }).hospitalId
+
+  // Fetch account flags and hospital info in parallel to eliminate a sequential DB round-trip.
+  const [account, hospital] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { mustChangePassword: true },
+    }),
+    hospitalId
+      ? prisma.hospital.findUnique({
+          where: { id: hospitalId },
+          select: {
+            name: true,
+            plan: true,
+            logo: true,
+            currency: true,
+            onboardingCompleted: true,
+          },
+        })
+      : Promise.resolve(null),
+  ])
+
   if (account?.mustChangePassword) {
     redirect('/change-password')
   }
-
-  const hospitalId = (session.user as { hospitalId?: string }).hospitalId
-
-  // Fetch hospital info
-  const hospital = hospitalId
-    ? await prisma.hospital.findUnique({
-        where: { id: hospitalId },
-        select: {
-          name: true,
-          plan: true,
-          logo: true,
-          currency: true,
-          onboardingCompleted: true,
-        },
-      })
-    : null
 
   // Redirect to onboarding if not complete (except if already on onboarding page)
   if (hospital && !hospital.onboardingCompleted) {

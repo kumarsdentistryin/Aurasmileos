@@ -1,5 +1,6 @@
 'use client'
 
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Users, CalendarCheck, CalendarPlus, Receipt } from 'lucide-react'
@@ -8,6 +9,7 @@ import { Sidebar } from './sidebar'
 import { MobileSidebar } from './mobile-sidebar'
 import { Header } from './header'
 import { SidebarProvider } from './sidebar-context'
+import { NavigationProgress } from './navigation-progress'
 import { AIProvider } from '@/components/ai/ai-provider'
 import { CommandBar } from '@/components/ai/command-bar'
 import { ChatWidget } from '@/components/ai/chat-widget'
@@ -42,6 +44,9 @@ export function DashboardShell({ children, user, hospital }: DashboardShellProps
 
   return (
     <AIProvider>
+      <Suspense fallback={null}>
+        <NavigationProgress />
+      </Suspense>
       <SidebarProvider>
         <div className="fixed inset-0 flex overflow-hidden bg-[#F8FAFC]">
           {/* Sidebar - hidden on mobile */}
