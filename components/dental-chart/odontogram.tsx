@@ -324,6 +324,7 @@ export function ToothDetailPanel({
             <h3 className="text-base font-semibold text-foreground">Tooth Condition</h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
@@ -337,6 +338,7 @@ export function ToothDetailPanel({
           <div className="flex flex-wrap gap-2">
             {CONDITIONS.map((c) => (
               <button
+                type="button"
                 key={c.value}
                 onClick={() => setCondition(c.value as ConditionValue)}
                 className={cn(
@@ -369,6 +371,7 @@ export function ToothDetailPanel({
           <div className="flex gap-2">
             {surfaces.map((s) => (
               <button
+                type="button"
                 key={s}
                 onClick={() => toggleSurface(s)}
                 className={cn(

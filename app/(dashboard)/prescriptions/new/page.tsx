@@ -128,8 +128,8 @@ export default function NewPrescriptionPage() {
       fetch(`/api/patients/${pid}`)
         .then((r) => r.json())
         .then((result) => {
-          if (result.success || result.data || result.id) {
-            const p = result.data || result
+          const p = result?.patient || result?.data || result
+          if (p?.id) {
             setSelectedPatient(p)
           }
         })

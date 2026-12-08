@@ -138,6 +138,7 @@ function Tooth({ number, entries, onClick, isUpper }: ToothProps) {
       <Tooltip>
         <TooltipTrigger asChild>
           <button
+            type="button"
             onClick={() => onClick(number)}
             className={`relative w-10 h-14 rounded-md border transition-all duration-150 active:scale-95 hover:scale-105 hover:border-teal-500 hover:shadow-md focus:outline-hidden focus:ring-2 focus:ring-teal-500/50 cursor-pointer ${
               isMissing ? 'opacity-35 border-dashed border-slate-300' : 'border-border'

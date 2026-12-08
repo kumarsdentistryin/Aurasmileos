@@ -432,18 +432,24 @@ export function TreatmentEditor({ treatmentId }: { treatmentId?: string }) {
                     <SelectValue placeholder={t('selectDoctor')} />
                   </SelectTrigger>
                   <SelectContent>
-                    {doctors.map((doctor) => (
-                      <SelectItem key={doctor.id} value={doctor.id}>
-                        {doctor.specialization
-                          ? t('doctorNameSpec', {
-                              name: `${doctor.firstName} ${doctor.lastName}`,
-                              spec: doctor.specialization,
-                            })
-                          : t('doctorName', {
-                              name: `${doctor.firstName} ${doctor.lastName}`,
-                            })}
-                      </SelectItem>
-                    ))}
+                    {doctors.map((doctor) => {
+                      const cleanName = `${doctor.firstName} ${doctor.lastName}`.replace(
+                        /^Dr\.?\s+/i,
+                        ''
+                      )
+                      return (
+                        <SelectItem key={doctor.id} value={doctor.id}>
+                          {doctor.specialization
+                            ? t('doctorNameSpec', {
+                                name: cleanName,
+                                spec: doctor.specialization,
+                              })
+                            : t('doctorName', {
+                                name: cleanName,
+                              })}
+                        </SelectItem>
+                      )
+                    })}
                   </SelectContent>
                 </Select>
               </div>

@@ -237,10 +237,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const cleanAppointmentId =
+      typeof appointmentId === 'string' && appointmentId.trim() ? appointmentId.trim() : null
+
     // Check if appointment exists (if provided)
-    if (appointmentId) {
+    if (cleanAppointmentId) {
       const appointment = await prisma.appointment.findUnique({
-        where: { id: appointmentId, hospitalId },
+        where: { id: cleanAppointmentId, hospitalId },
       })
       if (!appointment) {
         return NextResponse.json(
@@ -259,7 +262,7 @@ export async function POST(request: NextRequest) {
         hospitalId,
         treatmentNo,
         patientId,
-        appointmentId,
+        appointmentId: cleanAppointmentId,
         procedureId,
         doctorId,
         toothNumbers: toothNumbers || null,
