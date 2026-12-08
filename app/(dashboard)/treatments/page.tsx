@@ -280,7 +280,7 @@ export default function TreatmentsPage() {
                 Patient: `${t.patient.firstName} ${t.patient.lastName}`,
                 'Patient ID': t.patient.patientId,
                 'Patient Phone': t.patient.phone,
-                Doctor: `Dr. ${t.doctor.firstName} ${t.doctor.lastName}`,
+                Doctor: `Dr. ${`${t.doctor.firstName} ${t.doctor.lastName}`.replace(/^Dr\.?\s+/i, '')}`,
                 Specialization: t.doctor.specialization || '',
                 Procedure: t.procedure.name,
                 'Procedure Code': t.procedure.code,
@@ -560,7 +560,10 @@ export default function TreatmentsPage() {
                     <TableCell>
                       <div className="font-medium">
                         {t('doctorName', {
-                          name: `${treatment.doctor.firstName} ${treatment.doctor.lastName}`,
+                          name: `${treatment.doctor.firstName} ${treatment.doctor.lastName}`.replace(
+                            /^Dr\.?\s+/i,
+                            ''
+                          ),
                         })}
                       </div>
                       {treatment.doctor.specialization && (

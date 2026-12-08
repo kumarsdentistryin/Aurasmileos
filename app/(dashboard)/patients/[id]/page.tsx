@@ -546,33 +546,41 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
             </>
           )}
           {isAdmin && (
-            <Button
-              variant="ghost"
-              className="text-xs h-9 text-red-700"
-              onClick={async () => {
-                const ok = await confirm({
-                  title: 'Erase this patient?',
-                  description:
-                    'Name, phone, email, address, and Aadhaar are removed. Invoices stay attached to this record.',
-                  confirmLabel: 'Erase',
-                })
-                if (!ok) return
-                const res = await fetch(`/api/patients/${patient.id}/anonymize`, { method: 'POST' })
-                const body = await res.json().catch(() => ({}))
-                if (!res.ok) {
-                  toast({
-                    title: 'Could not erase patient',
-                    description: body.error || 'Try again',
-                    variant: 'destructive',
+            <>
+              <Button asChild variant="ghost" className="text-xs h-9 text-muted-foreground">
+                <a href={`/api/patients/${patient.id}/export`} download>
+                  <Download className="h-3.5 w-3.5 mr-1.5" />
+                  Export JSON
+                </a>
+              </Button>
+              <Button
+                variant="ghost"
+                className="text-xs h-9 text-red-700"
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: 'Erase this patient?',
+                    description:
+                      'Name, phone, email, address, and Aadhaar are removed. Invoices stay attached to this record.',
+                    confirmLabel: 'Erase',
                   })
-                  return
-                }
-                toast({ title: 'Patient record erased' })
-                window.location.reload()
-              }}
-            >
-              Erase record
-            </Button>
+                  if (!ok) return
+                  const res = await fetch(`/api/patients/${patient.id}/anonymize`, { method: 'POST' })
+                  const body = await res.json().catch(() => ({}))
+                  if (!res.ok) {
+                    toast({
+                      title: 'Could not erase patient',
+                      description: body.error || 'Try again',
+                      variant: 'destructive',
+                    })
+                    return
+                  }
+                  toast({ title: 'Patient record erased' })
+                  window.location.reload()
+                }}
+              >
+                Erase record
+              </Button>
+            </>
           )}
           <Button asChild variant="ghost" className="text-xs h-9 text-muted-foreground">
             <Link href={`/appointments/new?patientId=${patient.id}`}>
