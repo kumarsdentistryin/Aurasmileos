@@ -175,7 +175,18 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   // Payment link state
   const [linkLoading, setLinkLoading] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
-  const [clinicMeta, setClinicMeta] = useState<{ name: string; upiId: string | null }>({
+  const [clinicMeta, setClinicMeta] = useState<{
+    name: string
+    upiId: string | null
+    phone?: string | null
+    email?: string | null
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    pincode?: string | null
+    gstNumber?: string | null
+    logo?: string | null
+  }>({
     name: 'Clinic',
     upiId: null,
   })
@@ -210,6 +221,14 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         setClinicMeta({
           name: row.name || 'Clinic',
           upiId: row.upiId || null,
+          phone: row.phone || null,
+          email: row.email || null,
+          address: row.address || null,
+          city: row.city || null,
+          state: row.state || null,
+          pincode: row.pincode || null,
+          gstNumber: row.gstNumber || null,
+          logo: row.logo || null,
         })
       })
       .catch(() => {})
@@ -380,7 +399,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/billing/invoices">
+          <Link href="/billing/invoices" className="print:hidden">
             <Button variant="ghost" size="icon">
               <ArrowLeft className="h-4 w-4" />
             </Button>
@@ -395,7 +414,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 print:hidden">
           <Button variant="outline" onClick={() => window.print()}>
             <Printer className="h-4 w-4 mr-2" />
             {t('print')}
@@ -425,9 +444,56 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-3 print:block">
         {/* Main Content */}
         <div className="lg:col-span-2 space-y-6">
+          {/* Clinic Header */}
+          <Card className="print:shadow-none">
+            <CardContent className="p-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex items-start gap-3">
+                  {clinicMeta.logo ? (
+                    <img
+                      src={clinicMeta.logo}
+                      alt={clinicMeta.name}
+                      className="h-12 w-12 rounded-lg object-cover border"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground text-lg font-bold">
+                      {clinicMeta.name.charAt(0) || 'C'}
+                    </div>
+                  )}
+                  <div>
+                    <h2 className="text-lg font-bold">{clinicMeta.name}</h2>
+                    {[clinicMeta.address, clinicMeta.city, clinicMeta.state, clinicMeta.pincode]
+                      .filter(Boolean)
+                      .length > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {[clinicMeta.address, clinicMeta.city, clinicMeta.state, clinicMeta.pincode]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </p>
+                    )}
+                    {[clinicMeta.phone && `Ph: ${clinicMeta.phone}`, clinicMeta.email]
+                      .filter(Boolean)
+                      .length > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {[clinicMeta.phone && `Ph: ${clinicMeta.phone}`, clinicMeta.email]
+                          .filter(Boolean)
+                          .join(' | ')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {clinicMeta.gstNumber && (
+                  <div className="text-xs font-mono text-muted-foreground sm:text-right">
+                    GSTIN: {clinicMeta.gstNumber}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
           {/* Patient Info */}
           <Card>
             <CardHeader>
@@ -665,7 +731,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-6">
+        <div className="space-y-6 print:hidden">
           {/* Status Card */}
           <Card>
             <CardHeader>

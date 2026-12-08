@@ -32,7 +32,15 @@ interface PrescriptionDetail {
     city: string | null
     allergies: string | null
   }
-  doctor: { id: string; name: string; specialization: string | null; registrationNo: string | null }
+  doctor: {
+    id: string
+    firstName?: string
+    lastName?: string
+    name?: string
+    specialization: string | null
+    licenseNumber?: string | null
+    registrationNo?: string | null
+  } | null
   medications: {
     id: string
     medicationName: string
@@ -306,22 +314,39 @@ export default function PrescriptionDetailPage() {
             )}
 
             {/* Doctor signature */}
-            <div className="flex justify-end mt-8">
-              <div className="text-right">
-                <div className="border-b border-foreground w-48 mb-1" />
-                <p className="font-medium">{prescription.doctor.name}</p>
-                {prescription.doctor.specialization && (
-                  <p className="text-xs text-muted-foreground">
-                    {prescription.doctor.specialization}
-                  </p>
-                )}
-                {prescription.doctor.registrationNo && (
-                  <p className="text-xs text-muted-foreground">
-                    {t('regNo', { no: prescription.doctor.registrationNo })}
-                  </p>
-                )}
-              </div>
-            </div>
+            {(() => {
+              const rawName =
+                prescription.doctor?.name ||
+                [prescription.doctor?.firstName, prescription.doctor?.lastName]
+                  .filter(Boolean)
+                  .join(' ')
+              const doctorDisplayName = rawName
+                ? /^dr\.?\s/i.test(rawName)
+                  ? rawName
+                  : `Dr. ${rawName}`
+                : null
+              const doctorRegNo =
+                prescription.doctor?.registrationNo || prescription.doctor?.licenseNumber
+
+              return (
+                <div className="flex justify-end mt-8">
+                  <div className="text-right">
+                    <div className="border-b border-foreground w-48 mb-1 ml-auto" />
+                    {doctorDisplayName && <p className="font-medium">{doctorDisplayName}</p>}
+                    {prescription.doctor?.specialization && (
+                      <p className="text-xs text-muted-foreground">
+                        {prescription.doctor.specialization}
+                      </p>
+                    )}
+                    {doctorRegNo && (
+                      <p className="text-xs text-muted-foreground">
+                        {t('regNo', { no: doctorRegNo })}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )
+            })()}
           </CardContent>
         </Card>
       </div>
