@@ -596,10 +596,10 @@ export function DentalChart({ patientId }: DentalChartProps) {
             </div>
 
             <DialogFooter>
-              <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                 {t('dialog.cancel')}
               </Button>
-              <Button onClick={handleSaveEntry} disabled={saving}>
+              <Button type="button" onClick={handleSaveEntry} disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {t('dialog.save')}
               </Button>

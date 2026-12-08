@@ -615,7 +615,7 @@ export default function TreatmentDetailPage({ params }: { params: Promise<{ id: 
           )}
 
           {/* Prescriptions */}
-          {treatment.prescriptions.length > 0 && (
+          {(treatment.prescriptions?.length ?? 0) > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -635,7 +635,7 @@ export default function TreatmentDetailPage({ params }: { params: Promise<{ id: 
           )}
 
           {/* Invoices */}
-          {treatment.invoiceItems.length > 0 && (
+          {(treatment.invoiceItems?.length ?? 0) > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
