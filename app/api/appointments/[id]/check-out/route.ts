@@ -43,12 +43,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const checkedOutAt = new Date()
+    const waitTime =
+      appointment.status === 'CHECKED_IN' && appointment.checkedInAt
+        ? Math.max(0, Math.round((checkedOutAt.getTime() - appointment.checkedInAt.getTime()) / 60000))
+        : appointment.waitTime
 
     const updatedAppointment = await prisma.appointment.update({
       where: { id },
       data: {
         status: 'COMPLETED',
         checkedOutAt,
+        ...(waitTime !== null && waitTime !== undefined ? { waitTime } : {}),
         notes: notes
           ? appointment.notes
             ? `${appointment.notes}\n\n${notes}`

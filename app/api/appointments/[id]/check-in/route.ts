@@ -42,15 +42,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const checkedInAt = new Date()
 
-    // Calculate wait time from scheduled time
-    const scheduledDateTime = new Date(appointment.scheduledDate)
-    const [hours, minutes] = appointment.scheduledTime.split(':').map(Number)
-    scheduledDateTime.setHours(hours, minutes, 0, 0)
-
-    const waitTime =
-      checkedInAt > scheduledDateTime
-        ? Math.round((checkedInAt.getTime() - scheduledDateTime.getTime()) / 60000)
-        : 0
+    // Waiting-room wait time starts at 0 on check-in and finalizes when the
+    // patient enters the chair (IN_PROGRESS) or checks out (COMPLETED).
+    const waitTime = 0
 
     const updatedAppointment = await prisma.appointment.update({
       where: { id },

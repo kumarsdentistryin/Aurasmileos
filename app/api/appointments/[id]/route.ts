@@ -109,7 +109,23 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (duration !== undefined) updateData.duration = duration
     if (chairNumber !== undefined) updateData.chairNumber = chairNumber
     if (appointmentType !== undefined) updateData.appointmentType = appointmentType
-    if (status !== undefined) updateData.status = status
+    if (status !== undefined) {
+      updateData.status = status
+      const now = new Date()
+      if (
+        (status === 'IN_PROGRESS' || status === 'COMPLETED') &&
+        existingAppointment.status === 'CHECKED_IN' &&
+        existingAppointment.checkedInAt
+      ) {
+        updateData.waitTime = Math.max(
+          0,
+          Math.round((now.getTime() - existingAppointment.checkedInAt.getTime()) / 60000)
+        )
+      }
+      if (status === 'COMPLETED' && !existingAppointment.checkedOutAt) {
+        updateData.checkedOutAt = now
+      }
+    }
     if (priority !== undefined) updateData.priority = priority
     if (chiefComplaint !== undefined) updateData.chiefComplaint = chiefComplaint
     if (notes !== undefined) updateData.notes = notes
