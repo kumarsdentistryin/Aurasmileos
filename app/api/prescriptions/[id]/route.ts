@@ -3,6 +3,7 @@ import { requireAuthAndRole } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { clinicIdWhere } from '@/lib/tenant-queries'
 
 // GET — single prescription with medications
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   try {
     const { id } = await params
     const prescription = await prisma.prescription.findFirst({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       include: {
         patient: {
           select: {
@@ -98,7 +99,7 @@ export async function DELETE(
 
   try {
     const { id } = await params
-    const existing = await prisma.prescription.findFirst({ where: { id, hospitalId } })
+    const existing = await prisma.prescription.findFirst({ where: clinicIdWhere(id, hospitalId) })
     if (!existing) {
       return NextResponse.json(
         { error: await translateError('Prescription not found') },

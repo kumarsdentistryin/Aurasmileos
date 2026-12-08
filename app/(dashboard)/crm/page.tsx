@@ -48,6 +48,7 @@ export default function CRMDashboardPage() {
   const [recall, setRecall] = useState<RecallResponse | null>(null)
   const [recallFilter, setRecallFilter] = useState<'ALL' | RecallItem['category']>('ALL')
   const [loading, setLoading] = useState(true)
+  const [recallLoading, setRecallLoading] = useState(true)
   const { toast } = useToast()
   const t = useTranslations('crm.dashboard')
   const { formatCurrency, formatNumber } = useClinicFormatters()
@@ -55,19 +56,20 @@ export default function CRMDashboardPage() {
   useEffect(() => {
     async function fetchDashboard() {
       try {
-        const [dashRes, recallRes] = await Promise.all([
-          fetch('/api/crm/dashboard'),
-          fetch('/api/crm/recall?months=6'),
-        ])
+        const dashRes = await fetch('/api/crm/dashboard')
         if (!dashRes.ok) throw new Error('Failed to fetch')
         setData(await dashRes.json())
-        if (recallRes.ok) {
-          setRecall(await recallRes.json())
-        }
       } catch {
         toast({ title: t('loadError'), variant: 'destructive' })
       } finally {
         setLoading(false)
+      }
+      setRecallLoading(true)
+      try {
+        const recallRes = await fetch('/api/crm/recall?months=6')
+        if (recallRes.ok) setRecall(await recallRes.json())
+      } finally {
+        setRecallLoading(false)
       }
     }
     fetchDashboard()
@@ -338,7 +340,9 @@ export default function CRMDashboardPage() {
             ))}
           </div>
 
-          {filteredRecallItems.length === 0 ? (
+          {recallLoading ? (
+            <p className="text-sm text-muted-foreground">Loading recalls…</p>
+          ) : filteredRecallItems.length === 0 ? (
             <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
               No patients due for recall in this category right now.
             </div>

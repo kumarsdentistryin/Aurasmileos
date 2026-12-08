@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '10')
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '10') || 10))
     const search = searchParams.get('search') || ''
     const status = searchParams.get('status') || ''
     const date = searchParams.get('date') || ''
@@ -172,7 +172,7 @@ export async function GET(request: NextRequest) {
         },
         orderBy: [{ scheduledDate: 'asc' }, { scheduledTime: 'asc' }],
         skip: view === 'list' ? skip : undefined,
-        take: view === 'list' ? limit : undefined,
+        take: Math.min(100, view === 'list' ? limit : 100),
       }),
       prisma.appointment.count({ where }),
     ])

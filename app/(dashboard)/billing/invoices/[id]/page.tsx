@@ -65,6 +65,7 @@ import {
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
 import { PaymentCheckout } from '@/components/billing/payment-checkout'
 import { buildUpiPaymentUri } from '@/lib/upi-utils'
+import { UpiQr } from '@/components/billing/upi-qr'
 import { buildWhatsAppInvoiceMessage, buildWhatsAppLink } from '@/lib/whatsapp-utils'
 
 interface Invoice {
@@ -485,11 +486,31 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                     )}
                   </div>
                 </div>
-                {clinicMeta.gstNumber && (
-                  <div className="text-xs font-mono text-muted-foreground sm:text-right">
-                    GSTIN: {clinicMeta.gstNumber}
-                  </div>
-                )}
+                <div className="flex flex-col items-start gap-2 sm:items-end">
+                  <p className="text-sm font-medium text-slate-700">बिल / Invoice</p>
+                  {clinicMeta.gstNumber && (
+                    <div className="text-xs font-mono text-muted-foreground sm:text-right">
+                      GSTIN: {clinicMeta.gstNumber}
+                    </div>
+                  )}
+                  {clinicMeta.upiId && Number(invoice.balanceAmount) > 0 ? (
+                    <UpiQr
+                      uri={
+                        buildUpiPaymentUri({
+                          vpa: clinicMeta.upiId,
+                          payeeName: clinicMeta.name,
+                          amountInr: Number(invoice.balanceAmount),
+                          transactionNote: `Invoice ${invoice.invoiceNo}`,
+                          invoiceNumber: invoice.invoiceNo,
+                        }) || ''
+                      }
+                    />
+                  ) : (
+                    <p className="max-w-xs text-xs text-slate-500">
+                      Add a UPI ID in clinic settings to print a scannable payment code on this bill.
+                    </p>
+                  )}
+                </div>
               </div>
             </CardContent>
           </Card>

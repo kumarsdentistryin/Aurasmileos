@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma'
 import { Prisma } from '@/lib/generated/prisma/client'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { clinicIdWhere } from '@/lib/tenant-queries'
 
 // GET /api/patients/[id] - Get a specific patient with all details
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params
 
     const patient = await prisma.patient.findFirst({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       include: {
         medicalHistory: true,
         appointments: {

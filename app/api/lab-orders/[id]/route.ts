@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { LabOrderStatus, QualityCheckStatus } from '@/lib/generated/prisma/enums'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { clinicIdWhere } from '@/lib/tenant-queries'
 
 // Only orders that have not been sent anywhere yet may be removed.
 const DELETABLE_STATUSES: LabOrderStatus[] = [LabOrderStatus.CREATED, LabOrderStatus.CANCELLED]
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params
 
     const order = await prisma.labOrder.findFirst({
-      where: { id, hospitalId, deletedAt: null },
+      where: { ...clinicIdWhere(id, hospitalId), deletedAt: null },
       include: {
         labVendor: {
           select: {
@@ -121,7 +122,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const body = await request.json()
 
     const existing = await prisma.labOrder.findFirst({
-      where: { id, hospitalId, deletedAt: null },
+      where: { ...clinicIdWhere(id, hospitalId), deletedAt: null },
       select: { id: true, status: true },
     })
 
@@ -165,7 +166,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     await prisma.$transaction(async (tx) => {
       await tx.labOrder.update({
-        where: { id },
+        where: clinicIdWhere(id, hospitalId),
         data: {
           patient: { connect: { id: patientId } },
           labVendor: { connect: { id: labVendorId } },
@@ -229,7 +230,7 @@ export async function DELETE(
     const { id } = await params
 
     const existing = await prisma.labOrder.findFirst({
-      where: { id, hospitalId, deletedAt: null },
+      where: { ...clinicIdWhere(id, hospitalId), deletedAt: null },
       select: { id: true, status: true },
     })
 
@@ -252,7 +253,7 @@ export async function DELETE(
     }
 
     await prisma.labOrder.update({
-      where: { id },
+      where: clinicIdWhere(id, hospitalId),
       data: { deletedAt: new Date() },
     })
 

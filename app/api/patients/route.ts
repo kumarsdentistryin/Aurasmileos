@@ -80,7 +80,7 @@ export async function GET(request: NextRequest) {
         },
         orderBy: { createdAt: 'desc' },
         skip: all ? undefined : skip,
-        take: all ? undefined : limit,
+        take: all ? 200 : limit,
       }),
       prisma.patient.count({ where }),
     ])

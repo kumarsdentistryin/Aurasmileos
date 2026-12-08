@@ -112,6 +112,25 @@ export default function NewAppointmentPage() {
     fetchData()
   }, [preselectedPatientId])
 
+  useEffect(() => {
+    const saved = window.localStorage.getItem('aurasmile-visit-draft')
+    if (!saved) return
+    try {
+      const draft = JSON.parse(saved) as { complaint?: string }
+      if (draft.complaint) setChiefComplaint(draft.complaint)
+    } catch {
+      window.localStorage.removeItem('aurasmile-visit-draft')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!chiefComplaint.trim()) return
+    window.localStorage.setItem(
+      'aurasmile-visit-draft',
+      JSON.stringify({ complaint: chiefComplaint })
+    )
+  }, [chiefComplaint])
+
   // Fetch available time slots when doctor and date are selected
   useEffect(() => {
     const fetchSlots = async () => {
@@ -404,6 +423,26 @@ export default function NewAppointmentPage() {
                   <p className="p-4 text-sm text-muted-foreground">{t('selectDoctorDate')}</p>
                 ) : timeSlots.length === 0 ? (
                   <p className="p-4 text-sm text-muted-foreground">{t('noSlots')}</p>
+                ) : timeSlots.every((slot) => !slot.available) ? (
+                  <div className="flex flex-wrap items-center gap-3 p-4">
+                    <p className="text-sm text-slate-600">
+                      Clinic day is over for this date. Pick tomorrow to book a slot.
+                    </p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        const next = new Date()
+                        next.setDate(next.getDate() + 1)
+                        const month = String(next.getMonth() + 1).padStart(2, '0')
+                        const day = String(next.getDate()).padStart(2, '0')
+                        setSelectedDate(`${next.getFullYear()}-${month}-${day}`)
+                        setSelectedTime('')
+                      }}
+                    >
+                      Book tomorrow
+                    </Button>
+                  </div>
                 ) : (
                   <div className="grid grid-cols-4 gap-2">
                     {timeSlots.map((slot) => (

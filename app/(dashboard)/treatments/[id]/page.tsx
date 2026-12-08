@@ -4,6 +4,7 @@ import { useState, useEffect, use } from 'react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
+import { getDoctorName } from '@/lib/appointment-utils'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -522,7 +523,11 @@ export default function TreatmentDetailPage({ params }: { params: Promise<{ id: 
                 {treatment.patient.bloodGroup && (
                   <div className="flex items-center gap-2">
                     <span className="text-muted-foreground">{t('bloodGroup')}</span>
-                    <Badge variant="outline">{treatment.patient.bloodGroup}</Badge>
+                    <Badge variant="outline">
+                      {treatment.patient.bloodGroup
+                        .replace('_POSITIVE', '+')
+                        .replace('_NEGATIVE', '-')}
+                    </Badge>
                   </div>
                 )}
               </div>
@@ -545,9 +550,7 @@ export default function TreatmentDetailPage({ params }: { params: Promise<{ id: 
             </CardHeader>
             <CardContent className="space-y-2">
               <div className="font-medium">
-                {t('doctorName', {
-                  name: `${treatment.doctor.firstName} ${treatment.doctor.lastName}`,
-                })}
+                {getDoctorName(treatment.doctor)}
               </div>
               {treatment.doctor.specialization && (
                 <div className="text-sm text-muted-foreground">

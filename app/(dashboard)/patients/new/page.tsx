@@ -309,6 +309,8 @@ export default function NewPatientPage() {
           </CardContent>
         </Card>
 
+        <details className="space-y-6">
+          <summary className="cursor-pointer text-sm text-slate-600">Optional details</summary>
         {/* Additional Details */}
         <Card>
           <CardHeader>
@@ -391,6 +393,7 @@ export default function NewPatientPage() {
             </div>
           </CardContent>
         </Card>
+        </details>
 
         {/* Duplicate Detection */}
         <DuplicateDetector

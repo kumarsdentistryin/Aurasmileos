@@ -364,7 +364,7 @@ export default function LabVendorsPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {vendors.filter((v) => v.status === 'active').length}
+              {vendors.filter((v) => v.status.toUpperCase() === 'ACTIVE').length}
             </div>
           </CardContent>
         </Card>

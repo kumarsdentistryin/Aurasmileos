@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)
     const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '10')
+    const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '10') || 10))
     const search = searchParams.get('search') || ''
     const status = searchParams.get('status') || ''
     const patientId = searchParams.get('patientId') || ''
@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
 
   try {
     // Check if user has permission
-    if (!['ADMIN', 'ACCOUNTANT', 'RECEPTIONIST'].includes(session.user.role)) {
+    if (!['ADMIN', 'DOCTOR', 'ACCOUNTANT', 'RECEPTIONIST'].includes(session.user.role)) {
       return NextResponse.json(
         { error: await translateError("You don't have permission to create invoices") },
         { status: 403 }

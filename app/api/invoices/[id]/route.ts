@@ -5,6 +5,7 @@ import { calculateInvoiceTotals } from '@/lib/billing-utils'
 import { DiscountType, InvoiceStatus } from '@/lib/generated/prisma/enums'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { clinicIdWhere } from '@/lib/tenant-queries'
 
 // GET - Get single invoice with full details
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params
 
     const invoice = await prisma.invoice.findUnique({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       include: {
         patient: {
           select: {
@@ -110,7 +111,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     // Check if invoice exists
     const existingInvoice = await prisma.invoice.findUnique({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       include: {
         payments: true,
         patient: { select: { state: true } },
@@ -253,7 +254,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const invoice = await prisma.invoice.update({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       data: updateData,
       include: {
         patient: {
@@ -325,7 +326,7 @@ export async function DELETE(
 
     // Check if invoice exists
     const existingInvoice = await prisma.invoice.findUnique({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       include: {
         payments: true,
       },
@@ -344,7 +345,7 @@ export async function DELETE(
     if (completedPayments.length > 0) {
       // Cancel instead of delete
       const invoice = await prisma.invoice.update({
-        where: { id, hospitalId },
+        where: clinicIdWhere(id, hospitalId),
         data: { status: 'CANCELLED' },
       })
       return NextResponse.json({

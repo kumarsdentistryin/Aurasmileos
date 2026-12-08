@@ -5,6 +5,7 @@ import { generatePaymentNo } from '@/lib/billing-utils'
 import { PaymentMethod } from '@/lib/generated/prisma/enums'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { clinicIdWhere } from '@/lib/tenant-queries'
 
 // GET - Get payments for an invoice
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     // Check if invoice exists
     const invoice = await prisma.invoice.findUnique({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       select: {
         id: true,
         invoiceNo: true,
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     // Check if invoice exists
     const invoice = await prisma.invoice.findUnique({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
     })
 
     if (!invoice) {
@@ -188,7 +189,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     await prisma.invoice.update({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       data: {
         paidAmount: newPaidAmount,
         balanceAmount: newBalanceAmount,
@@ -198,7 +199,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     // Return updated invoice with payment
     const updatedInvoice = await prisma.invoice.findUnique({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       include: {
         patient: {
           select: {

@@ -59,16 +59,14 @@ function getDateRange(preset: string): { from: Date; to: Date } {
 
 // Patient Analytics
 async function getPatientAnalytics(dateFrom: Date, dateTo: Date, hospitalId: string) {
-  // Get total patients in the date range
+  const patientWhere = {
+    hospitalId,
+    createdAt: { gte: dateFrom, lte: dateTo },
+    isActive: true,
+  }
+  const newPatients = await prisma.patient.count({ where: patientWhere })
   const patientsInRange = await prisma.patient.findMany({
-    where: {
-      hospitalId,
-      createdAt: {
-        gte: dateFrom,
-        lte: dateTo,
-      },
-      isActive: true,
-    },
+    where: patientWhere,
     select: {
       id: true,
       gender: true,
@@ -76,6 +74,7 @@ async function getPatientAnalytics(dateFrom: Date, dateTo: Date, hospitalId: str
       referredBy: true,
       createdAt: true,
     },
+    take: 100,
   })
 
   // Get patients with repeat appointments
@@ -104,13 +103,14 @@ async function getPatientAnalytics(dateFrom: Date, dateTo: Date, hospitalId: str
         },
       },
     },
+    take: 100,
   })
 
   const returningPatients = patientsWithMultipleAppointments.filter(
     (p) => p._count.appointments > 1
   ).length
-  const newPatients = patientsInRange.length
-  const totalPatients = Math.max(newPatients, patientsWithMultipleAppointments.length)
+  const newPatientCount = newPatients
+  const totalPatients = Math.max(newPatientCount, patientsWithMultipleAppointments.length)
 
   // Calculate demographics
   const demographics = {
@@ -164,7 +164,7 @@ async function getPatientAnalytics(dateFrom: Date, dateTo: Date, hospitalId: str
   const retentionRate = totalPatients > 0 ? (returningPatients / totalPatients) * 100 : 0
 
   return {
-    newPatients,
+    newPatients: newPatientCount,
     returningPatients,
     totalPatients,
     retentionRate,
@@ -176,22 +176,21 @@ async function getPatientAnalytics(dateFrom: Date, dateTo: Date, hospitalId: str
 
 // Clinical Analytics
 async function getClinicalAnalytics(dateFrom: Date, dateTo: Date, hospitalId: string) {
-  const treatments = await prisma.treatment.findMany({
-    where: {
-      hospitalId,
-      createdAt: {
-        gte: dateFrom,
-        lte: dateTo,
-      },
-    },
-    include: {
-      procedure: true,
-    },
-  })
-
-  const totalTreatments = treatments.length
-  const completedTreatments = treatments.filter((t) => t.status === 'COMPLETED').length
-  const inProgressTreatments = treatments.filter((t) => t.status === 'IN_PROGRESS').length
+  const treatmentWhere = {
+    hospitalId,
+    createdAt: { gte: dateFrom, lte: dateTo },
+  }
+  const [totalTreatments, completedTreatments, inProgressTreatments, treatments] =
+    await Promise.all([
+      prisma.treatment.count({ where: treatmentWhere }),
+      prisma.treatment.count({ where: { ...treatmentWhere, status: 'COMPLETED' } }),
+      prisma.treatment.count({ where: { ...treatmentWhere, status: 'IN_PROGRESS' } }),
+      prisma.treatment.findMany({
+        where: treatmentWhere,
+        include: { procedure: true },
+        take: 100,
+      }),
+    ])
   const completionRate = totalTreatments > 0 ? (completedTreatments / totalTreatments) * 100 : 0
 
   // Calculate average treatment duration
@@ -266,39 +265,47 @@ async function getClinicalAnalytics(dateFrom: Date, dateTo: Date, hospitalId: st
 
 // Financial Analytics
 async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: string) {
-  const invoices = await prisma.invoice.findMany({
-    where: {
-      hospitalId,
-      createdAt: {
-        gte: dateFrom,
-        lte: dateTo,
+  const invoiceWhere = {
+    hospitalId,
+    createdAt: { gte: dateFrom, lte: dateTo },
+  }
+  const [invoiceTotals, invoices, purchaseTotals, purchases] = await Promise.all([
+    prisma.invoice.aggregate({
+      where: invoiceWhere,
+      _sum: { totalAmount: true, paidAmount: true, balanceAmount: true },
+      _count: true,
+    }),
+    prisma.invoice.findMany({
+      where: invoiceWhere,
+      include: { payments: true },
+      take: 100,
+    }),
+    prisma.stockTransaction.aggregate({
+      where: {
+        hospitalId,
+        type: 'PURCHASE',
+        createdAt: { gte: dateFrom, lte: dateTo },
       },
-    },
-    include: {
-      payments: true,
-    },
-  })
-
-  const totalRevenue = invoices.reduce((sum, inv) => sum + Number(inv.totalAmount), 0)
-  const totalPaid = invoices.reduce((sum, inv) => sum + Number(inv.paidAmount), 0)
-  const outstandingAmount = invoices.reduce((sum, inv) => sum + Number(inv.balanceAmount), 0)
-
-  // Get expenses from inventory purchases
-  const purchases = await prisma.stockTransaction.findMany({
-    where: {
-      hospitalId,
-      type: 'PURCHASE',
-      createdAt: {
-        gte: dateFrom,
-        lte: dateTo,
+      _sum: { totalPrice: true },
+    }),
+    prisma.stockTransaction.findMany({
+      where: {
+        hospitalId,
+        type: 'PURCHASE',
+        createdAt: { gte: dateFrom, lte: dateTo },
       },
-    },
-  })
+      take: 100,
+    }),
+  ])
 
-  const totalExpenses = purchases.reduce((sum, p) => sum + Number(p.totalPrice || 0), 0)
+  const totalRevenue = Number(invoiceTotals._sum.totalAmount || 0)
+  const totalPaid = Number(invoiceTotals._sum.paidAmount || 0)
+  const outstandingAmount = Number(invoiceTotals._sum.balanceAmount || 0)
+  const totalExpenses = Number(purchaseTotals._sum.totalPrice || 0)
 
   const profitMargin = totalRevenue > 0 ? ((totalRevenue - totalExpenses) / totalRevenue) * 100 : 0
-  const avgBillValue = invoices.length > 0 ? totalRevenue / invoices.length : 0
+  const avgBillValue =
+    invoiceTotals._count > 0 ? totalRevenue / invoiceTotals._count : 0
   const collectionEfficiency = totalRevenue > 0 ? (totalPaid / totalRevenue) * 100 : 0
 
   // Revenue by month (for trend)
@@ -339,6 +346,7 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
       },
       status: 'COMPLETED',
     },
+    take: 100,
   })
 
   const methodCounts = payments.reduce(
@@ -372,27 +380,22 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
 
 // Operational Analytics
 async function getOperationalAnalytics(dateFrom: Date, dateTo: Date, hospitalId: string) {
-  const appointments = await prisma.appointment.findMany({
-    where: {
-      hospitalId,
-      scheduledDate: {
-        gte: dateFrom,
-        lte: dateTo,
-      },
-    },
-    include: {
-      doctor: {
-        include: {
-          user: true,
-        },
-      },
-    },
-  })
-
-  const totalAppointments = appointments.length
-  const completedAppointments = appointments.filter((a) => a.status === 'COMPLETED').length
-  const cancelledAppointments = appointments.filter((a) => a.status === 'CANCELLED').length
-  const noShowCount = appointments.filter((a) => a.status === 'NO_SHOW').length
+  const appointmentWhere = {
+    hospitalId,
+    scheduledDate: { gte: dateFrom, lte: dateTo },
+  }
+  const [totalAppointments, completedAppointments, cancelledAppointments, noShowCount, appointments] =
+    await Promise.all([
+      prisma.appointment.count({ where: appointmentWhere }),
+      prisma.appointment.count({ where: { ...appointmentWhere, status: 'COMPLETED' } }),
+      prisma.appointment.count({ where: { ...appointmentWhere, status: 'CANCELLED' } }),
+      prisma.appointment.count({ where: { ...appointmentWhere, status: 'NO_SHOW' } }),
+      prisma.appointment.findMany({
+        where: appointmentWhere,
+        include: { doctor: { include: { user: true } } },
+        take: 100,
+      }),
+    ])
   const noShowRate = totalAppointments > 0 ? (noShowCount / totalAppointments) * 100 : 0
   const appointmentUtilization =
     totalAppointments > 0 ? (completedAppointments / totalAppointments) * 100 : 0
@@ -433,6 +436,7 @@ async function getOperationalAnalytics(dateFrom: Date, dateTo: Date, hospitalId:
         lte: dateTo,
       },
     },
+    take: 100,
   })
 
   treatments.forEach((t) => {
@@ -456,6 +460,7 @@ async function getOperationalAnalytics(dateFrom: Date, dateTo: Date, hospitalId:
         lte: dateTo,
       },
     },
+    take: 100,
   })
 
   const totalStockUsed = stockTransactions

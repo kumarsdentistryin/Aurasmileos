@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
             createdAt: true,
           },
           orderBy: { createdAt: 'desc' },
-          take: 250,
+          take: 100,
         }),
         prisma.appointment.findMany({
           where: {
@@ -70,6 +70,7 @@ export async function GET(request: NextRequest) {
             status: { in: ['COMPLETED', 'SCHEDULED', 'CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS'] },
           },
           select: { patientId: true },
+          take: 100,
         }),
         prisma.treatmentPlan.findMany({
           where: {

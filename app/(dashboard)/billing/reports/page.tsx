@@ -93,6 +93,7 @@ export default function FinancialReportsPage() {
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
   const [activeTab, setActiveTab] = useState('outstanding')
+  const [exporting, setExporting] = useState(false)
 
   // Report data
   const [outstandingData, setOutstandingData] = useState<{
@@ -166,6 +167,9 @@ export default function FinancialReportsPage() {
   }, [activeTab, datePreset, dateFrom, dateTo])
 
   const handleExport = async () => {
+    setExporting(true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    try {
     // Export the currently-active tab's loaded data as .xlsx. Amounts are kept
     // as raw numbers so the spreadsheet can total/sort them.
     let rows: Record<string, unknown>[] = []
@@ -223,6 +227,9 @@ export default function FinancialReportsPage() {
 
     await downloadExcel(rows, `${filename}-${new Date().toISOString().slice(0, 10)}`, filename)
     toast({ title: t('exportSuccess') })
+    } finally {
+      setExporting(false)
+    }
   }
 
   return (
@@ -271,9 +278,9 @@ export default function FinancialReportsPage() {
               />
             </>
           )}
-          <Button variant="outline" onClick={handleExport}>
+          <Button variant="outline" onClick={handleExport} disabled={exporting}>
             <Download className="h-4 w-4 mr-2" />
-            {t('export')}
+            {exporting ? 'Preparing export…' : t('export')}
           </Button>
         </div>
       </div>

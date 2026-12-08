@@ -212,7 +212,10 @@ export default function ReportsPage() {
     fetchAnalytics(activeTab)
   }, [activeTab, datePreset, dateFrom, dateTo])
 
+  const [exporting, setExporting] = useState(false)
   const handleExport = async (format: 'pdf' | 'excel') => {
+    setExporting(true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
     try {
       const params = new URLSearchParams({
         type: activeTab,
@@ -241,6 +244,8 @@ export default function ReportsPage() {
     } catch (error) {
       console.error('Export error:', error)
       alert(t('exportFailed'))
+    } finally {
+      setExporting(false)
     }
   }
 
@@ -300,10 +305,13 @@ export default function ReportsPage() {
               />
             </>
           )}
-          <Select onValueChange={(value) => handleExport(value as 'pdf' | 'excel')}>
+          <Select
+            disabled={exporting}
+            onValueChange={(value) => handleExport(value as 'pdf' | 'excel')}
+          >
             <SelectTrigger className="w-35">
               <Download className="h-4 w-4 mr-2" />
-              <SelectValue placeholder={t('export')} />
+              <SelectValue placeholder={exporting ? 'Preparing export…' : t('export')} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="pdf">{t('exportPdf')}</SelectItem>

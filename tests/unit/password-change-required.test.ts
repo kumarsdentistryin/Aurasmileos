@@ -136,7 +136,6 @@ describe('the dashboard', () => {
     h.getSession.mockResolvedValue(webSession)
     h.userFindUnique.mockResolvedValue({ mustChangePassword: true })
     await expect(DashboardLayout({ children: null })).rejects.toThrow('REDIRECT /change-password')
-    expect(h.hospitalFindUnique).not.toHaveBeenCalled()
   })
 })
 

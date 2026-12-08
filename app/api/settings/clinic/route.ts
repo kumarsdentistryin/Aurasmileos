@@ -103,6 +103,7 @@ export async function GET(req: NextRequest) {
         country: true,
         currency: true,
         timezone: true,
+        plan: true,
       },
     })
 

@@ -31,7 +31,11 @@ export default function BillingSettingsPage() {
     enableAutoInvoice: 'true',
     lateFeePercentage: '2',
     minimumDueAmount: '100',
+    billingCycle: 'monthly',
+    extraChairs: '0',
+    smsCredits: '0',
   })
+  const [planName, setPlanName] = useState('SELF_HOSTED')
 
   useEffect(() => {
     fetchSettings()
@@ -40,7 +44,10 @@ export default function BillingSettingsPage() {
   const fetchSettings = async () => {
     try {
       const response = await fetch('/api/settings?category=billing')
+      const clinicResponse = await fetch('/api/settings/clinic')
       const result = await response.json()
+      const clinic = await clinicResponse.json()
+      if (clinic?.data?.plan) setPlanName(clinic.data.plan)
 
       if (result.success && result.data) {
         const settingsMap: any = {}
@@ -307,6 +314,49 @@ export default function BillingSettingsPage() {
                 placeholder={t('termsPlaceholder')}
               />
               <p className="text-sm text-muted-foreground mt-1">{t('termsHint')}</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Plan */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Plan</CardTitle>
+            <CardDescription>
+              Current plan: {planName}. Monthly is ₹499. Annual is ₹4,999. Extra chairs are ₹199 each.
+              SMS packs are counted here and billed by your SMS gateway.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-3">
+            <div>
+              <Label htmlFor="billingCycle">Billing cycle</Label>
+              <select
+                id="billingCycle"
+                className="mt-1 h-9 w-full rounded-md border border-slate-200 px-2 text-sm"
+                value={settings.billingCycle}
+                onChange={(e) => setSettings({ ...settings, billingCycle: e.target.value })}
+              >
+                <option value="monthly">Monthly ₹499</option>
+                <option value="annual">Annual ₹4,999</option>
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="extraChairs">Extra chairs</Label>
+              <Input
+                id="extraChairs"
+                inputMode="numeric"
+                value={settings.extraChairs}
+                onChange={(e) => setSettings({ ...settings, extraChairs: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="smsCredits">SMS credits</Label>
+              <Input
+                id="smsCredits"
+                inputMode="numeric"
+                value={settings.smsCredits}
+                onChange={(e) => setSettings({ ...settings, smsCredits: e.target.value })}
+              />
             </div>
           </CardContent>
         </Card>

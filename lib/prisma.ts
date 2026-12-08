@@ -27,7 +27,9 @@ function createAdapter(): Adapter {
   const pool = new Pool({
     connectionString: cleanUrl,
     ssl: isLocal ? undefined : { rejectUnauthorized: false },
-    max: 10,
+    // Serverless: one connection per instance. A pool of 10 × many Vercel
+    // instances exhausts Supabase. Use the transaction pooler (port 6543) in production.
+    max: isLocal ? 5 : 1,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
     keepAlive: true,

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { clinicIdWhere } from '@/lib/tenant-queries'
 
 // GET - Get single payment details
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params
 
     const payment = await prisma.payment.findUnique({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       include: {
         invoice: {
           select: {
@@ -82,7 +83,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     // Check if payment exists
     const existingPayment = await prisma.payment.findUnique({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       include: {
         invoice: true,
       },
@@ -164,7 +165,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const payment = await prisma.payment.update({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
       data: updateData,
       include: {
         invoice: {
@@ -215,7 +216,7 @@ export async function DELETE(
 
     // Check if payment exists
     const existingPayment = await prisma.payment.findUnique({
-      where: { id, hospitalId },
+      where: clinicIdWhere(id, hospitalId),
     })
 
     if (!existingPayment) {

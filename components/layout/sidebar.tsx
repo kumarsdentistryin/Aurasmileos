@@ -7,7 +7,6 @@ import { PanelLeftClose, PanelLeft, Activity } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getNavigationForRole, isNavItemActive } from '@/config/nav'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useSidebar } from './sidebar-context'
 
@@ -97,11 +96,13 @@ export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
           </div>
         )}
 
-        <ScrollArea className="min-h-0 flex-1">
-          <nav
-            aria-label="Main navigation"
-            className={cn('flex flex-col py-4', isCollapsed ? 'gap-1 px-2' : 'gap-6 px-3')}
-          >
+        <nav
+          aria-label="Main navigation"
+          className={cn(
+            'flex min-h-0 flex-1 flex-col overflow-y-auto py-4',
+            isCollapsed ? 'gap-1 px-2' : 'gap-6 px-3'
+          )}
+        >
             {navigation.map((section) => (
               <div key={section.title}>
                 {!isCollapsed && (
@@ -167,7 +168,6 @@ export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
               </div>
             ))}
           </nav>
-        </ScrollArea>
       </div>
     </TooltipProvider>
   )

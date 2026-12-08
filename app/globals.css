@@ -257,7 +257,7 @@
 /* Mobile header actions */
 
 @utility page-container {
-  @apply mx-auto w-full max-w-400 px-4 py-6 sm:px-6 lg:px-8;
+  @apply mx-auto w-full max-w-400 px-4 py-6 pb-20 sm:px-6 lg:px-8;
 }
 
 @utility page-container-narrow {

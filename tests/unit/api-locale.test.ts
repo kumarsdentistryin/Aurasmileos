@@ -100,5 +100,9 @@ describe('a route’s errors', () => {
 
     expect(res.status).toBe(404)
     expect(await res.json()).toEqual({ error: 'Patient nicht gefunden' })
+    const { prisma } = await import('@/lib/prisma')
+    expect(prisma.patient.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'nope', hospitalId: 'h1' } })
+    )
   })
 })

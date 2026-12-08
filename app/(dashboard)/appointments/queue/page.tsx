@@ -110,6 +110,12 @@ export default function QueueManagementPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [openVisit, setOpenVisit] = useState<{
+    appointment: Appointment
+    lane: LaneId
+  } | null>(null)
+  const [billAmount, setBillAmount] = useState('')
+  const [billing, setBilling] = useState(false)
   const [clinicName, setClinicName] = useState('Clinic')
 
   const [lanes, setLanes] = useState<Record<LaneId, Appointment[]>>({
@@ -178,6 +184,11 @@ export default function QueueManagementPage() {
     try {
       await action()
       await fetchQueue()
+    } catch {
+      const pending = JSON.parse(window.localStorage.getItem('aurasmile-pending') || '[]')
+      pending.push({ id, at: Date.now() })
+      window.localStorage.setItem('aurasmile-pending', JSON.stringify(pending))
+      window.dispatchEvent(new Event('aurasmile-pending'))
     } finally {
       setBusyId(null)
     }
@@ -185,22 +196,76 @@ export default function QueueManagementPage() {
 
   const handleCheckIn = (id: string) =>
     runAction(id, async () => {
-      await fetch(`/api/appointments/${id}/check-in`, { method: 'POST' })
+      const res = await fetch(`/api/appointments/${id}/check-in`, { method: 'POST' })
+      if (!res.ok) throw new Error('check-in failed')
     })
 
   const handleStart = (id: string) =>
     runAction(id, async () => {
-      await fetch(`/api/appointments/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'IN_PROGRESS' }),
-      })
+        const res = await fetch(`/api/appointments/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'IN_PROGRESS' }),
+        })
+        if (!res.ok) throw new Error('start failed')
     })
 
   const handleCheckout = (id: string) =>
     runAction(id, async () => {
-      await fetch(`/api/appointments/${id}/check-out`, { method: 'POST' })
+      const res = await fetch(`/api/appointments/${id}/check-out`, { method: 'POST' })
+      if (!res.ok) throw new Error('checkout failed')
     })
+
+  const saveVisitChart = async () => {
+    if (!openVisit) return
+    const patientId = openVisit.appointment.patient.id
+    const tooth = window.localStorage.getItem(`aurasmile-tooth:${patientId}`) || ''
+    const rx = window.localStorage.getItem(`aurasmile-rx:${patientId}`) || ''
+    const toothNumber = Number(tooth)
+    setBilling(true)
+    try {
+      if (toothNumber >= 11 && toothNumber <= 48) {
+        const chart = await fetch('/api/dental-chart', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            patientId,
+            toothNumber,
+            condition: 'CARIES',
+            notes: rx || null,
+          }),
+        })
+        if (!chart.ok) throw new Error('chart')
+      }
+      if (rx.trim()) {
+        const script = await fetch('/api/prescriptions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            patientId,
+            diagnosis: complaintLabel(openVisit.appointment),
+            notes: `Tooth ${tooth || '—'}. ${rx}`,
+            medications: [
+              {
+                medicationName: rx,
+                dosage: 'As directed',
+                frequency: 'As directed',
+                duration: 'As directed',
+              },
+            ],
+          }),
+        })
+        if (!script.ok) throw new Error('rx')
+      }
+    } catch {
+      const pending = JSON.parse(window.localStorage.getItem('aurasmile-pending') || '[]')
+      pending.push({ patientId, tooth, rx, at: Date.now() })
+      window.localStorage.setItem('aurasmile-pending', JSON.stringify(pending))
+      window.dispatchEvent(new Event('aurasmile-pending'))
+    } finally {
+      setBilling(false)
+    }
+  }
 
   const openWhatsApp = (appointment: Appointment, kind: 'arrive' | 'visit' | 'review') => {
     const patientName = getPatientName(appointment.patient)
@@ -290,9 +355,17 @@ export default function QueueManagementPage() {
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-[14px] font-medium leading-5 text-slate-900">
+                <button
+                  type="button"
+                  className="truncate text-left text-[14px] font-medium leading-5 text-slate-900 hover:text-teal-800"
+                  onClick={() => {
+                    const suggested = suggestFeeInrForAppointmentType(appointment.appointmentType)
+                    setBillAmount(suggested != null ? String(suggested) : '')
+                    setOpenVisit({ appointment, lane })
+                  }}
+                >
                   {getPatientName(appointment.patient)}
-                </p>
+                </button>
                 <p className="mt-0.5 truncate text-[12px] leading-4 text-slate-500">
                   {appointment.chairNumber ? `Chair ${appointment.chairNumber}` : 'No chair'}
                   {' · '}
@@ -429,7 +502,7 @@ export default function QueueManagementPage() {
                 <SelectItem value="all">{t('allDoctors')}</SelectItem>
                 {doctors.map((doctor) => (
                   <SelectItem key={doctor.id} value={doctor.id}>
-                    Dr. {doctor.firstName} {doctor.lastName}
+                    {getDoctorName(doctor)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -531,6 +604,143 @@ export default function QueueManagementPage() {
           </div>
         )}
       </div>
+
+      {openVisit && (
+        <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[13px] font-medium text-slate-900">
+                {getPatientName(openVisit.appointment.patient)}
+                <span className="ml-2 font-normal text-slate-500">
+                  {complaintLabel(openVisit.appointment)}
+                </span>
+              </p>
+              <p className="text-[12px] text-slate-500">
+                Chart, prescription, bill, and WhatsApp stay on this visit.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <input
+                  aria-label="Tooth"
+                  placeholder="Tooth"
+                  className="h-8 w-20 rounded-md border border-slate-200 px-2 text-[13px]"
+                  defaultValue=""
+                  onChange={(e) => {
+                    window.localStorage.setItem(
+                      `aurasmile-tooth:${openVisit.appointment.patient.id}`,
+                      e.target.value
+                    )
+                  }}
+                />
+                <input
+                  aria-label="Quick prescription"
+                  placeholder="Quick Rx"
+                  className="h-8 w-48 rounded-md border border-slate-200 px-2 text-[13px]"
+                  onChange={(e) => {
+                    window.localStorage.setItem(
+                      `aurasmile-rx:${openVisit.appointment.patient.id}`,
+                      e.target.value
+                    )
+                  }}
+                />
+                <Button size="sm" className="h-8" disabled={billing} onClick={saveVisitChart}>
+                  {billing ? 'Saving…' : 'Save tooth & Rx'}
+                </Button>
+                {openVisit.lane === 'arriving' && (
+                  <Button
+                    size="sm"
+                    className="h-8"
+                    onClick={() => handleCheckIn(openVisit.appointment.id)}
+                  >
+                    Check in
+                  </Button>
+                )}
+                {openVisit.lane === 'waiting' && (
+                  <Button
+                    size="sm"
+                    className="h-8"
+                    onClick={() => handleStart(openVisit.appointment.id)}
+                  >
+                    Start
+                  </Button>
+                )}
+                {openVisit.lane === 'inChair' && (
+                  <Button
+                    size="sm"
+                    className="h-8"
+                    onClick={() => handleCheckout(openVisit.appointment.id)}
+                  >
+                    Done
+                  </Button>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline" className="h-8">
+                <Link href={`/patients/${openVisit.appointment.patient.id}`}>Chart</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline" className="h-8">
+                <Link href={`/prescriptions/new?patientId=${openVisit.appointment.patient.id}`}>
+                  Rx
+                </Link>
+              </Button>
+              <input
+                inputMode="decimal"
+                aria-label="Bill amount"
+                value={billAmount}
+                onChange={(e) => setBillAmount(e.target.value)}
+                placeholder="Amount"
+                className="h-8 w-24 rounded-md border border-slate-200 px-2 text-[13px]"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8"
+                disabled={billing || !billAmount}
+                onClick={async () => {
+                  const amount = Number(billAmount)
+                  if (!amount || amount <= 0) return
+                  setBilling(true)
+                  try {
+                    const res = await fetch('/api/invoices', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        patientId: openVisit.appointment.patient.id,
+                        status: 'PENDING',
+                        items: [
+                          {
+                            description: complaintLabel(openVisit.appointment),
+                            quantity: 1,
+                            unitPrice: amount,
+                          },
+                        ],
+                      }),
+                    })
+                    const data = await res.json()
+                    if (res.ok && data.id) {
+                      router.push(`/billing/invoices/${data.id}`)
+                    }
+                  } finally {
+                    setBilling(false)
+                  }
+                }}
+              >
+                {billing ? 'Billing…' : 'Create bill'}
+              </Button>
+              <Button
+                size="sm"
+                className="h-8 bg-slate-900 hover:bg-slate-800"
+                onClick={() => openWhatsApp(openVisit.appointment, 'visit')}
+              >
+                WhatsApp
+              </Button>
+              <Button size="sm" variant="ghost" className="h-8" onClick={() => setOpenVisit(null)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

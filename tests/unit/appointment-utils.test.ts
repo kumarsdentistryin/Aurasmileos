@@ -203,7 +203,7 @@ describe('Appointment Utils - getDoctorName', () => {
 
   it('should handle doctor with single name', () => {
     const doctor = { firstName: 'Anand', lastName: '' }
-    expect(getDoctorName(doctor)).toBe('Dr. Anand ')
+    expect(getDoctorName(doctor)).toBe('Dr. Anand')
   })
 })
 

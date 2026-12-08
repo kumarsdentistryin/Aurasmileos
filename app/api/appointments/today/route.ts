@@ -81,18 +81,21 @@ export async function GET(request: NextRequest) {
           : 0,
     }
 
-    return NextResponse.json({
-      appointments,
-      queue: {
-        waiting,
-        inProgress,
-        upcoming,
-        completed,
-        noShow,
-        cancelled,
+    return NextResponse.json(
+      {
+        appointments,
+        queue: {
+          waiting,
+          inProgress,
+          upcoming,
+          completed,
+          noShow,
+          cancelled,
+        },
+        stats,
       },
-      stats,
-    })
+      { headers: { 'Cache-Control': 'private, max-age=5' } }
+    )
   } catch (error) {
     logger.error({ err: error }, "Error fetching today's appointments:")
     return NextResponse.json(

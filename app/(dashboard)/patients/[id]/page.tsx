@@ -47,6 +47,7 @@ import {
 } from '@/components/ui/table'
 import { useToast } from '@/hooks/use-toast'
 import { useConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useSession } from '@/lib/auth-client'
 import {
   ArrowLeft,
   Calendar,
@@ -196,6 +197,8 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
   const formatBloodGroup = (bg?: string | null) =>
     bg ? bg.replace('_POSITIVE', '+').replace('_NEGATIVE', '-') : t('na')
   const docTypeLabel = (type: string) => (t.has(`docTypes.${type}`) ? t(`docTypes.${type}`) : type)
+  const { data: session } = useSession()
+  const isAdmin = (session?.user as { role?: string } | undefined)?.role === 'ADMIN'
   const { confirm, ConfirmDialogComponent } = useConfirmDialog()
   const [patient, setPatient] = useState<Patient | null>(null)
   const [loading, setLoading] = useState(true)
@@ -493,18 +496,18 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
             <Smile className="h-4 w-4 text-teal-700" />
             Open chart
           </Button>
-          <Link href={`/prescriptions/new?patientId=${patient.id}`}>
-            <Button variant="outline" className="text-xs h-9 gap-1.5">
+          <Button asChild variant="outline" className="text-xs h-9 gap-1.5">
+            <Link href={`/prescriptions/new?patientId=${patient.id}`}>
               <Pill className="h-4 w-4 text-teal-700" />
               Write Rx
-            </Button>
-          </Link>
-          <Link href={`/billing/invoices/new?patientId=${patient.id}`}>
-            <Button className="bg-teal-700 hover:bg-teal-800 text-white text-xs h-9 gap-1.5">
+            </Link>
+          </Button>
+          <Button asChild className="bg-teal-700 hover:bg-teal-800 text-white text-xs h-9 gap-1.5">
+            <Link href={`/billing/invoices/new?patientId=${patient.id}`}>
               <CreditCard className="h-4 w-4" />
               Bill &amp; UPI
-            </Button>
-          </Link>
+            </Link>
+          </Button>
           {patient.phone && (
             <>
               <a
@@ -542,12 +545,41 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
               </a>
             </>
           )}
-          <Link href={`/appointments/new?patientId=${patient.id}`}>
-            <Button variant="ghost" className="text-xs h-9 text-muted-foreground">
+          {isAdmin && (
+            <Button
+              variant="ghost"
+              className="text-xs h-9 text-red-700"
+              onClick={async () => {
+                const ok = await confirm({
+                  title: 'Erase this patient?',
+                  description:
+                    'Name, phone, email, address, and Aadhaar are removed. Invoices stay attached to this record.',
+                  confirmLabel: 'Erase',
+                })
+                if (!ok) return
+                const res = await fetch(`/api/patients/${patient.id}/anonymize`, { method: 'POST' })
+                const body = await res.json().catch(() => ({}))
+                if (!res.ok) {
+                  toast({
+                    title: 'Could not erase patient',
+                    description: body.error || 'Try again',
+                    variant: 'destructive',
+                  })
+                  return
+                }
+                toast({ title: 'Patient record erased' })
+                window.location.reload()
+              }}
+            >
+              Erase record
+            </Button>
+          )}
+          <Button asChild variant="ghost" className="text-xs h-9 text-muted-foreground">
+            <Link href={`/appointments/new?patientId=${patient.id}`}>
               <Calendar className="h-3.5 w-3.5 mr-1.5" />
               {t('bookAppointment')}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
           <Link href={`/patients/${patient.id}/edit`}>
             <Button variant="ghost" className="text-xs h-9 text-muted-foreground">
               <Edit className="h-3.5 w-3.5 mr-1.5" />
@@ -1228,12 +1260,12 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                 <CardTitle>{t('appointmentsTitle')}</CardTitle>
                 <CardDescription>{t('appointmentsDesc')}</CardDescription>
               </div>
-              <Link href={`/appointments/new?patientId=${patient.id}`}>
-                <Button>
+              <Button asChild>
+                <Link href={`/appointments/new?patientId=${patient.id}`}>
                   <Calendar className="h-4 w-4 mr-2" />
                   {t('newAppointment')}
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </CardHeader>
             <CardContent>
               {patient.appointments.length === 0 ? (

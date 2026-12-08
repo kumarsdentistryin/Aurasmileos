@@ -185,6 +185,7 @@ export default function PrescriptionDetailPage() {
                 )}
                 <div>
                   <h1 className="text-xl font-bold">{hospital?.name || t('defaultClinic')}</h1>
+                  <p className="text-sm text-slate-600">प्रिस्क्रिप्शन / Prescription</p>
                   {hospital?.tagline && (
                     <p className="text-sm text-muted-foreground">{hospital.tagline}</p>
                   )}

@@ -406,9 +406,9 @@ export default async function HomePage() {
                   </span>
                   <span className="text-sm text-slate-400">/ month · per clinic</span>
                 </div>
+                <p className="mt-2 font-mono text-sm text-teal-300">or ₹4,999 / year · two months free</p>
                 <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-300">
-                  No hidden per-chair charges. No extra fee for doctors, receptionists, FDI charts,
-                  lab orders, or WhatsApp recall tools.
+                  No hidden per-chair charge on this plan. Extra chairs, SMS, and lab or inventory tools are add-ons. WhatsApp from the desk opens in your own WhatsApp.
                 </p>
 
                 <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
@@ -493,7 +493,7 @@ export default async function HomePage() {
               {[
                 {
                   q: 'Are there extra fees per chair, doctor, or WhatsApp message?',
-                  a: 'No. ₹499/month covers your entire clinic, multi-doctor/staff logins, and all clinical & operational modules. WhatsApp recalls and video consults open directly in your clinic WhatsApp at ₹0 message markup.',
+                  a: '₹499 a month, or ₹4,999 a year, covers the desk, chart, bill, and WhatsApp links. Extra chairs are ₹199 each. SMS packs are separate. Lab and inventory are add-ons. WhatsApp from the desk opens in your own WhatsApp at no message markup.',
                 },
                 {
                   q: 'Is my patient data safe and can I export it anytime?',
