@@ -29,7 +29,7 @@ interface Prescription {
   createdAt: string
   validUntil: string | null
   patient: { id: string; patientId: string; firstName: string; lastName: string }
-  doctor: { id: string; name: string }
+  doctor: { id: string; firstName?: string; lastName?: string; name?: string } | null
   medications: {
     id: string
     medicationName: string
@@ -116,7 +116,12 @@ export default function PrescriptionsPage() {
                 [t('colRx')]: rx.prescriptionNo,
                 [t('colPatient')]: `${rx.patient.firstName} ${rx.patient.lastName}`,
                 [t('exportPatientId')]: rx.patient.patientId,
-                [t('colDoctor')]: rx.doctor.name,
+                [t('colDoctor')]: (() => {
+                  const raw =
+                    rx.doctor?.name ||
+                    [rx.doctor?.firstName, rx.doctor?.lastName].filter(Boolean).join(' ')
+                  return raw ? (/^dr\.?\s/i.test(raw) ? raw : `Dr. ${raw}`) : ''
+                })(),
                 [t('colDiagnosis')]: rx.diagnosis || '',
                 [t('colMedications')]: rx.medications
                   .map((m) => `${m.medicationName} ${m.dosage} ${m.frequency} ${m.duration}`)
@@ -188,7 +193,14 @@ export default function PrescriptionsPage() {
                       <br />
                       <span className="text-xs text-muted-foreground">{rx.patient.patientId}</span>
                     </TableCell>
-                    <TableCell className="hidden md:table-cell">{rx.doctor.name}</TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {(() => {
+                        const raw =
+                          rx.doctor?.name ||
+                          [rx.doctor?.firstName, rx.doctor?.lastName].filter(Boolean).join(' ')
+                        return raw ? (/^dr\.?\s/i.test(raw) ? raw : `Dr. ${raw}`) : '—'
+                      })()}
+                    </TableCell>
                     <TableCell className="hidden md:table-cell text-sm">
                       {rx.diagnosis || '—'}
                     </TableCell>

@@ -623,7 +623,7 @@
       "critical": "Critical",
       "invoices": "{count, plural, =1 {1 invoice} other {# invoices}}",
       "outstandingInvoices": "Outstanding Invoices",
-      "outstandingTotal": "Total: {amount} from {count} invoices",
+      "outstandingTotal": "Total: {amount} from {count, plural, =1 {1 invoice} other {# invoices}}",
       "cols": {
         "invoice": "Invoice",
         "patient": "Patient",

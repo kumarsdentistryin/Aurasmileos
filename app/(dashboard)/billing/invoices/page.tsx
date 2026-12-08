@@ -220,14 +220,16 @@ export default function InvoicesPage() {
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-35"
+                className="w-44"
+                aria-label="From Date"
                 placeholder="From Date"
               />
               <Input
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-35"
+                className="w-44"
+                aria-label="To Date"
                 placeholder="To Date"
               />
               <Button

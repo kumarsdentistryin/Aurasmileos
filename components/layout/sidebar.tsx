@@ -41,6 +41,7 @@ export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
         >
           <Link
             href="/appointments/queue"
+            aria-label={hospitalName || t('defaultClinic')}
             className={cn('flex min-w-0 items-center gap-2.5', isCollapsed && 'justify-center')}
           >
             {hospitalLogo ? (
