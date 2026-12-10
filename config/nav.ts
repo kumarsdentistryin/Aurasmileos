@@ -270,11 +270,6 @@ export const navigation: NavSection[] = [
             icon: UserCog,
           },
           {
-            title: 'Invites',
-            href: '/staff/invites',
-            icon: UserCog,
-          },
-          {
             title: 'Attendance',
             href: '/staff/attendance',
             icon: Calendar,
