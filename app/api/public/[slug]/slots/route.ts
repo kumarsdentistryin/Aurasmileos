@@ -92,18 +92,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     // Generate slots
     const slots: { time: string; available: boolean }[] = []
 
-    const startHour = parseInt(
-      doctorShift?.startTime?.split(':')[0] || workingHours.start.split(':')[0]
-    )
-    const startMin = parseInt(
-      doctorShift?.startTime?.split(':')[1] || workingHours.start.split(':')[1]
-    )
-    const endHour = parseInt(doctorShift?.endTime?.split(':')[0] || workingHours.end.split(':')[0])
-    const endMin = parseInt(doctorShift?.endTime?.split(':')[1] || workingHours.end.split(':')[1])
-    const lunchStartHour = parseInt(workingHours.lunchStart.split(':')[0])
-    const lunchStartMin = parseInt(workingHours.lunchStart.split(':')[1])
-    const lunchEndHour = parseInt(workingHours.lunchEnd.split(':')[0])
-    const lunchEndMin = parseInt(workingHours.lunchEnd.split(':')[1])
+    const whStart = typeof workingHours?.start === 'string' ? workingHours.start : '09:00'
+    const whEnd = typeof workingHours?.end === 'string' ? workingHours.end : '18:00'
+    const whLunchStart =
+      typeof workingHours?.lunchStart === 'string' ? workingHours.lunchStart : '13:00'
+    const whLunchEnd = typeof workingHours?.lunchEnd === 'string' ? workingHours.lunchEnd : '14:00'
+
+    const startHour = parseInt(doctorShift?.startTime?.split(':')[0] || whStart.split(':')[0])
+    const startMin = parseInt(doctorShift?.startTime?.split(':')[1] || whStart.split(':')[1])
+    const endHour = parseInt(doctorShift?.endTime?.split(':')[0] || whEnd.split(':')[0])
+    const endMin = parseInt(doctorShift?.endTime?.split(':')[1] || whEnd.split(':')[1])
+    const lunchStartHour = parseInt(whLunchStart.split(':')[0])
+    const lunchStartMin = parseInt(whLunchStart.split(':')[1])
+    const lunchEndHour = parseInt(whLunchEnd.split(':')[0])
+    const lunchEndMin = parseInt(whLunchEnd.split(':')[1])
 
     let h = startHour
     let m = startMin

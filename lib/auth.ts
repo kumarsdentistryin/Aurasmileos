@@ -74,7 +74,7 @@ const oidcPlugins = oidcEnabled
   : []
 
 export const auth = betterAuth({
-  database: prismaAdapter(prisma, { provider: 'mysql' }),
+  database: prismaAdapter(prisma, { provider: 'postgresql' }),
   secret: process.env.NEXTAUTH_SECRET,
   baseURL: process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
 

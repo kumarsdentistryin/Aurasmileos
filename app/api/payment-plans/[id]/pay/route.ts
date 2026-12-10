@@ -69,7 +69,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       )
     }
 
-    const payAmount = amount ? Number(amount) : Number(schedule.amount)
+    const scheduleAmount = Number(schedule.amount)
+    const payAmount = amount !== undefined && amount !== null ? Number(amount) : scheduleAmount
+    if (!Number.isFinite(payAmount) || payAmount <= 0 || payAmount < scheduleAmount) {
+      return NextResponse.json(
+        {
+          error: await translateError(
+            `Installment payment must be at least ${scheduleAmount}`
+          ),
+        },
+        { status: 400 }
+      )
+    }
 
     // Generate payment number
     const lastPayment = await prisma.payment.findFirst({

@@ -79,37 +79,57 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       )
     }
 
-    // Process refund
-    await prisma.payment.update({
-      where: { id, hospitalId },
-      data: {
-        status: 'REFUNDED',
-        refundAmount,
-        refundDate: new Date(),
-        refundReason,
+    // Process refund atomically in Serializable transaction
+    await prisma.$transaction(
+      async (tx) => {
+        const freshPayment = await tx.payment.findUnique({
+          where: { id, hospitalId },
+          include: { invoice: true },
+        })
+        if (!freshPayment || freshPayment.status !== 'COMPLETED') {
+          throw new Error('REFUND_NOT_ELIGIBLE')
+        }
+        if (freshPayment.refundAmount && Number(freshPayment.refundAmount) > 0) {
+          throw new Error('ALREADY_REFUNDED')
+        }
+
+        await tx.payment.update({
+          where: { id, hospitalId },
+          data: {
+            status: 'REFUNDED',
+            refundAmount,
+            refundDate: new Date(),
+            refundReason,
+          },
+        })
+
+        const newPaidAmount = Math.max(
+          0,
+          Math.round((Number(freshPayment.invoice.paidAmount) - refundAmount) * 100) / 100
+        )
+        const newBalanceAmount = Math.max(
+          0,
+          Math.round((Number(freshPayment.invoice.totalAmount) - newPaidAmount) * 100) / 100
+        )
+
+        let newStatus = freshPayment.invoice.status
+        if (newPaidAmount <= 0) {
+          newStatus = 'REFUNDED'
+        } else if (newBalanceAmount > 0) {
+          newStatus = 'PARTIALLY_PAID'
+        }
+
+        await tx.invoice.update({
+          where: { id: freshPayment.invoiceId },
+          data: {
+            paidAmount: newPaidAmount,
+            balanceAmount: newBalanceAmount,
+            status: newStatus,
+          },
+        })
       },
-    })
-
-    // Update invoice amounts
-    const newPaidAmount = Number(existingPayment.invoice.paidAmount) - refundAmount
-    const newBalanceAmount = Number(existingPayment.invoice.totalAmount) - newPaidAmount
-
-    // Determine new invoice status
-    let newStatus = existingPayment.invoice.status
-    if (newPaidAmount <= 0) {
-      newStatus = 'REFUNDED'
-    } else if (newBalanceAmount > 0) {
-      newStatus = 'PARTIALLY_PAID'
-    }
-
-    await prisma.invoice.update({
-      where: { id: existingPayment.invoiceId },
-      data: {
-        paidAmount: newPaidAmount,
-        balanceAmount: newBalanceAmount,
-        status: newStatus,
-      },
-    })
+      { isolationLevel: 'Serializable' }
+    )
 
     // Return updated payment with invoice
     const updatedPayment = await prisma.payment.findUnique({

@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
             data: { remainingQty: { decrement: quantity } },
           })
           if (batchDec.count === 0) {
-            return { status: 400 as const, error: 'Insufficient batch quantity for this transaction' }
+            throw new Error('BATCH_INSUFFICIENT')
           }
         } else if (INBOUND.includes(type)) {
           await tx.inventoryBatch.update({
@@ -300,6 +300,12 @@ export async function POST(request: NextRequest) {
       { status: 201 }
     )
   } catch (error: any) {
+    if (error?.message === 'BATCH_INSUFFICIENT') {
+      return NextResponse.json(
+        { error: await translateError('Insufficient batch quantity for this transaction') },
+        { status: 400 }
+      )
+    }
     logger.error({ err: error }, 'Error creating stock transaction:')
     return NextResponse.json(
       { error: await translateError('Failed to create stock transaction'), details: error.message },

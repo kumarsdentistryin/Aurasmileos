@@ -148,6 +148,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       )
     }
 
+    if (body.status === 'PAID' || body.status === 'PARTIALLY_PAID') {
+      return NextResponse.json(
+        {
+          error: await translateError(
+            'Cannot mark invoice as PAID directly; record a payment instead'
+          ),
+        },
+        { status: 400 }
+      )
+    }
+
     const {
       items,
       discountType,

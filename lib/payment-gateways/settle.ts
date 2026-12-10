@@ -97,6 +97,10 @@ export async function settlePayment(input: {
       throw new Error('Payment order does not belong to this invoice')
     }
 
+    if (existing && existing.status === 'REFUNDED') {
+      throw new Error('Payment order has already been refunded')
+    }
+
     if (existing && existing.status === 'COMPLETED') {
       return {
         outcome: 'already_processed',
@@ -113,12 +117,20 @@ export async function settlePayment(input: {
       throw new Error('Invoice not found')
     }
 
+    if (['PAID', 'CANCELLED', 'REFUNDED'].includes(invoice.status)) {
+      throw new Error(`Invoice cannot accept payment in status ${invoice.status}`)
+    }
+
     // Prefer the explicit (gateway-reported) amount, then the amount reserved at
     // order time, then the full outstanding balance.
     const amount =
       input.amount ?? (existing ? Number(existing.amount) : Number(invoice.balanceAmount))
-    const newPaidAmount = Number(invoice.paidAmount) + amount
-    const newBalance = Number(invoice.totalAmount) - newPaidAmount
+    const currentBalance = Number(invoice.balanceAmount)
+    if (!Number.isFinite(amount) || amount <= 0 || amount > currentBalance) {
+      throw new Error('Settlement amount is invalid or exceeds invoice balance')
+    }
+    const newPaidAmount = Math.round((Number(invoice.paidAmount) + amount) * 100) / 100
+    const newBalance = Math.max(0, Math.round((Number(invoice.totalAmount) - newPaidAmount) * 100) / 100)
 
     const settledFields = {
       status: 'COMPLETED' as const,
@@ -162,5 +174,5 @@ export async function settlePayment(input: {
       paymentNo: payment.paymentNo,
       amount,
     }
-  })
+  }, { isolationLevel: 'Serializable' })
 }

@@ -146,11 +146,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       return NextResponse.json({ error: await translateError('Doctor not found') }, { status: 404 })
     }
 
-    // Check for duplicate booking
+    // Check for doctor slot conflict (prevents any patient from double-booking the doctor)
     const existing = await prisma.appointment.findFirst({
       where: {
         hospitalId: hospital.id,
-        patientId: patient.id,
         doctorId,
         scheduledDate: dateObj,
         scheduledTime: time,
@@ -160,7 +159,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
 
     if (existing) {
       return NextResponse.json(
-        { error: await translateError('You already have a booking at this time') },
+        { error: await translateError('This time slot is already booked') },
         { status: 409 }
       )
     }
