@@ -166,6 +166,13 @@ export async function POST(req: NextRequest) {
     }
 
     const balanceAmount = Number(invoice.balanceAmount)
+    if (Number(downPayment) < 0) {
+      return NextResponse.json(
+        { error: await translateError('Down payment cannot be negative') },
+        { status: 400 }
+      )
+    }
+
     const dpAmount = Math.min(Number(downPayment), balanceAmount)
 
     // Calculate total with interest

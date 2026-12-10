@@ -69,7 +69,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   try {
     // Check if user has permission
-    if (!['ADMIN', 'ACCOUNTANT', 'RECEPTIONIST'].includes(session.user.role)) {
+    if (!['ADMIN', 'DOCTOR', 'ACCOUNTANT', 'RECEPTIONIST'].includes(session.user.role)) {
       return NextResponse.json(
         { error: await translateError("You don't have permission to record payments") },
         { status: 403 }
@@ -106,123 +106,148 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       )
     }
 
-    // Check if invoice exists
-    const invoice = await prisma.invoice.findUnique({
-      where: clinicIdWhere(id, hospitalId),
-    })
+    const idempotencyKey =
+      request.headers.get('idempotency-key')?.trim() ||
+      (typeof transactionId === 'string' && transactionId.trim() ? transactionId.trim() : null)
 
-    if (!invoice) {
-      return NextResponse.json(
-        { error: await translateError('Invoice not found') },
-        { status: 404 }
-      )
-    }
+    const txResult = await prisma.$transaction(
+      async (tx) => {
+        const freshInvoice = await tx.invoice.findUnique({
+          where: clinicIdWhere(id, hospitalId),
+        })
 
-    // Check if invoice can accept payments
-    if (invoice.status === 'CANCELLED' || invoice.status === 'REFUNDED') {
-      return NextResponse.json(
-        { error: await translateError('Cannot add payment to a cancelled or refunded invoice') },
-        { status: 400 }
-      )
-    }
+        if (!freshInvoice) {
+          return { status: 404 as const, error: await translateError('Invoice not found') }
+        }
 
-    if (invoice.status === 'PAID') {
-      return NextResponse.json(
-        { error: await translateError('Invoice is already fully paid') },
-        { status: 400 }
-      )
-    }
+        if (idempotencyKey) {
+          const existingPayment = await tx.payment.findFirst({
+            where: {
+              invoiceId: id,
+              hospitalId,
+              transactionId: idempotencyKey,
+              status: 'COMPLETED',
+            },
+          })
+          if (existingPayment) {
+            const existingInv = await tx.invoice.findUnique({
+              where: clinicIdWhere(id, hospitalId),
+              include: {
+                patient: { select: { id: true, patientId: true, firstName: true, lastName: true } },
+                payments: { orderBy: { paymentDate: 'desc' } },
+              },
+            })
+            return { status: 200 as const, payment: existingPayment, invoice: existingInv }
+          }
+        }
 
-    // Check if payment amount exceeds balance
-    const currentBalance = Number(invoice.balanceAmount)
-    if (amount > currentBalance) {
-      return NextResponse.json(
-        {
-          error: await translateError('Payment amount ({amount}) exceeds balance ({balance})', {
+        if (freshInvoice.status === 'CANCELLED' || freshInvoice.status === 'REFUNDED') {
+          return {
+            status: 400 as const,
+            error: await translateError('Cannot add payment to a cancelled or refunded invoice'),
+          }
+        }
+
+        if (freshInvoice.status === 'PAID') {
+          return {
+            status: 400 as const,
+            error: await translateError('Invoice is already fully paid'),
+          }
+        }
+
+        const freshBalance = Number(freshInvoice.balanceAmount)
+        if (amount > freshBalance) {
+          return {
+            status: 400 as const,
+            error: await translateError('Payment amount ({amount}) exceeds balance ({balance})', {
+              amount,
+              balance: freshBalance,
+            }),
+          }
+        }
+
+        const paymentNo = await generatePaymentNo(tx)
+
+        const createdPayment = await tx.payment.create({
+          data: {
+            hospitalId,
+            paymentNo,
+            invoiceId: id,
             amount,
-            balance: currentBalance,
-          }),
-        },
-        { status: 400 }
-      )
-    }
-
-    // Generate payment number
-    const paymentNo = await generatePaymentNo(prisma)
-
-    // Create payment
-    const payment = await prisma.payment.create({
-      data: {
-        hospitalId,
-        paymentNo,
-        invoiceId: id,
-        amount,
-        paymentMethod: paymentMethod as PaymentMethod,
-        paymentDate: new Date(paymentDate),
-        status: 'COMPLETED',
-        transactionId,
-        bankName,
-        chequeNumber,
-        chequeDate: chequeDate ? new Date(chequeDate) : null,
-        upiId,
-        notes,
-      },
-    })
-
-    // Update invoice amounts
-    const newPaidAmount = Number(invoice.paidAmount) + amount
-    const newBalanceAmount = Number(invoice.totalAmount) - newPaidAmount
-
-    // Determine new invoice status
-    let newStatus:
-      'DRAFT' | 'PENDING' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'CANCELLED' | 'REFUNDED' =
-      invoice.status
-    if (newBalanceAmount <= 0) {
-      newStatus = 'PAID'
-    } else if (newPaidAmount > 0) {
-      newStatus = 'PARTIALLY_PAID'
-    }
-
-    // Update the invoice status to PENDING if it's still DRAFT
-    if (invoice.status === 'DRAFT') {
-      newStatus = newBalanceAmount <= 0 ? 'PAID' : 'PARTIALLY_PAID'
-    }
-
-    await prisma.invoice.update({
-      where: clinicIdWhere(id, hospitalId),
-      data: {
-        paidAmount: newPaidAmount,
-        balanceAmount: newBalanceAmount,
-        status: newStatus,
-      },
-    })
-
-    // Return updated invoice with payment
-    const updatedInvoice = await prisma.invoice.findUnique({
-      where: clinicIdWhere(id, hospitalId),
-      include: {
-        patient: {
-          select: {
-            id: true,
-            patientId: true,
-            firstName: true,
-            lastName: true,
+            paymentMethod: paymentMethod as PaymentMethod,
+            paymentDate: new Date(paymentDate),
+            status: 'COMPLETED',
+            transactionId: idempotencyKey || transactionId || null,
+            bankName,
+            chequeNumber,
+            chequeDate: chequeDate ? new Date(chequeDate) : null,
+            upiId,
+            notes,
           },
-        },
-        payments: {
-          orderBy: {
-            paymentDate: 'desc',
+        })
+
+        const newPaidAmount = Math.round((Number(freshInvoice.paidAmount) + amount) * 100) / 100
+        const newBalanceAmount =
+          Math.max(0, Math.round((Number(freshInvoice.totalAmount) - newPaidAmount) * 100) / 100)
+
+        let newStatus:
+          | 'DRAFT'
+          | 'PENDING'
+          | 'PARTIALLY_PAID'
+          | 'PAID'
+          | 'OVERDUE'
+          | 'CANCELLED'
+          | 'REFUNDED' = freshInvoice.status
+        if (newBalanceAmount <= 0) {
+          newStatus = 'PAID'
+        } else if (newPaidAmount > 0) {
+          newStatus = 'PARTIALLY_PAID'
+        }
+        if (freshInvoice.status === 'DRAFT') {
+          newStatus = newBalanceAmount <= 0 ? 'PAID' : 'PARTIALLY_PAID'
+        }
+
+        const updatedInv = await tx.invoice.update({
+          where: clinicIdWhere(id, hospitalId),
+          data: {
+            paidAmount: newPaidAmount,
+            balanceAmount: newBalanceAmount,
+            status: newStatus,
           },
-        },
+          include: {
+            patient: {
+              select: {
+                id: true,
+                patientId: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+            payments: {
+              orderBy: {
+                paymentDate: 'desc',
+              },
+            },
+          },
+        })
+
+        return { status: 201 as const, payment: createdPayment, invoice: updatedInv }
       },
-    })
+      { isolationLevel: 'Serializable' }
+    )
+
+    if ('error' in txResult) {
+      return NextResponse.json({ error: txResult.error }, { status: txResult.status })
+    }
+
+    const { payment, invoice: updatedInvoice } = txResult
 
     return NextResponse.json(
       {
         payment,
         invoice: updatedInvoice,
       },
-      { status: 201 }
+      { status: txResult.status }
     )
   } catch (error) {
     logger.error({ err: error }, 'Error recording payment:')
