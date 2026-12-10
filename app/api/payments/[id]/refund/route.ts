@@ -160,7 +160,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       message: 'Refund processed successfully',
       payment: updatedPayment,
     })
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.message === 'REFUND_NOT_ELIGIBLE') {
+      return NextResponse.json(
+        { error: await translateError('Can only refund completed payments') },
+        { status: 400 }
+      )
+    }
+    if (error?.message === 'ALREADY_REFUNDED') {
+      return NextResponse.json(
+        { error: await translateError('Payment has already been refunded') },
+        { status: 400 }
+      )
+    }
     logger.error({ err: error }, 'Error processing refund:')
     return NextResponse.json(
       { error: await translateError('Failed to process refund') },

@@ -80,11 +80,44 @@ export async function GET(req: NextRequest) {
 
     const slots: { time: string; available: boolean }[] = []
 
-    const whStart = typeof workingHours?.start === 'string' ? workingHours.start : '09:00'
-    const whEnd = typeof workingHours?.end === 'string' ? workingHours.end : '18:00'
+    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+    const dayKey = dayNames[dateObj.getDay()]
+    const whRecord = workingHours as Record<string, any>
+    const dayHours =
+      whRecord && typeof whRecord[dayKey] === 'object' ? whRecord[dayKey] : null
+
+    if (dayHours && dayHours.isOpen === false) {
+      return NextResponse.json({ slots: [] })
+    }
+
+    const whStart =
+      typeof dayHours?.open === 'string'
+        ? dayHours.open
+        : typeof dayHours?.start === 'string'
+          ? dayHours.start
+          : typeof workingHours?.start === 'string'
+            ? workingHours.start
+            : '09:00'
+    const whEnd =
+      typeof dayHours?.close === 'string'
+        ? dayHours.close
+        : typeof dayHours?.end === 'string'
+          ? dayHours.end
+          : typeof workingHours?.end === 'string'
+            ? workingHours.end
+            : '18:00'
     const whLunchStart =
-      typeof workingHours?.lunchStart === 'string' ? workingHours.lunchStart : '13:00'
-    const whLunchEnd = typeof workingHours?.lunchEnd === 'string' ? workingHours.lunchEnd : '14:00'
+      typeof dayHours?.lunchStart === 'string'
+        ? dayHours.lunchStart
+        : typeof workingHours?.lunchStart === 'string'
+          ? workingHours.lunchStart
+          : '13:00'
+    const whLunchEnd =
+      typeof dayHours?.lunchEnd === 'string'
+        ? dayHours.lunchEnd
+        : typeof workingHours?.lunchEnd === 'string'
+          ? workingHours.lunchEnd
+          : '14:00'
 
     const startHour = parseInt(doctorShift?.startTime?.split(':')[0] || whStart.split(':')[0])
     const startMin = parseInt(doctorShift?.startTime?.split(':')[1] || whStart.split(':')[1])

@@ -237,6 +237,14 @@ describe('Payments Detail & Refund API', () => {
         })
         .mockResolvedValueOnce({
           id: 'pay-1',
+          status: 'COMPLETED',
+          amount: 1000,
+          refundAmount: null,
+          invoiceId: 'inv-1',
+          invoice: { paidAmount: 1000, totalAmount: 1000, status: 'PAID' },
+        })
+        .mockResolvedValueOnce({
+          id: 'pay-1',
           status: 'REFUNDED',
           refundAmount: 1000,
           invoice: {
@@ -267,6 +275,14 @@ describe('Payments Detail & Refund API', () => {
 
     it('processes partial refund', async () => {
       ;(prisma.payment.findUnique as any)
+        .mockResolvedValueOnce({
+          id: 'pay-1',
+          status: 'COMPLETED',
+          amount: 1000,
+          refundAmount: null,
+          invoiceId: 'inv-1',
+          invoice: { paidAmount: 1000, totalAmount: 1000, status: 'PAID' },
+        })
         .mockResolvedValueOnce({
           id: 'pay-1',
           status: 'COMPLETED',
