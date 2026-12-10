@@ -178,6 +178,19 @@ export async function POST(request: NextRequest) {
         return { status: 404 as const, error: 'Inventory item not found' }
       }
 
+      if (batchId) {
+        const batch = await tx.inventoryBatch.findFirst({
+          where: { id: batchId, itemId, hospitalId },
+          select: { id: true, expiryDate: true, remainingQty: true },
+        })
+        if (!batch) {
+          return { status: 404 as const, error: 'Inventory batch not found for this item' }
+        }
+        if (OUTBOUND.includes(type) && batch.expiryDate && new Date(batch.expiryDate) < new Date()) {
+          return { status: 400 as const, error: 'Cannot deduct stock from an expired batch' }
+        }
+      }
+
       const previousStock = item.currentStock
       let newStock = previousStock
 
@@ -187,6 +200,38 @@ export async function POST(request: NextRequest) {
 
       if (newStock < 0) {
         return { status: 400 as const, error: 'Insufficient stock for this transaction' }
+      }
+
+      if (OUTBOUND.includes(type)) {
+        const dec = await tx.inventoryItem.updateMany({
+          where: { id: itemId, hospitalId, currentStock: { gte: quantity } },
+          data: { currentStock: { decrement: quantity } },
+        })
+        if (dec.count === 0) {
+          return { status: 400 as const, error: 'Insufficient stock for this transaction' }
+        }
+      } else if (INBOUND.includes(type)) {
+        await tx.inventoryItem.update({
+          where: { id: itemId },
+          data: { currentStock: { increment: quantity } },
+        })
+      }
+
+      if (batchId) {
+        if (OUTBOUND.includes(type)) {
+          const batchDec = await tx.inventoryBatch.updateMany({
+            where: { id: batchId, itemId, hospitalId, remainingQty: { gte: quantity } },
+            data: { remainingQty: { decrement: quantity } },
+          })
+          if (batchDec.count === 0) {
+            return { status: 400 as const, error: 'Insufficient batch quantity for this transaction' }
+          }
+        } else if (INBOUND.includes(type)) {
+          await tx.inventoryBatch.update({
+            where: { id: batchId },
+            data: { remainingQty: { increment: quantity } },
+          })
+        }
       }
 
       const effectiveUnitPrice = unitPrice ?? Number(item.purchasePrice)
@@ -213,22 +258,6 @@ export async function POST(request: NextRequest) {
         },
         select: { id: true },
       })
-
-      await tx.inventoryItem.update({
-        where: { id: itemId },
-        data: { currentStock: newStock },
-      })
-
-      if (batchId) {
-        await tx.inventoryBatch.update({
-          where: { id: batchId },
-          data: {
-            remainingQty: OUTBOUND.includes(type)
-              ? { decrement: quantity }
-              : { increment: quantity },
-          },
-        })
-      }
 
       if (newStock <= item.minimumStock) {
         const alertType = newStock <= 0 ? StockAlertType.OUT_OF_STOCK : StockAlertType.LOW_STOCK

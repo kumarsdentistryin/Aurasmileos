@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { exchangeCodeForTokens, listCalendars } from '@/lib/services/google-calendar'
 import { logger } from '@/lib/logger'
+import { requireAuthAndRole } from '@/lib/api-helpers'
+import { verifyOAuthState } from '@/lib/oauth-state'
+import { encryptSecret } from '@/lib/settings/secrets'
 
 // GET /api/integrations/google-calendar/callback — OAuth callback
 export async function GET(req: NextRequest) {
@@ -19,15 +22,24 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(new URL('/settings/integrations?error=missing_params', req.url))
     }
 
-    // Decode state
-    let userId: string, hospitalId: string
-    try {
-      const decoded = JSON.parse(Buffer.from(state, 'base64url').toString())
-      userId = decoded.userId
-      hospitalId = decoded.hospitalId
-    } catch {
+    // The state must carry our signature and be under ten minutes old.
+    const decoded = verifyOAuthState(state, 'GOOGLE')
+    if (!decoded) {
       return NextResponse.redirect(new URL('/settings/integrations?error=invalid_state', req.url))
     }
+
+    // And the callback must come from the same signed-in user it was issued to.
+    const { error, user, hospitalId } = await requireAuthAndRole()
+    if (error || !user || !hospitalId) {
+      return NextResponse.redirect(new URL('/settings/integrations?error=session_mismatch', req.url))
+    }
+    if (user.id !== decoded.userId || hospitalId !== decoded.hospitalId) {
+      logger.warn({ userId: user.id }, 'Google Calendar callback state does not match the session')
+      return NextResponse.redirect(new URL('/settings/integrations?error=invalid_state', req.url))
+    }
+
+    const userId = decoded.userId
+    const stateHospitalId = decoded.hospitalId
 
     // Exchange code for tokens
     const tokens = await exchangeCodeForTokens(code)
@@ -42,6 +54,10 @@ export async function GET(req: NextRequest) {
       // Default to "primary"
     }
 
+    // Tokens are credentials: store them encrypted, like the other secrets.
+    const accessToken = encryptSecret(tokens.access_token)
+    const refreshToken = tokens.refresh_token ? encryptSecret(tokens.refresh_token) : null
+
     // Upsert the integration record
     await prisma.calendarIntegration.upsert({
       where: {
@@ -51,17 +67,19 @@ export async function GET(req: NextRequest) {
         },
       },
       update: {
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
+        accessToken,
+        // Google sends a refresh token only on first consent; keep the old one
+        // when the response has none.
+        ...(refreshToken ? { refreshToken } : {}),
         calendarId,
         syncEnabled: true,
       },
       create: {
-        hospitalId,
+        hospitalId: stateHospitalId,
         userId,
         provider: 'GOOGLE',
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
+        accessToken,
+        refreshToken: refreshToken || '',
         calendarId,
         syncEnabled: true,
       },

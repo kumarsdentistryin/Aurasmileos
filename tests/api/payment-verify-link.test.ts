@@ -33,10 +33,14 @@ function mockHospitalAuth(overrides: Record<string, unknown> = {}) {
     hospitalId: 'h1',
   }
   vi.mocked(getAuthenticatedHospital).mockResolvedValue({ ...defaults, ...overrides } as any)
+  // The payment routes now use the role-aware helper.
+  vi.mocked(requireAuthAndRole).mockResolvedValue({ ...defaults, ...overrides } as any)
 }
 
 function mockHospitalAuthError() {
-  vi.mocked(getAuthenticatedHospital).mockResolvedValue({
+  const error = NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  vi.mocked(getAuthenticatedHospital).mockResolvedValue({ error } as any)
+  vi.mocked(requireAuthAndRole).mockResolvedValue({
     error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
   } as any)
 }

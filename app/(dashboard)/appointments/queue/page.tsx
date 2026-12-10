@@ -116,6 +116,8 @@ export default function QueueManagementPage() {
   } | null>(null)
   const [billAmount, setBillAmount] = useState('')
   const [billing, setBilling] = useState(false)
+  // Actions are saved on the server or not at all: say so, and let the user retry.
+  const [syncError, setSyncError] = useState<string | null>(null)
   const [clinicName, setClinicName] = useState('Clinic')
 
   const [lanes, setLanes] = useState<Record<LaneId, Appointment[]>>({
@@ -183,12 +185,13 @@ export default function QueueManagementPage() {
     setBusyId(id)
     try {
       await action()
+      setSyncError(null)
       await fetchQueue()
-    } catch {
-      const pending = JSON.parse(window.localStorage.getItem('aurasmile-pending') || '[]')
-      pending.push({ id, at: Date.now() })
-      window.localStorage.setItem('aurasmile-pending', JSON.stringify(pending))
-      window.dispatchEvent(new Event('aurasmile-pending'))
+    } catch (error) {
+      console.error('Queue action failed:', error)
+      setSyncError(
+        'The clinic server could not be reached. Nothing was saved. Check the connection and try again.'
+      )
     } finally {
       setBusyId(null)
     }
@@ -215,57 +218,6 @@ export default function QueueManagementPage() {
       const res = await fetch(`/api/appointments/${id}/check-out`, { method: 'POST' })
       if (!res.ok) throw new Error('checkout failed')
     })
-
-  const saveVisitChart = async () => {
-    if (!openVisit) return
-    const patientId = openVisit.appointment.patient.id
-    const tooth = window.localStorage.getItem(`aurasmile-tooth:${patientId}`) || ''
-    const rx = window.localStorage.getItem(`aurasmile-rx:${patientId}`) || ''
-    const toothNumber = Number(tooth)
-    setBilling(true)
-    try {
-      if (toothNumber >= 11 && toothNumber <= 48) {
-        const chart = await fetch('/api/dental-chart', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            patientId,
-            toothNumber,
-            condition: 'CARIES',
-            notes: rx || null,
-          }),
-        })
-        if (!chart.ok) throw new Error('chart')
-      }
-      if (rx.trim()) {
-        const script = await fetch('/api/prescriptions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            patientId,
-            diagnosis: complaintLabel(openVisit.appointment),
-            notes: `Tooth ${tooth || '—'}. ${rx}`,
-            medications: [
-              {
-                medicationName: rx,
-                dosage: 'As directed',
-                frequency: 'As directed',
-                duration: 'As directed',
-              },
-            ],
-          }),
-        })
-        if (!script.ok) throw new Error('rx')
-      }
-    } catch {
-      const pending = JSON.parse(window.localStorage.getItem('aurasmile-pending') || '[]')
-      pending.push({ patientId, tooth, rx, at: Date.now() })
-      window.localStorage.setItem('aurasmile-pending', JSON.stringify(pending))
-      window.dispatchEvent(new Event('aurasmile-pending'))
-    } finally {
-      setBilling(false)
-    }
-  }
 
   const openWhatsApp = (appointment: Appointment, kind: 'arrive' | 'visit' | 'review') => {
     const patientName = getPatientName(appointment.patient)
@@ -569,6 +521,25 @@ export default function QueueManagementPage() {
           </div>
         ) : (
           <div className="overflow-x-auto pb-2">
+            {syncError && (
+              <div
+                role="alert"
+                className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-900"
+              >
+                <span>{syncError}</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  onClick={() => {
+                    setSyncError(null)
+                    fetchQueue()
+                  }}
+                >
+                  Retry
+                </Button>
+              </div>
+            )}
             <div className="grid min-w-[1080px] grid-cols-4 items-start gap-3">
               {LANE_ORDER.map((laneId) => {
                 const meta = LANE_META[laneId]
@@ -616,35 +587,15 @@ export default function QueueManagementPage() {
                 </span>
               </p>
               <p className="text-[12px] text-slate-500">
-                Chart, prescription, bill, and WhatsApp stay on this visit.
+                Chart and prescribe on the patient record. Actions here are saved on the clinic server.
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <input
-                  aria-label="Tooth"
-                  placeholder="Tooth"
-                  className="h-8 w-20 rounded-md border border-slate-200 px-2 text-[13px]"
-                  defaultValue=""
-                  onChange={(e) => {
-                    window.localStorage.setItem(
-                      `aurasmile-tooth:${openVisit.appointment.patient.id}`,
-                      e.target.value
-                    )
-                  }}
-                />
-                <input
-                  aria-label="Quick prescription"
-                  placeholder="Quick Rx"
-                  className="h-8 w-48 rounded-md border border-slate-200 px-2 text-[13px]"
-                  onChange={(e) => {
-                    window.localStorage.setItem(
-                      `aurasmile-rx:${openVisit.appointment.patient.id}`,
-                      e.target.value
-                    )
-                  }}
-                />
-                <Button size="sm" className="h-8" disabled={billing} onClick={saveVisitChart}>
-                  {billing ? 'Saving…' : 'Save tooth & Rx'}
-                </Button>
+                <Link
+                  href={`/patients/${openVisit.appointment.patient.id}`}
+                  className="inline-flex h-8 items-center rounded-md border border-slate-200 px-2.5 text-[13px] text-slate-800 hover:bg-slate-50"
+                >
+                  Open patient record
+                </Link>
                 {openVisit.lane === 'arriving' && (
                   <Button
                     size="sm"

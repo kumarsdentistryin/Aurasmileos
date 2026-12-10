@@ -218,12 +218,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Check if doctor exists
-    const doctor = await prisma.staff.findUnique({
+    // Check if doctor exists and is an active DOCTOR or ADMIN
+    const doctor = await prisma.staff.findFirst({
       where: { id: doctorId, hospitalId },
+      include: { user: { select: { role: true, isActive: true } } },
     })
     if (!doctor) {
       return NextResponse.json({ error: await translateError('Doctor not found') }, { status: 404 })
+    }
+    if (!doctor.isActive || !doctor.user?.isActive || !['ADMIN', 'DOCTOR'].includes(doctor.user.role)) {
+      return NextResponse.json(
+        { error: await translateError('Treatment provider must be an active doctor') },
+        { status: 400 }
+      )
     }
 
     // Check if procedure exists

@@ -30,7 +30,11 @@ interface PrescriptionDetail {
     gender: string | null
     address: string | null
     city: string | null
-    allergies: string | null
+    medicalHistory?: {
+      drugAllergies?: string | null
+      foodAllergies?: string | null
+      materialAllergies?: string | null
+    } | null
   }
   doctor: {
     id: string
@@ -140,12 +144,15 @@ export default function PrescriptionDetailPage() {
     )
   }
 
-  const patientAge = prescription.patient.dateOfBirth
-    ? Math.floor(
-        (Date.now() - new Date(prescription.patient.dateOfBirth).getTime()) /
-          (365.25 * 24 * 60 * 60 * 1000)
-      )
-    : null
+  const patientAge = (() => {
+    if (!prescription.patient.dateOfBirth) return null
+    const dob = new Date(prescription.patient.dateOfBirth)
+    const now = new Date()
+    let age = now.getFullYear() - dob.getFullYear()
+    const m = now.getMonth() - dob.getMonth()
+    if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) age--
+    return Math.max(0, age)
+  })()
 
   return (
     <>
@@ -156,8 +163,15 @@ export default function PrescriptionDetailPage() {
             <ArrowLeft className="h-4 w-4 mr-2" /> {t('back')}
           </Button>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={handleDelete} className="text-destructive">
-              <Trash2 className="h-4 w-4 mr-2" /> {t('delete')}
+            <Button
+              variant="outline"
+              onClick={() =>
+                router.push(
+                  `/prescriptions/new?patientId=${prescription.patient.id}&supersedesId=${prescription.id}`
+                )
+              }
+            >
+              Revise / Supersede
             </Button>
             <Button onClick={handlePrint}>
               <Printer className="h-4 w-4 mr-2" /> {t('print')}
@@ -239,11 +253,23 @@ export default function PrescriptionDetailPage() {
                 <span className="text-muted-foreground">{t('phoneLabel')}</span>
                 <span>{prescription.patient.phone}</span>
               </div>
-              {prescription.patient.allergies && (
-                <div className="col-span-2 text-destructive font-medium">
-                  {t('allergiesLabel', { allergies: prescription.patient.allergies })}
-                </div>
-              )}
+              {(() => {
+                // Allergies live in MedicalHistory, not on the patient row.
+                const history = prescription.patient.medicalHistory
+                const allergies = [
+                  history?.drugAllergies,
+                  history?.foodAllergies,
+                  history?.materialAllergies,
+                ]
+                  .filter((value: unknown): value is string => typeof value === 'string' && !!value)
+                  .join(', ')
+                if (!allergies) return null
+                return (
+                  <div className="col-span-2 text-destructive font-medium">
+                    {t('allergiesLabel', { allergies })}
+                  </div>
+                )
+              })()}
             </div>
 
             {prescription.diagnosis && (

@@ -32,20 +32,22 @@ function getSurfaces(toothNum: number): string[] {
   return ['M', 'D', isAnterior ? 'I' : 'O', 'B', 'L']
 }
 
-// ─── Condition palette (from DESIGN.md) ─────────────────────────────────────
+// ─── Condition palette (matches prisma/schema.prisma ToothCondition enum) ───
 export const CONDITIONS = [
-  { value: 'HEALTHY',    label: 'Sound',      color: '#94A3B8', bg: '#FAF9F5' },
-  { value: 'CARIES',     label: 'Caries',     color: '#B91C1C', bg: '#FEE2E2' },
-  { value: 'COMPOSITE',  label: 'Composite',  color: '#3B6998', bg: '#DBEAFE' },
-  { value: 'AMALGAM',    label: 'Amalgam',    color: '#475569', bg: '#F1F5F9' },
-  { value: 'CROWN',      label: 'Crown',      color: '#B45309', bg: '#FEF3C7' },
-  { value: 'ROOT_CANAL', label: 'RCT',        color: '#166534', bg: '#DCFCE7' },
-  { value: 'MISSING',    label: 'Missing',    color: '#64748B', bg: '#F8FAFC' },
-  { value: 'IMPLANT',    label: 'Implant',    color: '#5B4B8A', bg: '#EDE9FE' },
-  { value: 'FRACTURE',   label: 'Fracture',   color: '#C2410C', bg: '#FFF7ED' },
-  { value: 'EXTRACTION', label: 'Extracted',  color: '#9F1239', bg: '#FFF1F2' },
-  { value: 'BRIDGE',     label: 'Bridge',     color: '#854D0E', bg: '#FEF9C3' },
-  { value: 'SENSITIVE',  label: 'Sensitive',  color: '#0369A1', bg: '#E0F2FE' },
+  { value: 'HEALTHY',     label: 'Sound',       color: '#94A3B8', bg: '#FAF9F5' },
+  { value: 'CARIES',      label: 'Caries',      color: '#B91C1C', bg: '#FEE2E2' },
+  { value: 'FILLED',      label: 'Filled',      color: '#3B6998', bg: '#DBEAFE' },
+  { value: 'CROWN',       label: 'Crown',       color: '#B45309', bg: '#FEF3C7' },
+  { value: 'ROOT_CANAL',  label: 'RCT',         color: '#166534', bg: '#DCFCE7' },
+  { value: 'MISSING',     label: 'Missing',     color: '#64748B', bg: '#F8FAFC' },
+  { value: 'IMPLANT',     label: 'Implant',     color: '#5B4B8A', bg: '#EDE9FE' },
+  { value: 'FRACTURED',   label: 'Fractured',   color: '#C2410C', bg: '#FFF7ED' },
+  { value: 'EXTRACTION',  label: 'Extraction',  color: '#9F1239', bg: '#FFF1F2' },
+  { value: 'BRIDGE',      label: 'Bridge',      color: '#854D0E', bg: '#FEF9C3' },
+  { value: 'SENSITIVE',   label: 'Sensitive',   color: '#0369A1', bg: '#E0F2FE' },
+  { value: 'MOBILITY',    label: 'Mobility',    color: '#7C2D12', bg: '#FFEDD5' },
+  { value: 'ABSCESS',     label: 'Abscess',     color: '#991B1B', bg: '#FEE2E2' },
+  { value: 'PERIODONTAL', label: 'Periodontal', color: '#0F766E', bg: '#CCFBF1' },
 ] as const
 
 export type ConditionValue = (typeof CONDITIONS)[number]['value']
@@ -85,6 +87,7 @@ function ToothButton({
 
   return (
     <motion.button
+      type="button"
       whileHover={readOnly ? {} : { scale: 1.08, y: -2 }}
       whileTap={readOnly ? {} : { scale: 0.93 }}
       transition={{ duration: 0.12, ease: 'easeOut' }}

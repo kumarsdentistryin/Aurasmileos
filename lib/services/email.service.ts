@@ -5,6 +5,7 @@ import prisma from '@/lib/prisma'
 import nodemailer from 'nodemailer'
 import type { Transporter } from 'nodemailer'
 import { enqueue } from '@/lib/queue'
+import { decryptSecret } from '@/lib/settings/secrets'
 
 export interface EmailConfig {
   host: string
@@ -103,7 +104,8 @@ class EmailService {
       secure: settings.find((s) => s.key === 'email.smtp.secure')?.value === 'true',
       auth: {
         user: settings.find((s) => s.key === 'email.smtp.user')?.value || '',
-        pass: settings.find((s) => s.key === 'email.smtp.password')?.value || '',
+        // Encrypted at rest; legacy plain rows pass through.
+        pass: decryptSecret(settings.find((s) => s.key === 'email.smtp.password')?.value),
       },
       from: {
         name: settings.find((s) => s.key === 'email.from.name')?.value || 'Your Dental Clinic',

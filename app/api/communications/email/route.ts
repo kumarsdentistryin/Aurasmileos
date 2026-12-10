@@ -53,7 +53,7 @@ const sendWithTemplateSchema = z.object({
 
 // POST /api/communications/email - Send email
 export async function POST(req: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'RECEPTIONIST'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

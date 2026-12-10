@@ -12,6 +12,12 @@ vi.mock('@/lib/rate-limit', () => ({
   getClientIp: vi.fn(() => 'test-ip'),
 }))
 
+// The real HMAC check needs a live NEXTAUTH_SECRET; the booking flow's use of
+// it is covered by the OTP route's own tests.
+vi.mock('@/lib/patient-auth', () => ({
+  otpMatches: vi.fn(() => true),
+}))
+
 // ── Imports (after mocks) ────────────────────────────────────────────────────
 
 import { GET as publicDoctorsGET } from '@/app/api/public/[slug]/doctors/route'
@@ -32,6 +38,19 @@ function makeReq(path: string, method = 'GET', body?: any): NextRequest {
 
 function makeParams(slug: string) {
   return { params: Promise.resolve({ slug }) }
+}
+
+const FUTURE_DATE = '2027-03-15'
+
+function bookingBody(overrides: Record<string, unknown> = {}) {
+  return {
+    phone: '9876543210',
+    doctorId: 'd1',
+    date: FUTURE_DATE,
+    time: '10:00',
+    otp: '123456',
+    ...overrides,
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -93,7 +112,14 @@ describe('GET /api/public/[slug]/doctors', () => {
 // ═════════════════════════════════════════════════════════════════════════════
 
 describe('POST /api/public/[slug]/book', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(prisma.patientOTP.findFirst).mockResolvedValue({
+      id: 'otp1',
+      otp: 'stored-hash',
+      attempts: 0,
+    } as any)
+  })
 
   it('returns 400 when required fields missing', async () => {
     const res = await publicBookPOST(
@@ -103,16 +129,54 @@ describe('POST /api/public/[slug]/book', () => {
     expect(res.status).toBe(400)
   })
 
+  it('requires a verified OTP before booking', async () => {
+    vi.mocked(prisma.hospital.findUnique).mockResolvedValue({
+      id: 'h1',
+      patientPortalEnabled: true,
+    } as any)
+    // No live code for this phone.
+    vi.mocked(prisma.patientOTP.findFirst).mockResolvedValue(null)
+
+    const res = await publicBookPOST(
+      makeReq('/api/public/test/book', 'POST', bookingBody()),
+      makeParams('test')
+    )
+
+    expect(res.status).toBe(400)
+    expect(prisma.appointment.create).not.toHaveBeenCalled()
+  })
+
+  it('rejects a booking without an OTP field', async () => {
+    const body = bookingBody()
+    delete body.otp
+
+    const res = await publicBookPOST(
+      makeReq('/api/public/test/book', 'POST', body),
+      makeParams('test')
+    )
+    expect(res.status).toBe(400)
+    expect(prisma.appointment.create).not.toHaveBeenCalled()
+  })
+
+  it('rejects a date in the past', async () => {
+    vi.mocked(prisma.hospital.findUnique).mockResolvedValue({
+      id: 'h1',
+      patientPortalEnabled: true,
+    } as any)
+
+    const res = await publicBookPOST(
+      makeReq('/api/public/test/book', 'POST', bookingBody({ date: '2020-01-01' })),
+      makeParams('test')
+    )
+    expect(res.status).toBe(400)
+    expect(prisma.appointment.create).not.toHaveBeenCalled()
+  })
+
   it('returns 404 when clinic not found', async () => {
     vi.mocked(prisma.hospital.findUnique).mockResolvedValue(null)
 
     const res = await publicBookPOST(
-      makeReq('/api/public/nonexistent/book', 'POST', {
-        phone: '9876543210',
-        doctorId: 'd1',
-        date: '2026-03-15',
-        time: '10:00',
-      }),
+      makeReq('/api/public/nonexistent/book', 'POST', bookingBody()),
       makeParams('nonexistent')
     )
     expect(res.status).toBe(404)
@@ -125,12 +189,7 @@ describe('POST /api/public/[slug]/book', () => {
     } as any)
 
     const res = await publicBookPOST(
-      makeReq('/api/public/test/book', 'POST', {
-        phone: '9876543210',
-        doctorId: 'd1',
-        date: '2026-03-15',
-        time: '10:00',
-      }),
+      makeReq('/api/public/test/book', 'POST', bookingBody()),
       makeParams('test')
     )
     expect(res.status).toBe(403)
@@ -144,12 +203,7 @@ describe('POST /api/public/[slug]/book', () => {
     vi.mocked(prisma.patient.findFirst).mockResolvedValue(null)
 
     const res = await publicBookPOST(
-      makeReq('/api/public/test/book', 'POST', {
-        phone: '9876543210',
-        doctorId: 'd1',
-        date: '2026-03-15',
-        time: '10:00',
-      }),
+      makeReq('/api/public/test/book', 'POST', bookingBody()),
       makeParams('test')
     )
     expect(res.status).toBe(404)
@@ -168,12 +222,7 @@ describe('POST /api/public/[slug]/book', () => {
     vi.mocked(prisma.staff.findFirst).mockResolvedValue(null)
 
     const res = await publicBookPOST(
-      makeReq('/api/public/test/book', 'POST', {
-        phone: '9876543210',
-        doctorId: 'd-none',
-        date: '2026-03-15',
-        time: '10:00',
-      }),
+      makeReq('/api/public/test/book', 'POST', bookingBody({ doctorId: 'd-none' })),
       makeParams('test')
     )
     expect(res.status).toBe(404)
@@ -198,12 +247,7 @@ describe('POST /api/public/[slug]/book', () => {
     vi.mocked(prisma.appointment.findFirst).mockResolvedValue({ id: 'a-existing' } as any)
 
     const res = await publicBookPOST(
-      makeReq('/api/public/test/book', 'POST', {
-        phone: '9876543210',
-        doctorId: 'd1',
-        date: '2026-03-15',
-        time: '10:00',
-      }),
+      makeReq('/api/public/test/book', 'POST', bookingBody()),
       makeParams('test')
     )
     expect(res.status).toBe(409)
@@ -227,22 +271,15 @@ describe('POST /api/public/[slug]/book', () => {
     vi.mocked(prisma.appointment.findFirst)
       .mockResolvedValueOnce(null) // no duplicate
       .mockResolvedValueOnce({ appointmentNo: 'APT00099' } as any) // last appt for number gen
-    // Wait - the findFirst is called twice: once for duplicate check, once for last appt number
-    // Actually looking at the code: first findFirst checks duplicate, second findFirst gets last appt
     vi.mocked(prisma.appointment.create).mockResolvedValue({
       appointmentNo: 'APT00100',
-      scheduledDate: new Date('2026-03-15'),
+      scheduledDate: new Date(FUTURE_DATE),
       scheduledTime: '10:00',
     } as any)
+    vi.mocked(prisma.patientOTP.update).mockResolvedValue({} as any)
 
     const res = await publicBookPOST(
-      makeReq('/api/public/test/book', 'POST', {
-        phone: '9876543210',
-        doctorId: 'd1',
-        date: '2026-03-15',
-        time: '10:00',
-        chiefComplaint: 'Tooth pain',
-      }),
+      makeReq('/api/public/test/book', 'POST', bookingBody({ chiefComplaint: 'Tooth pain' })),
       makeParams('test')
     )
     const body = await res.json()
@@ -251,5 +288,9 @@ describe('POST /api/public/[slug]/book', () => {
     expect(body.success).toBe(true)
     expect(body.appointment.appointmentNo).toBe('APT00100')
     expect(body.appointment.doctor).toBe('Dr. Dr Smith')
+    // The code is consumed so it cannot book twice.
+    expect(prisma.patientOTP.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { verified: true } })
+    )
   })
 })

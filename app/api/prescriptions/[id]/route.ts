@@ -85,7 +85,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 }
 
-// DELETE — delete prescription
+// DELETE — issued prescriptions are immutable (medical record compliance)
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -107,11 +107,17 @@ export async function DELETE(
       )
     }
 
-    await prisma.prescription.delete({ where: { id } })
-
-    return NextResponse.json({ success: true, message: 'Prescription deleted' })
+    return NextResponse.json(
+      {
+        error: await translateError(
+          'Issued prescriptions are immutable and cannot be deleted; issue a superseding prescription instead'
+        ),
+        code: 'PRESCRIPTION_IMMUTABLE',
+      },
+      { status: 405 }
+    )
   } catch (err: any) {
-    logger.error({ err }, 'Error deleting prescription:')
+    logger.error({ err }, 'Error checking prescription immutability:')
     return NextResponse.json(
       { error: await translateError(err.message || 'Failed to delete prescription') },
       { status: 500 }

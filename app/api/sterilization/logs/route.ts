@@ -45,7 +45,7 @@ export async function GET(req: Request) {
  * Record a sterilization cycle. Auto-updates instrument status and cycle count.
  */
 export async function POST(req: Request) {
-  const { error, hospitalId, user } = await requireAuthAndRole(['ADMIN', 'DOCTOR'])
+  const { error, hospitalId, user } = await requireAuthAndRole(['ADMIN', 'DOCTOR', 'LAB_TECH'])
   if (error) return error
 
   const body = await req.json()
@@ -64,30 +64,34 @@ export async function POST(req: Request) {
     completedAt,
   } = body
 
-  if (!instrumentId || !method || !startedAt) {
+  if (!instrumentId || !method || !startedAt || !result) {
     return NextResponse.json(
-      { error: await translateError('instrumentId, method, and startedAt are required') },
+      { error: await translateError('instrumentId, method, startedAt, and result are required') },
       { status: 400 }
     )
   }
 
-  // Verify instrument belongs to hospital
-  const instrument = await prisma.instrument.findFirst({
-    where: { id: instrumentId, hospitalId: hospitalId! },
-  })
-  if (!instrument) {
+  if (!['PASS', 'FAIL', 'INCONCLUSIVE'].includes(result)) {
     return NextResponse.json(
-      { error: await translateError('Instrument not found') },
-      { status: 404 }
+      { error: await translateError('Invalid sterilization result') },
+      { status: 400 }
     )
   }
 
-  const cycleNumber = instrument.sterilizationCycleCount + 1
-  const logResult = result || 'PASS'
+  const logResult =
+    biologicalIndicator === 'FAIL' || chemicalIndicator === 'FAIL' ? 'FAIL' : result
 
-  // Create log + update instrument in a transaction
-  const [log] = await prisma.$transaction([
-    prisma.sterilizationLog.create({
+  // Verify instrument, compute cycle number, and update atomically in a transaction
+  const txResult = await prisma.$transaction(async (tx) => {
+    const instrument = await tx.instrument.findFirst({
+      where: { id: instrumentId, hospitalId: hospitalId! },
+    })
+    if (!instrument) {
+      return { notFound: true as const }
+    }
+
+    const cycleNumber = instrument.sterilizationCycleCount + 1
+    const createdLog = await tx.sterilizationLog.create({
       data: {
         hospitalId: hospitalId!,
         instrumentId,
@@ -105,16 +109,26 @@ export async function POST(req: Request) {
         startedAt: new Date(startedAt),
         completedAt: completedAt ? new Date(completedAt) : null,
       },
-    }),
-    prisma.instrument.update({
+    })
+
+    await tx.instrument.update({
       where: { id: instrumentId },
       data: {
         sterilizationCycleCount: cycleNumber,
         lastSterilizedAt: completedAt ? new Date(completedAt) : new Date(startedAt),
         status: logResult === 'PASS' ? 'AVAILABLE' : 'MAINTENANCE',
       },
-    }),
-  ])
+    })
 
-  return NextResponse.json({ log }, { status: 201 })
+    return { notFound: false as const, log: createdLog }
+  })
+
+  if (txResult.notFound) {
+    return NextResponse.json(
+      { error: await translateError('Instrument not found') },
+      { status: 404 }
+    )
+  }
+
+  return NextResponse.json({ log: txResult.log }, { status: 201 })
 }

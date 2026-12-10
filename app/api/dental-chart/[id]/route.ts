@@ -156,13 +156,29 @@ export async function DELETE(
       )
     }
 
-    // Hard delete the entry
-    await prisma.dentalChartEntry.delete({
-      where: { id },
-    })
+    // Soft-delete: mark resolved and record audit trail instead of hard-deleting clinical history
+    await prisma.$transaction([
+      prisma.dentalChartEntry.update({
+        where: { id },
+        data: {
+          resolvedDate: entry.resolvedDate ?? new Date(),
+          notes: entry.notes ? `${entry.notes} [Removed]` : '[Removed]',
+        },
+      }),
+      prisma.auditLog.create({
+        data: {
+          hospitalId,
+          userId: session!.user!.id,
+          action: 'DELETE',
+          entityType: 'DentalChartEntry',
+          entityId: id,
+          description: `Soft-removed dental chart entry for tooth ${entry.toothNumber} (${entry.condition})`,
+        },
+      }),
+    ])
 
     return NextResponse.json({
-      message: 'Dental chart entry deleted successfully',
+      message: 'Dental chart entry archived successfully',
     })
   } catch (error) {
     logger.error({ err: error }, 'Error deleting dental chart entry:')

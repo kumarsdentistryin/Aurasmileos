@@ -42,7 +42,22 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       }
     }
 
-    if (body.referredPatientId !== undefined) updateData.referredPatientId = body.referredPatientId
+    if (body.referredPatientId !== undefined) {
+      if (body.referredPatientId) {
+        // The referred patient must be one of this clinic's patients.
+        const referred = await prisma.patient.findFirst({
+          where: { id: body.referredPatientId, hospitalId },
+          select: { id: true },
+        })
+        if (!referred) {
+          return NextResponse.json(
+            { error: await translateError('Patient not found for this clinic') },
+            { status: 400 }
+          )
+        }
+      }
+      updateData.referredPatientId = body.referredPatientId
+    }
     if (body.rewardType !== undefined) updateData.rewardType = body.rewardType
     if (body.rewardValue !== undefined) updateData.rewardValue = body.rewardValue
 

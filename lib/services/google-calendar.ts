@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { decryptSecret, encryptSecret } from '@/lib/settings/secrets'
 
 // Google Calendar OAuth2 and sync service
 // Uses Google Calendar API v3 via REST (no googleapis package needed)
@@ -110,7 +111,7 @@ async function getValidAccessToken(integration: {
 
   await prisma.calendarIntegration.update({
     where: { id: integration.id },
-    data: { accessToken: tokens.access_token },
+    data: { accessToken: encryptSecret(tokens.access_token) },
   })
 
   return tokens.access_token
@@ -251,8 +252,9 @@ export async function syncAppointments(
 
   const accessToken = await getValidAccessToken({
     id: integration.id,
-    accessToken: integration.accessToken,
-    refreshToken: integration.refreshToken,
+    // Stored encrypted (see the callback); legacy plain rows pass through.
+    accessToken: decryptSecret(integration.accessToken),
+    refreshToken: decryptSecret(integration.refreshToken),
   })
 
   const calendarId = integration.calendarId || 'primary'

@@ -21,6 +21,11 @@ import {
 } from '@/app/api/devices/status/route'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
+import { hashDeviceKey } from '@/lib/device-keys'
+
+const DEVICE_KEY = 'test-device-key'
+const DEVICE_KEY_HEADER = { 'x-device-key': DEVICE_KEY }
+const deviceWithKey = { id: 'd1', metadata: { apiKeyHash: hashDeviceKey(DEVICE_KEY) } }
 
 // ── Auth helpers ─────────────────────────────────────────────────────────────
 
@@ -39,12 +44,19 @@ function mockAuthError() {
   } as any)
 }
 
-function makeReq(path: string, method = 'GET', body?: any): NextRequest {
+function makeReq(
+  path: string,
+  method = 'GET',
+  body?: any,
+  headers: Record<string, string> = {}
+): NextRequest {
   const url = `http://localhost${path}`
   const init: any = { method }
   if (body) {
     init.body = JSON.stringify(body)
-    init.headers = { 'Content-Type': 'application/json' }
+    init.headers = { 'Content-Type': 'application/json', ...headers }
+  } else if (Object.keys(headers).length > 0) {
+    init.headers = headers
   }
   return new NextRequest(url, init)
 }
@@ -166,17 +178,36 @@ describe('POST /api/devices/data', () => {
     expect(res.status).toBe(404)
   })
 
-  it('records data and updates device status to ONLINE', async () => {
-    vi.mocked(prisma.device.findUnique).mockResolvedValue({ id: 'd1' } as any)
-    vi.mocked(prisma.deviceDataLog.create).mockResolvedValue({ id: 'log1' } as any)
-    vi.mocked(prisma.device.update).mockResolvedValue({} as any)
+  it('rejects an unauthenticated device', async () => {
+    vi.mocked(prisma.device.findUnique).mockResolvedValue(deviceWithKey as any)
 
     const res = await dataPOST(
       makeReq('/api/devices/data', 'POST', {
         deviceId: 'd1',
         data: { temperature: 36.5 },
-        eventType: 'READING',
       })
+    )
+
+    expect(res.status).toBe(401)
+    expect(prisma.deviceDataLog.create).not.toHaveBeenCalled()
+  })
+
+  it('records data and updates device status to ONLINE', async () => {
+    vi.mocked(prisma.device.findUnique).mockResolvedValue(deviceWithKey as any)
+    vi.mocked(prisma.deviceDataLog.create).mockResolvedValue({ id: 'log1' } as any)
+    vi.mocked(prisma.device.update).mockResolvedValue({} as any)
+
+    const res = await dataPOST(
+      makeReq(
+        '/api/devices/data',
+        'POST',
+        {
+          deviceId: 'd1',
+          data: { temperature: 36.5 },
+          eventType: 'READING',
+        },
+        DEVICE_KEY_HEADER
+      )
     )
     const body = await res.json()
 
@@ -190,16 +221,21 @@ describe('POST /api/devices/data', () => {
   })
 
   it('sets device status to ERROR on error event', async () => {
-    vi.mocked(prisma.device.findUnique).mockResolvedValue({ id: 'd1' } as any)
+    vi.mocked(prisma.device.findUnique).mockResolvedValue(deviceWithKey as any)
     vi.mocked(prisma.deviceDataLog.create).mockResolvedValue({ id: 'log2' } as any)
     vi.mocked(prisma.device.update).mockResolvedValue({} as any)
 
     await dataPOST(
-      makeReq('/api/devices/data', 'POST', {
-        deviceId: 'd1',
-        data: { error: 'sensor fault' },
-        eventType: 'ERROR',
-      })
+      makeReq(
+        '/api/devices/data',
+        'POST',
+        {
+          deviceId: 'd1',
+          data: { error: 'sensor fault' },
+          eventType: 'ERROR',
+        },
+        DEVICE_KEY_HEADER
+      )
     )
 
     expect(prisma.device.update).toHaveBeenCalledWith(

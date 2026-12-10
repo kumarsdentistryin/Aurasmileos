@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { StaffInviteStatus, Role } from '@/lib/generated/prisma/enums'
@@ -22,6 +23,19 @@ const acceptInviteSchema = z.object({
 // Accept an invite and create user account
 export async function POST(request: Request) {
   try {
+    // Tokens are guesses at a secret: throttle them per IP.
+    const rate = await checkRateLimit(
+      `invite-accept-ip:${getClientIp(request as unknown as NextRequest)}`,
+      10,
+      10 * 60 * 1000
+    )
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: await translateError('Too many attempts. Please try again later.') },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(rate.retryAfterMs / 1000)) } }
+      )
+    }
+
     const body = await request.json()
     const validated = acceptInviteSchema.safeParse(body)
 
@@ -163,6 +177,18 @@ export async function POST(request: Request) {
 // GET endpoint to validate token and get invite details
 export async function GET(request: Request) {
   try {
+    const rate = await checkRateLimit(
+      `invite-validate-ip:${getClientIp(request as unknown as NextRequest)}`,
+      30,
+      10 * 60 * 1000
+    )
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: await translateError('Too many attempts. Please try again later.') },
+        { status: 429 }
+      )
+    }
+
     const { searchParams } = new URL(request.url)
     const token = searchParams.get('token')
 

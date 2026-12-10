@@ -206,6 +206,29 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         balanceAmount: calculatedTotals.totalAmount - Number(existingInvoice.paidAmount),
       }
 
+      // Every treatment id on an item must belong to this clinic. Otherwise a
+      // caller could link their invoice to another hospital's treatment.
+      const rawTreatmentIds: unknown[] = items.map((item: any) => item.treatmentId)
+      const itemTreatmentIds = Array.from(
+        new Set(
+          rawTreatmentIds.filter(
+            (value): value is string => typeof value === 'string' && value.length > 0
+          )
+        )
+      )
+      if (itemTreatmentIds.length > 0) {
+        const owned = await prisma.treatment.findMany({
+          where: { id: { in: itemTreatmentIds }, hospitalId },
+          select: { id: true },
+        })
+        if (owned.length !== itemTreatmentIds.length) {
+          return NextResponse.json(
+            { error: await translateError('Treatment not found for this clinic') },
+            { status: 400 }
+          )
+        }
+      }
+
       // Delete existing items and create new ones
       await prisma.invoiceItem.deleteMany({
         where: { invoiceId: id },

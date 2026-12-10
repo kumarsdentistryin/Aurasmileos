@@ -15,7 +15,6 @@ import { CommandBar } from '@/components/ai/command-bar'
 import { ChatWidget } from '@/components/ai/chat-widget'
 import { Breadcrumb } from '@/components/ui/breadcrumb'
 import { KeyboardShortcutHelp } from '@/components/layout/keyboard-shortcut-help'
-import { OfflineSyncBanner } from '@/components/layout/offline-sync-banner'
 
 interface DashboardShellProps {
   children: React.ReactNode
@@ -110,7 +109,6 @@ export function DashboardShell({ children, user, hospital }: DashboardShellProps
       </SidebarProvider>
       <CommandBar />
       {!hideFloatingChat && <ChatWidget />}
-      <OfflineSyncBanner />
       <KeyboardShortcutHelp />
     </AIProvider>
   )

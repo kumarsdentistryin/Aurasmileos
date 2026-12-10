@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { drainOutbox } from '@/lib/services/outbox.service'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { bearerToken, secretsMatch } from '@/lib/secure-compare'
 
 /**
  * GET /api/cron/outbox
@@ -15,8 +16,11 @@ import { translateError } from '@/lib/i18n/api-messages'
  * Secured via CRON_SECRET Bearer token.
  */
 export async function GET(req: Request) {
-  const secret = req.headers.get('Authorization')?.replace('Bearer ', '')
-  if (!secret || !process.env.CRON_SECRET || secret !== process.env.CRON_SECRET) {
+  if (!process.env.CRON_SECRET) {
+    return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
+  }
+
+  if (!secretsMatch(process.env.CRON_SECRET, bearerToken(req.headers.get('authorization')))) {
     return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
   }
 

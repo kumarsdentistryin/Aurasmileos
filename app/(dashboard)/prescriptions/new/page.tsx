@@ -25,7 +25,21 @@ interface Patient {
   lastName: string
   phone: string
   dateOfBirth: string | null
-  allergies: string | null
+  medicalHistory?: {
+    hasAllergies?: boolean
+    drugAllergies?: string | null
+    foodAllergies?: string | null
+    materialAllergies?: string | null
+  } | null
+}
+
+/** One line of allergy text for the warning banner, or '' when there is none. */
+function allergySummary(patient: Patient | null): string {
+  const history = patient?.medicalHistory
+  if (!history) return ''
+  return [history.drugAllergies, history.foodAllergies, history.materialAllergies]
+    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    .join(', ')
 }
 
 interface MedicationOption {
@@ -232,20 +246,29 @@ export default function NewPrescriptionPage() {
       return
     }
 
-    const validMeds = medications.filter(
-      (m) => m.medicationName && m.dosage && m.frequency && m.duration
-    )
-    if (validMeds.length === 0) {
+    // A half-filled row is never dropped on the way to the server: name it and
+    // let the doctor finish or remove it.
+    const incompleteRows = medications
+      .map((med, index) => ({ med, row: index + 1 }))
+      .filter(
+        ({ med }) =>
+          !med.medicationName.trim() ||
+          !med.dosage.trim() ||
+          !med.frequency.trim() ||
+          !med.duration.trim()
+      )
+    if (incompleteRows.length > 0) {
       toast({
         variant: 'destructive',
         title: t('errorTitle'),
-        description: t('addMedError'),
+        description: `Complete or remove row${incompleteRows.length > 1 ? 's' : ''} ${incompleteRows
+          .map(({ row }) => row)
+          .join(', ')}: name, dose, frequency and duration are required.`,
       })
       return
     }
 
-    setSaving(true)
-    try {
+    const submit = async (overrideReason?: string) => {
       const res = await fetch('/api/prescriptions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -254,7 +277,9 @@ export default function NewPrescriptionPage() {
           diagnosis,
           notes,
           validUntil: validUntil || null,
-          medications: validMeds.map((m) => ({
+          overrideReason,
+          supersedesId: searchParams.get('supersedesId') || undefined,
+          medications: medications.map((m) => ({
             medicationId: m.medicationId,
             medicationName: m.medicationName,
             dosage: m.dosage,
@@ -267,8 +292,41 @@ export default function NewPrescriptionPage() {
           })),
         }),
       })
-      const result = await res.json()
-      if (!res.ok) throw new Error(result.error)
+      return { res, result: await res.json() }
+    }
+
+    setSaving(true)
+    try {
+      let { res, result } = await submit()
+
+      // An allergy or contraindication clash needs an explicit reason from the
+      // doctor; it is recorded in the audit log with the prescription.
+      if (!res.ok && result.code === 'ALLERGY_CONFLICT') {
+        const message = (result.details?.conflicts || [])
+          .map((conflict: { message: string }) => conflict.message)
+          .join('\n')
+        const reason = window.prompt(
+          `${message}\n\nTo prescribe anyway, type the clinical reason. Leave blank to cancel.`
+        )
+        if (!reason?.trim()) {
+          toast({
+            variant: 'destructive',
+            title: t('errorTitle'),
+            description: message || 'Allergy conflict. Prescription not saved.',
+          })
+          return
+        }
+        ;({ res, result } = await submit(reason.trim()))
+      }
+
+      if (!res.ok) {
+        const rowErrors = (result.details?.medications || [])
+          .map((problem: { row: number; field: string; message: string }) =>
+            `Row ${problem.row + 1}: ${problem.message}`
+          )
+          .join('\n')
+        throw new Error(rowErrors || result.error)
+      }
 
       toast({
         title: t('createdTitle'),
@@ -312,9 +370,9 @@ export default function NewPrescriptionPage() {
                   </p>
                   <p className="text-sm text-muted-foreground">
                     {selectedPatient.patientId} · {selectedPatient.phone}
-                    {selectedPatient.allergies && (
-                      <span className="text-destructive ml-2">
-                        {t('allergiesLabel', { allergies: selectedPatient.allergies })}
+                    {allergySummary(selectedPatient) && (
+                      <span className="text-destructive ml-2 font-medium">
+                        {t('allergiesLabel', { allergies: allergySummary(selectedPatient) })}
                       </span>
                     )}
                   </p>

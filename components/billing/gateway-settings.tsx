@@ -30,6 +30,7 @@ interface GatewayConfig {
   paytmMid: string | null
   paytmMerchantKey: string | null
   paytmWebsite: string | null
+  webhookSecret: string | null
   webhookUrl: string | null
 }
 
@@ -58,6 +59,7 @@ export function GatewaySettings() {
   const [paytmMerchantKey, setPaytmMerchantKey] = useState('')
   const [paytmWebsite, setPaytmWebsite] = useState('WEBSTAGING')
 
+  const [webhookSecret, setWebhookSecret] = useState('')
   const [webhookUrl, setWebhookUrl] = useState('')
 
   useEffect(() => {
@@ -84,6 +86,7 @@ export function GatewaySettings() {
         setPaytmMid(c.paytmMid || '')
         setPaytmMerchantKey(c.paytmMerchantKey || '')
         setPaytmWebsite(c.paytmWebsite || 'WEBSTAGING')
+        setWebhookSecret(c.webhookSecret || '')
         setWebhookUrl(c.webhookUrl || '')
       }
     } catch {
@@ -120,6 +123,7 @@ export function GatewaySettings() {
           paytmMid,
           paytmMerchantKey,
           paytmWebsite,
+          webhookSecret,
         }),
       })
 
@@ -391,6 +395,21 @@ export function GatewaySettings() {
                   <Copy className="h-4 w-4" />
                 )}
               </Button>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              <Label htmlFor="webhook-secret">
+                {t('webhookSecret')}
+                <Shield className="h-3 w-3 inline ml-1 text-muted-foreground" />
+              </Label>
+              <Input
+                id="webhook-secret"
+                type="password"
+                value={webhookSecret}
+                onChange={(e) => setWebhookSecret(e.target.value)}
+                placeholder={t('enterWebhookSecret')}
+              />
+              <p className="text-xs text-muted-foreground">{t('webhookSecretHint')}</p>
             </div>
           </div>
         )}

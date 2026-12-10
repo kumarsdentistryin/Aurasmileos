@@ -222,6 +222,22 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    if (Number(discountValue) < 0) {
+      return NextResponse.json(
+        { error: await translateError('Discount cannot be negative') },
+        { status: 400 }
+      )
+    }
+
+    for (const item of items) {
+      if (Number(item.quantity) <= 0 || Number(item.unitPrice) < 0) {
+        return NextResponse.json(
+          { error: await translateError('Invoice item quantity and unit price must be valid positive numbers') },
+          { status: 400 }
+        )
+      }
+    }
+
     // Check if patient exists
     const patient = await prisma.patient.findUnique({
       where: { id: patientId, hospitalId },

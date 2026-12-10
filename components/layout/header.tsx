@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
-import { Menu } from 'lucide-react'
+import { Menu, CalendarPlus } from 'lucide-react'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { GlobalSearch } from './global-search'
 import { useSidebar } from './sidebar-context'
@@ -57,6 +58,13 @@ export function Header({ user }: HeaderProps) {
         <div className="mr-1 hidden items-center border-r border-slate-200/70 pr-3 lg:flex">
           <ClockDisplay />
         </div>
+
+        <Button asChild size="sm" variant="outline" className="hidden sm:inline-flex h-8 gap-1.5 text-xs">
+          <Link href="/appointments/new">
+            <CalendarPlus className="h-3.5 w-3.5 text-teal-700" />
+            New appointment
+          </Link>
+        </Button>
 
         <NotificationTray />
         <UserMenu user={user} />

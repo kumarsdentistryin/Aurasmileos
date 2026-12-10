@@ -15,12 +15,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { translateError } from '@/lib/i18n/api-messages'
+import { bearerToken, secretsMatch } from '@/lib/secure-compare'
 
 const RETENTION_DAYS = 90
 
 export async function POST(req: NextRequest) {
-  const authHeader = req.headers.get('Authorization')
-  if (!authHeader || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  // Fail closed: without a configured secret, nobody may run this.
+  if (!process.env.CRON_SECRET) {
+    return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
+  }
+
+  if (!secretsMatch(process.env.CRON_SECRET, bearerToken(req.headers.get('authorization')))) {
     return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
   }
 

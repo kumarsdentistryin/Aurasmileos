@@ -3,10 +3,19 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { decryptSecret, maskSecret, secretForWrite } from '@/lib/settings/secrets'
+
+// These settings carry live credentials for the clinic's SMS gateway and SMTP
+// server: only the clinic owner may see them, and only masked.
+const SETTINGS_ROLES = ['ADMIN']
+
+function maskedValue(value: unknown): string | null {
+  return typeof value === 'string' ? maskSecret(decryptSecret(value)) : null
+}
 
 // GET - Retrieve SMS and email settings
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(SETTINGS_ROLES)
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -31,10 +40,14 @@ export async function GET(request: NextRequest) {
     settings.forEach((setting) => {
       if (setting.category === 'sms') {
         const key = setting.key.replace('sms.', '')
-        smsSettings[key] = setting.value
+        smsSettings[key] =
+          key === 'apiKey' || key === 'authKey'
+            ? (maskedValue(setting.value) ?? '')
+            : setting.value
       } else if (setting.category === 'email') {
         const key = setting.key.replace('email.', '').replace('.', '_')
-        emailSettings[key] = setting.value
+        emailSettings[key] =
+          key === 'smtp_password' ? (maskedValue(setting.value) ?? '') : setting.value
       }
     })
 
@@ -51,9 +64,20 @@ export async function GET(request: NextRequest) {
       where: { hospitalId_key: { key: 'reviews_settings', hospitalId } },
     })
 
+    const sms = smsSettingsJson ? JSON.parse(smsSettingsJson.value) : smsSettings
+    if (sms && typeof sms === 'object') {
+      if (sms.apiKey) sms.apiKey = maskedValue(sms.apiKey)
+      if (sms.authKey) sms.authKey = maskedValue(sms.authKey)
+    }
+
+    const email = emailSettingsJson ? JSON.parse(emailSettingsJson.value) : emailSettings
+    if (email && typeof email === 'object' && email.smtp_password) {
+      email.smtp_password = maskedValue(email.smtp_password)
+    }
+
     return NextResponse.json({
-      sms: smsSettingsJson ? JSON.parse(smsSettingsJson.value) : smsSettings,
-      email: emailSettingsJson ? JSON.parse(emailSettingsJson.value) : emailSettings,
+      sms,
+      email,
       reviews: reviewSettingsJson ? JSON.parse(reviewSettingsJson.value) : {},
     })
   } catch (error) {
@@ -65,9 +89,35 @@ export async function GET(request: NextRequest) {
   }
 }
 
+// The stored ciphertext for a secret, from the individual row first and the
+// JSON blob second, so re-saving a masked value keeps the real secret.
+async function storedSecret(
+  hospitalId: string,
+  settingKey: string,
+  blobKey: string,
+  blobField: string
+): Promise<string | null> {
+  const row = await prisma.setting.findUnique({
+    where: { hospitalId_key: { key: settingKey, hospitalId } },
+  })
+  if (row?.value) return row.value
+
+  const blob = await prisma.setting.findUnique({
+    where: { hospitalId_key: { key: blobKey, hospitalId } },
+  })
+  if (!blob?.value) return null
+  try {
+    const parsed = JSON.parse(blob.value)
+    const value = parsed?.[blobField]
+    return typeof value === 'string' && value ? value : null
+  } catch {
+    return null
+  }
+}
+
 // POST - Save SMS or email settings
 export async function POST(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(SETTINGS_ROLES)
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -90,6 +140,24 @@ export async function POST(request: NextRequest) {
         { error: await translateError("Type must be 'sms', 'email', or 'reviews'") },
         { status: 400 }
       )
+    }
+
+    // Secrets are encrypted at rest. A masked value from GET means "unchanged",
+    // and an empty value also keeps the stored one (the form shows the mask).
+    let secret: string | null = null
+    if (type === 'sms') {
+      const existing = await storedSecret(hospitalId, 'sms.apiKey', 'sms_settings', 'apiKey')
+      secret = secretForWrite(settings.apiKey, existing)
+      settings.apiKey = secret ?? ''
+    } else if (type === 'email') {
+      const existing = await storedSecret(
+        hospitalId,
+        'email.smtp.password',
+        'email_settings',
+        'smtp_password'
+      )
+      secret = secretForWrite(settings.smtp_password, existing)
+      settings.smtp_password = secret ?? ''
     }
 
     // Store settings as JSON in a single setting record
@@ -119,7 +187,7 @@ export async function POST(request: NextRequest) {
     if (type === 'sms') {
       settingsArray.push(
         { key: 'sms.gateway', value: settings.gateway || '', category: 'sms' },
-        { key: 'sms.apiKey', value: settings.apiKey || '', category: 'sms' },
+        { key: 'sms.apiKey', value: secret ?? '', category: 'sms' },
         { key: 'sms.senderId', value: settings.senderId || '', category: 'sms' },
         { key: 'sms.route', value: settings.route || '4', category: 'sms' },
         { key: 'sms.enabled', value: String(settings.enabled ?? true), category: 'sms' }
@@ -148,7 +216,7 @@ export async function POST(request: NextRequest) {
           category: 'email',
         },
         { key: 'email.smtp.user', value: settings.smtp_user || '', category: 'email' },
-        { key: 'email.smtp.password', value: settings.smtp_password || '', category: 'email' },
+        { key: 'email.smtp.password', value: secret ?? '', category: 'email' },
         { key: 'email.from.name', value: settings.from_name || '', category: 'email' },
         { key: 'email.from.email', value: settings.from_email || '', category: 'email' },
         { key: 'email.replyTo', value: settings.replyTo || '', category: 'email' },

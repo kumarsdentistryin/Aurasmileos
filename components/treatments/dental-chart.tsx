@@ -66,8 +66,12 @@ const conditions = [
   'MISSING',
   'IMPLANT',
   'ROOT_CANAL',
-  'EXTRACTION_NEEDED',
-  'VENEER',
+  'EXTRACTION',
+  'FRACTURED',
+  'SENSITIVE',
+  'MOBILITY',
+  'ABSCESS',
+  'PERIODONTAL',
 ]
 
 const surfaces = ['M', 'D', 'O', 'B', 'L', 'I', 'F', 'P']

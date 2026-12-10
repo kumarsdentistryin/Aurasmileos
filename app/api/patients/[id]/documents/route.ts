@@ -156,6 +156,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       )
     }
 
+    // A treatment id from the body must belong to this patient in this clinic.
+    if (treatmentId) {
+      const treatment = await prisma.treatment.findFirst({
+        where: { id: treatmentId, hospitalId, patientId: id },
+        select: { id: true },
+      })
+      if (!treatment) {
+        return NextResponse.json(
+          { error: await translateError('Treatment not found for this patient') },
+          { status: 400 }
+        )
+      }
+    }
+
     // Stored name is a UUID, so nothing attacker-controlled reaches the key.
     // The extension is kept for content-type sniffing on the way back out and
     // is reduced to a safe character set first.

@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { generateUniqueSlug, generateToken, PLAN_LIMITS } from '@/lib/api-helpers'
@@ -19,6 +20,20 @@ const signupSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    // Signup creates a clinic and a user: five attempts per IP per hour is plenty
+    // for a receptionist and useless for a script.
+    const rate = await checkRateLimit(
+      `signup-ip:${getClientIp(request as unknown as NextRequest)}`,
+      5,
+      60 * 60 * 1000
+    )
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: await translateError('Too many signup attempts. Please try again later.') },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(rate.retryAfterMs / 1000)) } }
+      )
+    }
+
     const body = await request.json()
     const validated = signupSchema.safeParse(body)
 

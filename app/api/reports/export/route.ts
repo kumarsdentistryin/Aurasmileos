@@ -364,7 +364,8 @@ async function generatePDFReport(type: string, data: any, dateRange: string, hos
 }
 
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  // Reports carry revenue and patient data: owner only.
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
 
   if (error || !hospitalId) {
     return (

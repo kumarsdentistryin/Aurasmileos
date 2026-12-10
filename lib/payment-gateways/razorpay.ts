@@ -96,6 +96,8 @@ export class RazorpayGateway implements PaymentGateway {
   }
 
   verifyWebhook(body: string, signature: string, secret: string): boolean {
+    // No secret means no way to tell a real webhook from a forgery: refuse.
+    if (!secret || !signature) return false
     const expectedSignature = createHmac('sha256', secret).update(body).digest('hex')
     return signaturesMatch(expectedSignature, signature)
   }

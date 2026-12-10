@@ -1,33 +1,50 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { logger } from '@/lib/logger'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
+import { otpMatches } from '@/lib/patient-auth'
 import { translateError } from '@/lib/i18n/api-messages'
+
+const bookSchema = z.object({
+  phone: z
+    .string()
+    .min(10)
+    .max(20)
+    .regex(/^[+\d][\d\s-]{8,19}$/, 'Invalid phone number'),
+  doctorId: z.string().min(1).max(64),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
+  time: z.string().regex(/^\d{2}:\d{2}$/, 'Time must be HH:MM'),
+  type: z.enum(['CONSULTATION', 'PROCEDURE', 'FOLLOW_UP', 'EMERGENCY', 'CHECK_UP']).optional(),
+  chiefComplaint: z.string().max(1000).optional(),
+  /** Code sent to the patient's phone (see /api/patient-portal/auth/send-otp). */
+  otp: z.string().regex(/^\d{6}$/, 'A 6-digit verification code is required'),
+})
 
 /**
  * POST: Public booking endpoint.
- * Requires patient phone verification (patient must exist).
- * Body: { phone, doctorId, date, time, type, chiefComplaint }
+ * The patient must first prove they hold the phone number: a verified OTP for
+ * that phone at this clinic is required. A phone number alone is not enough.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const { slug } = await params
-    const body = await req.json()
-    const { phone, doctorId, date, time, type, chiefComplaint } = body as {
-      phone: string
-      doctorId: string
-      date: string
-      time: string
-      type?: string
-      chiefComplaint?: string
+
+    let raw: unknown
+    try {
+      raw = await req.json()
+    } catch {
+      return NextResponse.json({ error: await translateError('Invalid JSON') }, { status: 400 })
     }
 
-    if (!phone || !doctorId || !date || !time) {
+    const parsed = bookSchema.safeParse(raw)
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: await translateError('Phone, doctor, date, and time are required') },
+        { error: await translateError('Phone, verification code, doctor, date, and time are required'), details: parsed.error.flatten() },
         { status: 400 }
       )
     }
+    const { phone, doctorId, date, time, type, chiefComplaint, otp } = parsed.data
 
     // Unauthenticated endpoint: throttle per IP (and per phone).
     const WINDOW = 10 * 60 * 1000
@@ -39,6 +56,20 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       return NextResponse.json(
         { error: await translateError('Too many booking attempts. Please try again later.') },
         { status: 429 }
+      )
+    }
+
+    // A date in the past (before today, clinic server time) cannot be booked.
+    const dateObj = new Date(`${date}T00:00:00.000Z`)
+    if (Number.isNaN(dateObj.getTime())) {
+      return NextResponse.json({ error: await translateError('Invalid date') }, { status: 400 })
+    }
+    const todayUtc = new Date()
+    todayUtc.setUTCHours(0, 0, 0, 0)
+    if (dateObj < todayUtc) {
+      return NextResponse.json(
+        { error: await translateError('The appointment date is in the past') },
+        { status: 400 }
       )
     }
 
@@ -55,6 +86,36 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       return NextResponse.json(
         { error: await translateError('Online booking is not enabled') },
         { status: 403 }
+      )
+    }
+
+    // The OTP is checked against the phone and clinic it was sent to, and is
+    // consumed so the same code cannot book twice.
+    const otpRecord = await prisma.patientOTP.findFirst({
+      where: {
+        hospitalId: hospital.id,
+        phone,
+        verified: false,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    })
+
+    if (!otpRecord || otpRecord.attempts >= 3) {
+      return NextResponse.json(
+        { error: await translateError('Verification code expired. Please request a new one.') },
+        { status: 400 }
+      )
+    }
+
+    if (!otpMatches(otp, otpRecord.otp, hospital.id, phone)) {
+      await prisma.patientOTP.update({
+        where: { id: otpRecord.id },
+        data: { attempts: { increment: 1 } },
+      })
+      return NextResponse.json(
+        { error: await translateError('Invalid verification code') },
+        { status: 400 }
       )
     }
 
@@ -86,7 +147,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
     }
 
     // Check for duplicate booking
-    const dateObj = new Date(date)
     const existing = await prisma.appointment.findFirst({
       where: {
         hospitalId: hospital.id,
@@ -122,10 +182,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
         doctorId,
         scheduledDate: dateObj,
         scheduledTime: time,
-        appointmentType: (type as any) || 'CONSULTATION',
+        appointmentType: type || 'CONSULTATION',
         status: 'SCHEDULED',
         chiefComplaint: chiefComplaint || null,
       },
+    })
+
+    // Consume the code now that the booking exists.
+    await prisma.patientOTP.update({
+      where: { id: otpRecord.id },
+      data: { verified: true },
     })
 
     return NextResponse.json(

@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma'
+import { decryptSecret, encryptSecret } from '@/lib/settings/secrets'
 
 // Outlook / Microsoft 365 Calendar OAuth2 and sync service.
 // Uses the Microsoft Graph v1.0 REST API via fetch (no @microsoft/* package).
@@ -121,8 +122,8 @@ async function getValidAccessToken(integration: {
   await prisma.calendarIntegration.update({
     where: { id: integration.id },
     data: {
-      accessToken: tokens.access_token,
-      ...(tokens.refresh_token ? { refreshToken: tokens.refresh_token } : {}),
+      accessToken: encryptSecret(tokens.access_token),
+      ...(tokens.refresh_token ? { refreshToken: encryptSecret(tokens.refresh_token) } : {}),
     },
   })
 
@@ -269,8 +270,9 @@ export async function syncAppointments(
 
   const accessToken = await getValidAccessToken({
     id: integration.id,
-    accessToken: integration.accessToken,
-    refreshToken: integration.refreshToken,
+    // Stored encrypted (see the callback); legacy plain rows pass through.
+    accessToken: decryptSecret(integration.accessToken),
+    refreshToken: decryptSecret(integration.refreshToken),
   })
 
   const calendarId = integration.calendarId || null

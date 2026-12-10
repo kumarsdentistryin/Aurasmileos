@@ -28,6 +28,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { useToast } from '@/hooks/use-toast'
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
 import { Loader2 } from 'lucide-react'
+import { isAnteriorTooth } from '@/lib/dental-chart-constants'
 
 interface DentalChartEntry {
   id: string
@@ -65,6 +66,8 @@ const TOOTH_CONDITIONS = [
   { value: 'FRACTURED', color: 'bg-amber-600' },
   { value: 'SENSITIVE', color: 'bg-cyan-500' },
   { value: 'MOBILITY', color: 'bg-indigo-500' },
+  { value: 'ABSCESS', color: 'bg-rose-700' },
+  { value: 'PERIODONTAL', color: 'bg-teal-600' },
 ]
 
 const SEVERITY_VALUES = ['MILD', 'MODERATE', 'SEVERE']
@@ -74,6 +77,11 @@ const UPPER_RIGHT = [18, 17, 16, 15, 14, 13, 12, 11]
 const UPPER_LEFT = [21, 22, 23, 24, 25, 26, 27, 28]
 const LOWER_LEFT = [31, 32, 33, 34, 35, 36, 37, 38]
 const LOWER_RIGHT = [48, 47, 46, 45, 44, 43, 42, 41]
+
+const PEDO_UPPER_RIGHT = [55, 54, 53, 52, 51]
+const PEDO_UPPER_LEFT = [61, 62, 63, 64, 65]
+const PEDO_LOWER_LEFT = [71, 72, 73, 74, 75]
+const PEDO_LOWER_RIGHT = [85, 84, 83, 82, 81]
 
 // Tooth-type keys into the `clinical.chart.toothName` catalogue, by FDI number.
 const TOOTH_NAME_KEYS: Record<number, string> = {
@@ -173,7 +181,7 @@ function Tooth({ number, entries, onClick, isUpper }: ToothProps) {
         <TooltipContent>
           <div className="text-sm">
             <p className="font-semibold">
-              {number} - {t(`toothName.${TOOTH_NAME_KEYS[number]}`)}
+              {number} - {TOOTH_NAME_KEYS[number] ? t(`toothName.${TOOTH_NAME_KEYS[number]}`) : `FDI ${number}`}
             </p>
             <p className={`${isMissing ? 'text-muted-foreground' : ''}`}>
               {t.has(`condition.${condition}`) ? t(`condition.${condition}`) : condition}
@@ -197,6 +205,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
   const { formatDate } = useClinicFormatters()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [dentitionMode, setDentitionMode] = useState<'adult' | 'pedo'>('adult')
   const [chartData, setChartData] = useState<Record<number, DentalChartEntry[]>>({})
   const [selectedTooth, setSelectedTooth] = useState<number | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -329,9 +338,31 @@ export function DentalChart({ patientId }: DentalChartProps) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t('title')}</CardTitle>
-        <CardDescription>{t('description')}</CardDescription>
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <CardTitle>{t('title')}</CardTitle>
+          <CardDescription>{t('description')}</CardDescription>
+        </div>
+        <div className="flex items-center gap-1 rounded-lg border p-1 bg-muted/40 self-start">
+          <Button
+            type="button"
+            size="sm"
+            variant={dentitionMode === 'adult' ? 'default' : 'ghost'}
+            className="h-7 px-2.5 text-xs"
+            onClick={() => setDentitionMode('adult')}
+          >
+            Permanent (11–48)
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={dentitionMode === 'pedo' ? 'default' : 'ghost'}
+            className="h-7 px-2.5 text-xs"
+            onClick={() => setDentitionMode('pedo')}
+          >
+            Paediatric (51–85)
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         {/* Legend */}
@@ -339,7 +370,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
           {TOOTH_CONDITIONS.map((condition) => (
             <div key={condition.value} className="flex items-center gap-1 text-xs">
               <div className={`w-3 h-3 rounded ${condition.color}`} />
-              <span>{t(`condition.${condition.value}`)}</span>
+              <span>{t.has(`condition.${condition.value}`) ? t(`condition.${condition.value}`) : condition.value}</span>
             </div>
           ))}
         </div>
@@ -354,7 +385,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
           {/* Upper teeth row */}
           <div className="flex justify-center gap-1 mb-4">
             <div className="flex gap-1">
-              {UPPER_RIGHT.map((num) => (
+              {(dentitionMode === 'adult' ? UPPER_RIGHT : PEDO_UPPER_RIGHT).map((num) => (
                 <Tooth
                   key={num}
                   number={num}
@@ -366,7 +397,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
             </div>
             <div className="w-4" /> {/* Center gap */}
             <div className="flex gap-1">
-              {UPPER_LEFT.map((num) => (
+              {(dentitionMode === 'adult' ? UPPER_LEFT : PEDO_UPPER_LEFT).map((num) => (
                 <Tooth
                   key={num}
                   number={num}
@@ -388,7 +419,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
           {/* Lower teeth row */}
           <div className="flex justify-center gap-1 mt-4">
             <div className="flex gap-1">
-              {LOWER_RIGHT.map((num) => (
+              {(dentitionMode === 'adult' ? LOWER_RIGHT : PEDO_LOWER_RIGHT).map((num) => (
                 <Tooth
                   key={num}
                   number={num}
@@ -400,7 +431,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
             </div>
             <div className="w-4" /> {/* Center gap */}
             <div className="flex gap-1">
-              {LOWER_LEFT.map((num) => (
+              {(dentitionMode === 'adult' ? LOWER_LEFT : PEDO_LOWER_LEFT).map((num) => (
                 <Tooth
                   key={num}
                   number={num}
@@ -538,8 +569,13 @@ export function DentalChart({ patientId }: DentalChartProps) {
               <div className="space-y-2">
                 <Label>{t('dialog.surfacesLabel')}</Label>
                 <div className="flex flex-wrap gap-4">
-                  {Object.entries(formSurfaces).map(([surface, checked]) => (
-                    <div key={surface} className="flex items-center gap-2">
+                  {Object.entries(formSurfaces)
+                    .filter(
+                      ([surface]) =>
+                        surface !== 'occlusal' || !selectedTooth || !isAnteriorTooth(selectedTooth)
+                    )
+                    .map(([surface, checked]) => (
+                      <div key={surface} className="flex items-center gap-2">
                       <Checkbox
                         id={surface}
                         checked={checked}

@@ -216,10 +216,13 @@ describe('GET /api/payments', () => {
 // ═════════════════════════════════════════════════════════════════════════════
 
 describe('POST /api/payments/create-order', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockAuth()
+  })
 
   it('returns 401 when unauthenticated', async () => {
-    mockHospitalAuthError()
+    mockAuthError()
     const res = await createOrderPOST(
       makeReq('/api/payments/create-order', 'POST', { invoiceId: 'inv1' })
     )

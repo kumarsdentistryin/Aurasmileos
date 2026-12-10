@@ -3,6 +3,7 @@
 
 import prisma from '@/lib/prisma'
 import { enqueue } from '@/lib/queue'
+import { decryptSecret } from '@/lib/settings/secrets'
 
 export interface SMSConfig {
   gateway: 'MSG91' | 'TEXTLOCAL' | 'FAST2SMS' | 'TWILIO'
@@ -48,12 +49,13 @@ class SMSService {
       throw new Error('SMS gateway not configured')
     }
 
+    // The API key is encrypted at rest; legacy plain rows pass through.
     const config: SMSConfig = {
       gateway: (settings.find((s) => s.key === 'sms.gateway')?.value || 'MSG91') as any,
-      apiKey: settings.find((s) => s.key === 'sms.apiKey')?.value || '',
+      apiKey: decryptSecret(settings.find((s) => s.key === 'sms.apiKey')?.value),
       senderId: settings.find((s) => s.key === 'sms.senderId')?.value || '',
       route: settings.find((s) => s.key === 'sms.route')?.value,
-      authKey: settings.find((s) => s.key === 'sms.authKey')?.value,
+      authKey: decryptSecret(settings.find((s) => s.key === 'sms.authKey')?.value),
     }
 
     if (!config.apiKey) {

@@ -1,5 +1,6 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { prisma } from '@/lib/prisma'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
@@ -10,6 +11,18 @@ const verifySchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const rate = await checkRateLimit(
+      `verify-email-ip:${getClientIp(request as unknown as NextRequest)}`,
+      20,
+      10 * 60 * 1000
+    )
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: await translateError('Too many attempts. Please try again later.') },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(rate.retryAfterMs / 1000)) } }
+      )
+    }
+
     const body = await request.json()
     const validated = verifySchema.safeParse(body)
 
@@ -62,6 +75,18 @@ export async function POST(request: Request) {
 // GET endpoint to check token validity
 export async function GET(request: Request) {
   try {
+    const rate = await checkRateLimit(
+      `verify-email-check-ip:${getClientIp(request as unknown as NextRequest)}`,
+      40,
+      10 * 60 * 1000
+    )
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: await translateError('Too many attempts. Please try again later.') },
+        { status: 429 }
+      )
+    }
+
     const { searchParams } = new URL(request.url)
     const token = searchParams.get('token')
 

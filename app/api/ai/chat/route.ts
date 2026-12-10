@@ -239,6 +239,25 @@ ${contextStr}`
           messageComplexity = 'complex'
         }
         // For all other actions, keep the complexity from intent detection (defaults to "simple")
+        // Money-moving intents are gated here, on the main path, not just in skills:
+        // the intent model must not be able to take a payment for a lab tech.
+        const FINANCIAL_INTENTS = new Set(['record_payment', 'create_invoice'])
+        if (
+          FINANCIAL_INTENTS.has(parsed.action) &&
+          !['ADMIN', 'RECEPTIONIST'].includes(user.role)
+        ) {
+          logger.warn(
+            { userId: user.id, role: user.role, action: parsed.action },
+            'AI financial intent blocked by role'
+          )
+          actionContext = `\n\n--- ACTION RESULT ---
+Action: ${parsed.action}
+${JSON.stringify({
+            error: await translateError('You do not have permission to take payments or create invoices'),
+          })}
+---
+IMPORTANT: The action was NOT executed. Tell the user they do not have permission.`
+        } else {
         const result = await executeIntent(parsed.action, parsed.params || {}, hospitalId)
         if (result) {
           actionContext = `\n\n--- ACTION RESULT ---
@@ -246,6 +265,7 @@ Action: ${parsed.action}
 ${JSON.stringify(result, null, 2)}
 ---
 IMPORTANT: The above action was ACTUALLY executed in the database. Report the real result to the user. Do NOT invent different details.`
+        }
         }
       }
     } catch {

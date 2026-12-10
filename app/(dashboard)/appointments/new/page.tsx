@@ -112,25 +112,6 @@ export default function NewAppointmentPage() {
     fetchData()
   }, [preselectedPatientId])
 
-  useEffect(() => {
-    const saved = window.localStorage.getItem('aurasmile-visit-draft')
-    if (!saved) return
-    try {
-      const draft = JSON.parse(saved) as { complaint?: string }
-      if (draft.complaint) setChiefComplaint(draft.complaint)
-    } catch {
-      window.localStorage.removeItem('aurasmile-visit-draft')
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!chiefComplaint.trim()) return
-    window.localStorage.setItem(
-      'aurasmile-visit-draft',
-      JSON.stringify({ complaint: chiefComplaint })
-    )
-  }, [chiefComplaint])
-
   // Fetch available time slots when doctor and date are selected
   useEffect(() => {
     const fetchSlots = async () => {

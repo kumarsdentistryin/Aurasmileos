@@ -256,6 +256,11 @@ describe('Surveys Detail & Responses API', () => {
 
   // ─── GET /api/communications/surveys/[id]/responses ───
   describe('GET /api/communications/surveys/[id]/responses', () => {
+    beforeEach(() => {
+      // The route resolves the survey inside the caller's clinic first.
+      ;(prisma.survey.findFirst as any).mockResolvedValue({ id: 'survey-1' })
+    })
+
     it('returns responses with statistics', async () => {
       ;(prisma.surveyResponse.findMany as any).mockResolvedValue([
         { id: 'r1', rating: 5, sentiment: 'positive', answers: JSON.stringify({ q1: 'Great' }) },

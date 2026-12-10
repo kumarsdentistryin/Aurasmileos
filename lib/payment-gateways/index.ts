@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { decrypt } from '@/lib/encryption'
+import { decryptSecret } from '@/lib/settings/secrets'
 import { RazorpayGateway } from './razorpay'
 import { PhonePeGateway } from './phonepe'
 import { PaytmGateway } from './paytm'
@@ -32,7 +33,7 @@ export async function getGateway(hospitalId: string): Promise<{
   const credentials: GatewayCredentials = {
     provider: config.provider,
     isLiveMode: config.isLiveMode,
-    webhookSecret: config.webhookSecret || undefined,
+    webhookSecret: config.webhookSecret ? decryptSecret(config.webhookSecret) : undefined,
   }
 
   // Decrypt secrets based on provider

@@ -20,6 +20,7 @@ import { prisma } from '@/lib/prisma'
 import { complete, extractJSON } from '@/lib/ai/openrouter'
 import { getModelByTier } from '@/lib/ai/models'
 import { translateError } from '@/lib/i18n/api-messages'
+import { logger } from '@/lib/logger'
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -209,14 +210,44 @@ async function drugCheck(hospitalId: string, body: Record<string, unknown>) {
       getModelByTier('clinical')
     )
 
-    const data = safeParseJSON(response.content) ?? {
-      safe: true,
-      interactions: [],
-      recommendations: [],
-    }
+    // Advisory only. A missing or unreadable answer means "unknown", never
+    // "safe": the doctor must check interactions and allergies by hand.
+    const parsed = safeParseJSON(response.content)
+    const interactions = Array.isArray(parsed?.interactions) ? parsed.interactions : []
+    const recommendations = Array.isArray(parsed?.recommendations)
+      ? (parsed.recommendations as unknown[])
+      : []
+    const data =
+      parsed && typeof parsed.safe === 'boolean'
+        ? parsed
+        : {
+            ...(parsed || {}),
+            safe: null,
+            unknown: true,
+            requiresManualReview: true,
+            interactions,
+            recommendations: [
+              'The automated interaction check did not return a usable answer. Verify interactions and allergies manually.',
+              ...recommendations,
+            ],
+          }
     return NextResponse.json({ success: true, data })
   } catch (err) {
-    return NextResponse.json({ error: String(err) }, { status: 500 })
+    logger.error({ err }, 'Drug interaction check failed')
+    // Fail closed: the caller sees "unknown", not a green light.
+    return NextResponse.json({
+      success: true,
+      degraded: true,
+      data: {
+        safe: null,
+        unknown: true,
+        requiresManualReview: true,
+        interactions: [],
+        recommendations: [
+          'The automated interaction check is unavailable. Verify interactions and allergies manually.',
+        ],
+      },
+    })
   }
 }
 

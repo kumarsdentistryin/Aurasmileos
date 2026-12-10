@@ -131,35 +131,23 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (notes !== undefined) updateData.notes = notes
     if (doctorId !== undefined) updateData.doctorId = doctorId
 
-    // If rescheduling, check for conflicts
-    if (
-      (scheduledDate || scheduledTime || doctorId) &&
-      status !== 'CANCELLED' &&
-      status !== 'NO_SHOW'
-    ) {
-      const checkDate = scheduledDate ? new Date(scheduledDate) : existingAppointment.scheduledDate
-      const checkTime = scheduledTime || existingAppointment.scheduledTime
-      const checkDoctorId = doctorId || existingAppointment.doctorId
-
-      const conflictingAppointment = await prisma.appointment.findFirst({
-        where: {
-          hospitalId,
-          id: { not: id },
-          doctorId: checkDoctorId,
-          scheduledDate: checkDate,
-          scheduledTime: checkTime,
-          status: {
-            notIn: ['CANCELLED', 'NO_SHOW', 'RESCHEDULED'],
-          },
-        },
+    // Validate new doctorId belongs to this hospital if changed
+    if (doctorId !== undefined && doctorId !== existingAppointment.doctorId) {
+      const targetDoctor = await prisma.staff.findFirst({
+        where: { id: doctorId, hospitalId, isActive: true },
+        select: { id: true },
       })
-
-      if (conflictingAppointment) {
+      if (!targetDoctor) {
         return NextResponse.json(
-          { error: await translateError('Doctor already has an appointment at this time') },
-          { status: 409 }
+          { error: await translateError('Doctor not found') },
+          { status: 404 }
         )
       }
+    }
+
+    const toMinutes = (hhmm: string) => {
+      const [h, m] = hhmm.split(':').map(Number)
+      return (h || 0) * 60 + (m || 0)
     }
 
     // Handle cancellation
@@ -170,28 +158,86 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       }
     }
 
-    const appointment = await prisma.appointment.update({
-      where: { id },
-      data: updateData,
-      include: {
-        patient: {
-          select: {
-            id: true,
-            patientId: true,
-            firstName: true,
-            lastName: true,
-            phone: true,
+    const appointment = await prisma.$transaction(
+      async (tx) => {
+        if (
+          (scheduledDate || scheduledTime || duration !== undefined || chairNumber !== undefined || doctorId) &&
+          status !== 'CANCELLED' &&
+          status !== 'NO_SHOW'
+        ) {
+          const checkDate = scheduledDate ? new Date(scheduledDate) : existingAppointment.scheduledDate
+          const checkTime = scheduledTime || existingAppointment.scheduledTime
+          const checkDuration = duration ?? existingAppointment.duration
+          const checkDoctorId = doctorId || existingAppointment.doctorId
+          const checkChair = chairNumber !== undefined ? chairNumber : existingAppointment.chairNumber
+
+          const startMin = toMinutes(checkTime)
+          const endMin = startMin + (checkDuration || 30)
+
+          const dayAppointments = await tx.appointment.findMany({
+            where: {
+              hospitalId,
+              id: { not: id },
+              scheduledDate: checkDate,
+              status: { notIn: ['CANCELLED', 'NO_SHOW', 'RESCHEDULED'] },
+              OR: [
+                { doctorId: checkDoctorId },
+                ...(checkChair ? [{ chairNumber: checkChair }] : []),
+              ],
+            },
+            select: { id: true, doctorId: true, chairNumber: true, scheduledTime: true, duration: true },
+          })
+
+          for (const other of dayAppointments) {
+            const oStart = toMinutes(other.scheduledTime)
+            const oEnd = oStart + (other.duration || 30)
+            if (startMin < oEnd && oStart < endMin) {
+              throw new Error(
+                other.doctorId === checkDoctorId
+                  ? 'CONFLICT_DOCTOR'
+                  : 'CONFLICT_CHAIR'
+              )
+            }
+          }
+        }
+
+        return tx.appointment.update({
+          where: { id },
+          data: updateData,
+          include: {
+            patient: {
+              select: {
+                id: true,
+                patientId: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+              },
+            },
+            doctor: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
           },
-        },
-        doctor: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
+        })
       },
+      { isolationLevel: 'Serializable' }
+    ).catch(async (err: any) => {
+      if (err?.message === 'CONFLICT_DOCTOR') {
+        return { conflict: await translateError('Doctor already has an appointment at this time') }
+      }
+      if (err?.message === 'CONFLICT_CHAIR') {
+        return { conflict: await translateError('Chair is already booked at this time') }
+      }
+      throw err
     })
+
+    if ('conflict' in appointment) {
+      return NextResponse.json({ error: appointment.conflict }, { status: 409 })
+    }
 
     // Smart Scheduler: When appointment is cancelled, notify matching waitlist patients
     if (status === 'CANCELLED' && existingAppointment.status !== 'CANCELLED') {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { encrypt, decrypt } from '@/lib/encryption'
+import { decryptSecret, maskSecret, secretForWrite } from '@/lib/settings/secrets'
 import { translateError } from '@/lib/i18n/api-messages'
 
 /**
@@ -40,6 +41,8 @@ export async function GET() {
       paytmMid: config.paytmMid,
       paytmMerchantKey: config.paytmMerchantKey ? mask(decrypt(config.paytmMerchantKey)) : null,
       paytmWebsite: config.paytmWebsite,
+      // Encrypted at rest, masked on read like the other secrets.
+      webhookSecret: config.webhookSecret ? maskSecret(decryptSecret(config.webhookSecret)) : null,
       webhookUrl: `${process.env.NEXTAUTH_URL}/api/webhooks/payment/${config.provider.toLowerCase()}`,
     },
   })
@@ -69,6 +72,7 @@ export async function PUT(req: NextRequest) {
     paytmMid,
     paytmMerchantKey,
     paytmWebsite,
+    webhookSecret,
   } = body
 
   if (!provider || !['RAZORPAY', 'PHONEPE', 'PAYTM'].includes(provider)) {
@@ -87,6 +91,8 @@ export async function PUT(req: NextRequest) {
     provider,
     isEnabled: isEnabled ?? false,
     isLiveMode: isLiveMode ?? false,
+    // Not provider-specific: keep the secret unless it is cleared.
+    webhookSecret: secretForWrite(webhookSecret, existing?.webhookSecret),
   }
 
   // Razorpay fields

@@ -164,6 +164,27 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       )
     }
 
+    if (status && status !== currentStatus) {
+      const ALLOWED_LAB_TRANSITIONS: Record<string, string[]> = {
+        CREATED: ['SENT', 'CANCELLED'],
+        SENT: ['IN_PROGRESS', 'RECEIVED', 'CANCELLED'],
+        IN_PROGRESS: ['RECEIVED', 'CANCELLED'],
+        RECEIVED: ['QUALITY_CHECK', 'DELIVERED', 'FITTED', 'REMAKE', 'CANCELLED'],
+        QUALITY_CHECK: ['DELIVERED', 'FITTED', 'REMAKE', 'CANCELLED'],
+        REMAKE: ['SENT', 'RECEIVED', 'CANCELLED'],
+        DELIVERED: ['FITTED'],
+        FITTED: [],
+        CANCELLED: [],
+      }
+      const allowed = ALLOWED_LAB_TRANSITIONS[currentStatus] || []
+      if (!allowed.includes(status)) {
+        return NextResponse.json(
+          { error: await translateError(`Cannot transition lab order from ${currentStatus} to ${status}`) },
+          { status: 400 }
+        )
+      }
+    }
+
     await prisma.$transaction(async (tx) => {
       await tx.labOrder.update({
         where: clinicIdWhere(id, hospitalId),

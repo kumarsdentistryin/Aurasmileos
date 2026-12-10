@@ -31,14 +31,20 @@ interface PdfFormData {
 }
 
 export function generateFormPdfHtml(data: PdfFormData): string {
-  const signatureBlock = data.signature
+  const safeSignature =
+    typeof data.signature === 'string' &&
+    /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(data.signature.trim())
+      ? data.signature.trim()
+      : null
+
+  const signatureBlock = safeSignature
     ? `
     <div class="signature-section">
       <h3>Patient Signature</h3>
       <div class="signature-box">
-        <img src="${data.signature}" alt="Patient Signature" class="signature-image" />
+        <img src="${escapeHtml(safeSignature)}" alt="Patient Signature" class="signature-image" />
       </div>
-      <p class="signed-date">Signed on: ${data.signedAt ? new Date(data.signedAt).toLocaleString() : 'N/A'}</p>
+      <p class="signed-date">Signed on: ${data.signedAt ? escapeHtml(new Date(data.signedAt).toLocaleString()) : 'N/A'}</p>
     </div>
   `
     : ''

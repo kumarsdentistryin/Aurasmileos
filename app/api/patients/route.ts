@@ -77,6 +77,15 @@ export async function GET(request: NextRequest) {
           age: true,
           bloodGroup: true,
           city: true,
+          // The prescription screen warns on allergies from this list.
+          medicalHistory: {
+            select: {
+              hasAllergies: true,
+              drugAllergies: true,
+              foodAllergies: true,
+              materialAllergies: true,
+            },
+          },
         },
         orderBy: { createdAt: 'desc' },
         skip: all ? undefined : skip,

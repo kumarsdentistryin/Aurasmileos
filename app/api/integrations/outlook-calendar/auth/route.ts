@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { getAuthUrl } from '@/lib/services/outlook-calendar'
 import { translateError } from '@/lib/i18n/api-messages'
+import { signOAuthState } from '@/lib/oauth-state'
 
 // GET /api/integrations/outlook-calendar/auth — Redirect to Microsoft OAuth
 export async function GET(req: NextRequest) {
@@ -19,13 +20,13 @@ export async function GET(req: NextRequest) {
     )
   }
 
-  // State contains userId + hospitalId for the callback
-  const state = Buffer.from(
-    JSON.stringify({
-      userId: session.user.id,
-      hospitalId: session.user.hospitalId,
-    })
-  ).toString('base64url')
+  // Signed, short-lived state: the callback can then prove who started the
+  // flow, and nobody can edit it to attach tokens to another user.
+  const state = signOAuthState({
+    userId: session.user.id,
+    hospitalId: session.user.hospitalId,
+    provider: 'OUTLOOK',
+  })
 
   const authUrl = getAuthUrl(state)
 

@@ -3,6 +3,12 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import {
+  ALL_FDI_TOOTH_NUMBERS,
+  VALID_SEVERITIES,
+  VALID_TOOTH_CONDITIONS,
+  isAnteriorTooth,
+} from '@/lib/dental-chart-constants'
 
 // GET - Get dental chart entries for a patient
 export async function GET(request: NextRequest) {
@@ -125,7 +131,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const {
       patientId,
-      toothNumber,
+      toothNumber: rawToothNumber,
       condition,
       severity,
       mesial,
@@ -133,34 +139,73 @@ export async function POST(request: NextRequest) {
       occlusal,
       buccal,
       lingual,
+      surfaces,
       notes,
       toothNotation,
     } = body
 
+    const toothNumber = Number(rawToothNumber)
+
     // Validate required fields
-    if (!patientId || !toothNumber || !condition) {
+    if (!patientId || !rawToothNumber || !condition) {
       return NextResponse.json(
         { error: await translateError('Patient ID, tooth number, and condition are required') },
         { status: 400 }
       )
     }
 
-    // Validate tooth number (FDI notation: 11-18, 21-28, 31-38, 41-48)
-    const validToothNumbers = [
-      11, 12, 13, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25, 26, 27, 28, 31, 32, 33, 34, 35, 36, 37,
-      38, 41, 42, 43, 44, 45, 46, 47, 48,
-    ]
-
-    if (!validToothNumbers.includes(toothNumber)) {
+    // Validate tooth number (Adult 11-48 + Paediatric 51-85 FDI notation)
+    if (!Number.isInteger(toothNumber) || !ALL_FDI_TOOTH_NUMBERS.includes(toothNumber)) {
       return NextResponse.json(
         {
           error: await translateError(
-            'Invalid tooth number. Use FDI notation (11-18, 21-28, 31-38, 41-48)'
+            'Invalid tooth number. Use FDI notation (11-48 permanent or 51-85 deciduous)'
           ),
         },
         { status: 400 }
       )
     }
+
+    if (!VALID_TOOTH_CONDITIONS.includes(condition)) {
+      return NextResponse.json(
+        { error: await translateError('Invalid tooth condition') },
+        { status: 400 }
+      )
+    }
+
+    const resolvedSeverity = severity || 'MILD'
+    if (!VALID_SEVERITIES.includes(resolvedSeverity)) {
+      return NextResponse.json(
+        { error: await translateError('Invalid severity level') },
+        { status: 400 }
+      )
+    }
+
+    const surfaceCodes: string[] = Array.isArray(surfaces)
+      ? surfaces.map((s) => String(s).trim().toUpperCase()).filter(Boolean)
+      : typeof surfaces === 'string'
+        ? surfaces
+            .split(',')
+            .map((s) => s.trim().toUpperCase())
+            .filter(Boolean)
+        : []
+
+    if ((occlusal === true || surfaceCodes.includes('O')) && isAnteriorTooth(toothNumber)) {
+      return NextResponse.json(
+        {
+          error: await translateError(
+            'Occlusal surface is not valid on anterior teeth; use Incisal (I)'
+          ),
+        },
+        { status: 400 }
+      )
+    }
+
+    const isMesial = Boolean(mesial || surfaceCodes.includes('M'))
+    const isDistal = Boolean(distal || surfaceCodes.includes('D'))
+    const isOcclusal = Boolean(occlusal || surfaceCodes.includes('O') || surfaceCodes.includes('I'))
+    const isBuccal = Boolean(buccal || surfaceCodes.includes('B') || surfaceCodes.includes('F'))
+    const isLingual = Boolean(lingual || surfaceCodes.includes('L') || surfaceCodes.includes('P'))
 
     // Check if patient exists and belongs to this hospital
     const patient = await prisma.patient.findFirst({
@@ -173,14 +218,27 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // If condition is MISSING or EXTRACTION, mark previous entries as resolved
-    if (['MISSING', 'EXTRACTION'].includes(condition)) {
+    // Resolve contradictory prior active states on the same tooth
+    if (['HEALTHY', 'MISSING', 'EXTRACTION', 'IMPLANT'].includes(condition)) {
       await prisma.dentalChartEntry.updateMany({
         where: {
           patientId,
           hospitalId,
           toothNumber,
           resolvedDate: null,
+        },
+        data: {
+          resolvedDate: new Date(),
+        },
+      })
+    } else if (['FILLED', 'CROWN', 'ROOT_CANAL'].includes(condition)) {
+      await prisma.dentalChartEntry.updateMany({
+        where: {
+          patientId,
+          hospitalId,
+          toothNumber,
+          resolvedDate: null,
+          condition: { in: ['CARIES', 'FRACTURED', 'SENSITIVE'] },
         },
         data: {
           resolvedDate: new Date(),
@@ -196,12 +254,12 @@ export async function POST(request: NextRequest) {
         toothNumber,
         toothNotation: toothNotation || String(toothNumber),
         condition,
-        severity: severity || 'MILD',
-        mesial: mesial || false,
-        distal: distal || false,
-        occlusal: occlusal || false,
-        buccal: buccal || false,
-        lingual: lingual || false,
+        severity: resolvedSeverity,
+        mesial: isMesial,
+        distal: isDistal,
+        occlusal: isOcclusal,
+        buccal: isBuccal,
+        lingual: isLingual,
         notes: notes || null,
         diagnosedDate: new Date(),
       },

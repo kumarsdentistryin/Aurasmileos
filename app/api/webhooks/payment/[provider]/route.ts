@@ -99,7 +99,18 @@ export async function POST(
     }
 
     const { gateway, credentials } = gatewayResult
-    const verified = gateway.verifyWebhook(rawBody, signature, credentials.webhookSecret || '')
+
+    // Fail closed: HMAC with an empty key is a key anyone can compute, so an
+    // unset webhook secret means every webhook is a possible forgery.
+    if (!credentials.webhookSecret) {
+      logger.error(
+        { gatewayOrderId, provider },
+        'Webhook: no webhook secret configured for this clinic; rejecting'
+      )
+      return NextResponse.json({ status: 'webhook_secret_unset' }, { status: 503 })
+    }
+
+    const verified = gateway.verifyWebhook(rawBody, signature, credentials.webhookSecret)
     if (!verified) {
       logger.error({ err: gatewayOrderId }, 'Webhook: signature verification failed for order')
       // Return 200 so the gateway does not retry a payload we have rejected.

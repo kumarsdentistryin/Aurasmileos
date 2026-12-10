@@ -153,10 +153,39 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.followUpRequired !== undefined) updateData.followUpRequired = body.followUpRequired
     if (body.followUpDate !== undefined)
       updateData.followUpDate = body.followUpDate ? new Date(body.followUpDate) : null
-    if (body.cost !== undefined) updateData.cost = body.cost
+    if (body.cost !== undefined && Number(body.cost) !== Number(existingTreatment.cost)) {
+      const invoicedCount = await prisma.invoiceItem.count({
+        where: { treatmentId: id },
+      })
+      if (invoicedCount > 0) {
+        return NextResponse.json(
+          { error: await translateError('Cannot edit treatment cost after it has been invoiced') },
+          { status: 400 }
+        )
+      }
+      updateData.cost = body.cost
+    }
 
-    // Handle status changes
-    if (body.status !== undefined) {
+    // Handle status changes with explicit transition map
+    if (body.status !== undefined && body.status !== existingTreatment.status) {
+      const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+        PLANNED: ['IN_PROGRESS', 'CANCELLED'],
+        IN_PROGRESS: ['COMPLETED', 'CANCELLED'],
+        COMPLETED: [],
+        CANCELLED: [],
+      }
+      const allowed = ALLOWED_TRANSITIONS[existingTreatment.status] || []
+      if (!allowed.includes(body.status)) {
+        return NextResponse.json(
+          {
+            error: await translateError(
+              `Cannot transition treatment from ${existingTreatment.status} to ${body.status}`
+            ),
+          },
+          { status: 400 }
+        )
+      }
+
       updateData.status = body.status
 
       // Set start time when treatment begins
