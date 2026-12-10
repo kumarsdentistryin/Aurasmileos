@@ -243,8 +243,10 @@ describe('POST /api/public/[slug]/book', () => {
       firstName: 'Dr',
       lastName: 'Smith',
     } as any)
-    // Existing appointment
-    vi.mocked(prisma.appointment.findFirst).mockResolvedValue({ id: 'a-existing' } as any)
+    // Existing appointment overlapping 10:00
+    vi.mocked(prisma.appointment.findMany).mockResolvedValueOnce([
+      { scheduledTime: '10:00', duration: 30 },
+    ] as any)
 
     const res = await publicBookPOST(
       makeReq('/api/public/test/book', 'POST', bookingBody()),
@@ -268,9 +270,10 @@ describe('POST /api/public/[slug]/book', () => {
       firstName: 'Dr',
       lastName: 'Smith',
     } as any)
-    vi.mocked(prisma.appointment.findFirst)
-      .mockResolvedValueOnce(null) // no duplicate
-      .mockResolvedValueOnce({ appointmentNo: 'APT00099' } as any) // last appt for number gen
+    vi.mocked(prisma.appointment.findMany).mockResolvedValueOnce([])
+    vi.mocked(prisma.appointment.findFirst).mockResolvedValueOnce({
+      appointmentNo: 'APT00099',
+    } as any) // last appt for number gen
     vi.mocked(prisma.appointment.create).mockResolvedValue({
       appointmentNo: 'APT00100',
       scheduledDate: new Date(FUTURE_DATE),

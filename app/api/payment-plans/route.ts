@@ -253,6 +253,33 @@ export async function POST(req: NextRequest) {
         },
       })
 
+      if (dpAmount > 0) {
+        const { generatePaymentNo } = await import('@/lib/billing-utils')
+        const dpPaymentNo = await generatePaymentNo(tx)
+        await tx.payment.create({
+          data: {
+            hospitalId,
+            paymentNo: dpPaymentNo,
+            invoiceId,
+            amount: dpAmount,
+            paymentMethod: 'CASH',
+            paymentDate: new Date(),
+            status: 'COMPLETED',
+            notes: 'Payment plan down payment',
+          },
+        })
+        const newPaid = Math.round((Number(invoice.paidAmount) + dpAmount) * 100) / 100
+        const newBalance = Math.max(0, Math.round((Number(invoice.totalAmount) - newPaid) * 100) / 100)
+        await tx.invoice.update({
+          where: { id: invoiceId },
+          data: {
+            paidAmount: newPaid,
+            balanceAmount: newBalance,
+            status: newBalance <= 0 ? 'PAID' : 'PARTIALLY_PAID',
+          },
+        })
+      }
+
       return newPlan
     })
 

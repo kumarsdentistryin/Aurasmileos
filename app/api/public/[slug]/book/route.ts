@@ -146,52 +146,79 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       return NextResponse.json({ error: await translateError('Doctor not found') }, { status: 404 })
     }
 
-    // Check for doctor slot conflict (prevents any patient from double-booking the doctor)
-    const existing = await prisma.appointment.findFirst({
-      where: {
-        hospitalId: hospital.id,
-        doctorId,
-        scheduledDate: dateObj,
-        scheduledTime: time,
-        status: { notIn: ['CANCELLED', 'NO_SHOW', 'RESCHEDULED'] },
-      },
-    })
+    const toMinutes = (hhmm: string) => {
+      const [hh, mm] = hhmm.split(':').map(Number)
+      return (hh || 0) * 60 + (mm || 0)
+    }
 
-    if (existing) {
+    const txResult = await prisma
+      .$transaction(
+        async (tx) => {
+          const reqStart = toMinutes(time)
+          const reqEnd = reqStart + 30
+
+          const dayBookings = await tx.appointment.findMany({
+            where: {
+              hospitalId: hospital.id,
+              doctorId,
+              scheduledDate: dateObj,
+              status: { notIn: ['CANCELLED', 'NO_SHOW', 'RESCHEDULED'] },
+            },
+            select: { scheduledTime: true, duration: true },
+          })
+
+          for (const b of dayBookings) {
+            const bStart = toMinutes(b.scheduledTime)
+            const bEnd = bStart + (b.duration || 30)
+            if (reqStart < bEnd && bStart < reqEnd) {
+              throw new Error('SLOT_CONFLICT')
+            }
+          }
+
+          const lastAppt = await tx.appointment.findFirst({
+            where: { hospitalId: hospital.id },
+            orderBy: { createdAt: 'desc' },
+            select: { appointmentNo: true },
+          })
+          const lastNum = lastAppt ? parseInt(lastAppt.appointmentNo.replace(/\D/g, '')) || 0 : 0
+          const appointmentNo = `APT${String(lastNum + 1).padStart(5, '0')}`
+
+          const created = await tx.appointment.create({
+            data: {
+              hospitalId: hospital.id,
+              appointmentNo,
+              patientId: patient.id,
+              doctorId,
+              scheduledDate: dateObj,
+              scheduledTime: time,
+              appointmentType: type || 'CONSULTATION',
+              status: 'SCHEDULED',
+              chiefComplaint: chiefComplaint || null,
+            },
+          })
+
+          await tx.patientOTP.update({
+            where: { id: otpRecord.id },
+            data: { verified: true },
+          })
+
+          return created
+        },
+        { isolationLevel: 'Serializable' }
+      )
+      .catch((err: any) => {
+        if (err?.message === 'SLOT_CONFLICT') return null
+        throw err
+      })
+
+    if (!txResult) {
       return NextResponse.json(
         { error: await translateError('This time slot is already booked') },
         { status: 409 }
       )
     }
 
-    // Generate appointment number
-    const lastAppt = await prisma.appointment.findFirst({
-      where: { hospitalId: hospital.id },
-      orderBy: { createdAt: 'desc' },
-      select: { appointmentNo: true },
-    })
-    const lastNum = lastAppt ? parseInt(lastAppt.appointmentNo.replace(/\D/g, '')) || 0 : 0
-    const appointmentNo = `APT${String(lastNum + 1).padStart(5, '0')}`
-
-    const appointment = await prisma.appointment.create({
-      data: {
-        hospitalId: hospital.id,
-        appointmentNo,
-        patientId: patient.id,
-        doctorId,
-        scheduledDate: dateObj,
-        scheduledTime: time,
-        appointmentType: type || 'CONSULTATION',
-        status: 'SCHEDULED',
-        chiefComplaint: chiefComplaint || null,
-      },
-    })
-
-    // Consume the code now that the booking exists.
-    await prisma.patientOTP.update({
-      where: { id: otpRecord.id },
-      data: { verified: true },
-    })
+    const appointment = txResult
 
     return NextResponse.json(
       {

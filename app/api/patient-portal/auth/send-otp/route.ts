@@ -41,21 +41,7 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Check patient exists at this hospital
-    const patient = await prisma.patient.findFirst({
-      where: { hospitalId: hospital.id, phone, isActive: true },
-      select: { id: true, firstName: true },
-    })
-
-    if (!patient) {
-      return NextResponse.json(
-        { error: await translateError('No patient account found with this phone number') },
-        { status: 404 }
-      )
-    }
-
-    // Rate limit: max 5 OTP requests per phone (and per IP) in 10 minutes,
-    // via the shared limiter.
+    // Rate limit BEFORE patient lookup to avoid phone enumeration oracles
     const WINDOW = 10 * 60 * 1000
     const [byPhone, byIp] = await Promise.all([
       checkRateLimit(`otp-send:${hospital.id}:${phone}`, 5, WINDOW),
@@ -66,6 +52,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: await translateError('Too many OTP requests. Please try again in 10 minutes.') },
         { status: 429 }
+      )
+    }
+
+    // Check patient exists at this hospital
+    const patient = await prisma.patient.findFirst({
+      where: { hospitalId: hospital.id, phone, isActive: true },
+      select: { id: true, firstName: true },
+    })
+
+    if (!patient) {
+      return NextResponse.json(
+        { error: await translateError('No patient account found with this phone number') },
+        { status: 404 }
       )
     }
 
