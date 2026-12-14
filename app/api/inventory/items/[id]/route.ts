@@ -184,10 +184,37 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (body.batchTracking != null) data.batchTracking = body.batchTracking
     if (body.isActive != null) data.isActive = body.isActive
 
-    data.category = body.categoryId ? { connect: { id: body.categoryId } } : { disconnect: true }
-    data.preferredSupplier = body.preferredSupplierId
-      ? { connect: { id: body.preferredSupplierId } }
-      : { disconnect: true }
+    if (body.categoryId) {
+      const category = await prisma.inventoryCategory.findFirst({
+        where: { id: body.categoryId, hospitalId },
+        select: { id: true },
+      })
+      if (!category) {
+        return NextResponse.json(
+          { error: await translateError('Category not found') },
+          { status: 404 }
+        )
+      }
+      data.category = { connect: { id: body.categoryId } }
+    } else {
+      data.category = { disconnect: true }
+    }
+
+    if (body.preferredSupplierId) {
+      const supplier = await prisma.supplier.findFirst({
+        where: { id: body.preferredSupplierId, hospitalId },
+        select: { id: true },
+      })
+      if (!supplier) {
+        return NextResponse.json(
+          { error: await translateError('Supplier not found') },
+          { status: 404 }
+        )
+      }
+      data.preferredSupplier = { connect: { id: body.preferredSupplierId } }
+    } else {
+      data.preferredSupplier = { disconnect: true }
+    }
 
     await prisma.inventoryItem.update({ where: { id }, data })
 

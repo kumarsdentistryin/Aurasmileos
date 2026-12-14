@@ -19,7 +19,7 @@ import { bearerToken, secretsMatch } from '@/lib/secure-compare'
 
 const RETENTION_DAYS = 90
 
-export async function POST(req: NextRequest) {
+async function runCleanup(req: NextRequest) {
   // Fail closed: without a configured secret, nobody may run this.
   if (!process.env.CRON_SECRET) {
     return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -47,4 +47,13 @@ export async function POST(req: NextRequest) {
       expiredInsights: expiredInsights.count,
     },
   })
+}
+
+/** Vercel Cron uses GET. */
+export async function GET(req: NextRequest) {
+  return runCleanup(req)
+}
+
+export async function POST(req: NextRequest) {
+  return runCleanup(req)
 }

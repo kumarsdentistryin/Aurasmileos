@@ -22,6 +22,8 @@ vi.mock('@/lib/utils', () => ({
 
 vi.mock('@/lib/appointment-utils', () => ({
   formatTime: (t: string) => t,
+  getDoctorName: (doctor: { firstName: string; lastName: string }) =>
+    `${doctor.firstName} ${doctor.lastName}`.trim(),
 }))
 
 vi.mock('lucide-react', async (importOriginal) => {

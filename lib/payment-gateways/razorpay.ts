@@ -80,16 +80,19 @@ export class RazorpayGateway implements PaymentGateway {
     // Fetch payment details from Razorpay to confirm
     const payment = await this.request(`/payments/${encodeURIComponent(String(params.paymentId))}`)
 
-    // The signature proves the payment belongs to the order, not that it went
-    // through: a failed or refunded payment must not settle the invoice.
-    if (payment.status !== 'captured' && payment.status !== 'authorized') {
-      return { verified: false, transactionId: params.paymentId as string, status: payment.status }
+    // Only captured money settles the invoice. Authorized is not paid yet.
+    if (payment.status !== 'captured') {
+      return {
+        verified: false,
+        transactionId: params.paymentId as string,
+        status: payment.status === 'authorized' ? 'AUTHORIZED' : payment.status,
+      }
     }
 
     return {
       verified: true,
       transactionId: params.paymentId as string,
-      status: payment.status === 'captured' ? 'COMPLETED' : payment.status,
+      status: 'COMPLETED',
       amount: payment.amount / 100, // Convert back from paise to INR
       method: payment.method,
     }

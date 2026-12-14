@@ -1,4 +1,34 @@
 {
   "framework": "nextjs",
-  "regions": ["bom1"]
+  "regions": ["bom1"],
+  "crons": [
+    {
+      "path": "/api/cron/reminders",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/communications/triggers",
+      "schedule": "30 2 * * *"
+    },
+    {
+      "path": "/api/cron/outbox",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/recall",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/collections",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/cron/automations",
+      "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/cron/cleanup",
+      "schedule": "0 6 * * 0"
+    }
+  ]
 }

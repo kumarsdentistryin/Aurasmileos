@@ -18,11 +18,7 @@ import { translateError } from '@/lib/i18n/api-messages'
  *  - POST_APPOINTMENT: patients who completed an appointment yesterday
  *  - PAYMENT_OVERDUE: invoices overdue by X days
  */
-export async function POST(req: Request) {
-  const secret = req.headers.get('Authorization')?.replace('Bearer ', '')
-  if (!secret || secret !== process.env.CRON_SECRET) {
-    return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
-  }
+async function runAutomations() {
 
   const automations = await prisma.marketingAutomation.findMany({
     where: { isActive: true },
@@ -61,15 +57,18 @@ export async function POST(req: Request) {
         case 'BIRTHDAY_UPCOMING': {
           const daysAhead = Number(trigger.params.days) || 3
           const targetDate = new Date(now.getTime() + daysAhead * 86400000)
-          const targetMonth = targetDate.getMonth() + 1
-          const targetDay = targetDate.getDate()
-          // Find patients with birthdays matching the target date
-          const patients = await prisma.$queryRawUnsafe<Array<{ id: string }>>(
-            `SELECT id FROM Patient WHERE hospitalId = ? AND isActive = 1 AND MONTH(dateOfBirth) = ? AND DAY(dateOfBirth) = ?`,
-            auto.hospitalId,
-            targetMonth,
-            targetDay
-          )
+          const targetMonth = targetDate.getUTCMonth() + 1
+          const targetDay = targetDate.getUTCDate()
+          // Postgres: EXTRACT month/day from dateOfBirth (MySQL MONTH/DAY removed)
+          const patients = await prisma.$queryRaw<Array<{ id: string }>>`
+            SELECT id FROM "Patient"
+            WHERE "hospitalId" = ${auto.hospitalId}
+              AND "isActive" = true
+              AND "dateOfBirth" IS NOT NULL
+              AND EXTRACT(MONTH FROM "dateOfBirth") = ${targetMonth}
+              AND EXTRACT(DAY FROM "dateOfBirth") = ${targetDay}
+            LIMIT 100
+          `
           matchedPatientIds = patients.map((p) => p.id)
           break
         }
@@ -271,4 +270,24 @@ export async function POST(req: Request) {
     results,
     processedAt: now.toISOString(),
   })
+}
+
+function authorizeCron(req: Request) {
+  const secret = req.headers.get('Authorization')?.replace('Bearer ', '')
+  return Boolean(process.env.CRON_SECRET && secret === process.env.CRON_SECRET)
+}
+
+/** Vercel Cron uses GET. */
+export async function GET(req: Request) {
+  if (!authorizeCron(req)) {
+    return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
+  }
+  return runAutomations()
+}
+
+export async function POST(req: Request) {
+  if (!authorizeCron(req)) {
+    return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
+  }
+  return runAutomations()
 }

@@ -164,6 +164,29 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       )
     }
 
+    const [patientOk, vendorOk] = await Promise.all([
+      prisma.patient.findFirst({
+        where: { id: patientId, hospitalId },
+        select: { id: true },
+      }),
+      prisma.labVendor.findFirst({
+        where: { id: labVendorId, hospitalId },
+        select: { id: true },
+      }),
+    ])
+    if (!patientOk) {
+      return NextResponse.json(
+        { error: await translateError('Patient not found') },
+        { status: 404 }
+      )
+    }
+    if (!vendorOk) {
+      return NextResponse.json(
+        { error: await translateError('Lab vendor not found') },
+        { status: 404 }
+      )
+    }
+
     if (status && status !== currentStatus) {
       const ALLOWED_LAB_TRANSITIONS: Record<string, string[]> = {
         CREATED: ['SENT', 'CANCELLED'],

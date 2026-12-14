@@ -168,7 +168,7 @@ export default async function HomePage() {
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
                 Stop paying ₹2,500/month for clunky desktop software. Manage walk-in queues,
                 32-tooth FDI charting, digital Rx, GST + UPI billing, and Google reviews from any
-                phone, tablet, or laptop — all included at ₹499/mo.
+                phone, tablet, or laptop — desk, chart, bill, and WhatsApp from ₹499/mo.
               </p>
 
               <div className="mt-7 flex flex-wrap items-center gap-3">

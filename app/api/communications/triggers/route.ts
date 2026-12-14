@@ -40,22 +40,27 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// GET /api/communications/triggers - Manual trigger (for testing)
+// GET — Vercel Cron (and local tests with CRON_SECRET)
 export async function GET(req: NextRequest) {
   try {
-    // Only allow in development or with admin authentication
-    if (process.env.NODE_ENV === 'production') {
-      return NextResponse.json(
-        { error: await translateError('Manual triggers not allowed in production') },
-        { status: 403 }
-      )
+    const cronSecret = process.env.CRON_SECRET
+    const authHeader = req.headers.get('authorization')
+    const allowed =
+      (cronSecret && authHeader === `Bearer ${cronSecret}`) ||
+      process.env.NODE_ENV !== 'production'
+
+    if (!allowed) {
+      return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
     }
 
-    await communicationTriggersService.runAllTriggers()
+    const { queued } = await enqueue('run-communication-triggers', {})
 
     return NextResponse.json({
       success: true,
-      message: 'Communication triggers executed successfully',
+      message: queued
+        ? 'Communication triggers queued'
+        : 'Communication triggers executed successfully',
+      queued,
       timestamp: new Date().toISOString(),
     })
   } catch (error: any) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
+import { getGateway } from '@/lib/payment-gateways'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 
@@ -77,6 +78,36 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         },
         { status: 400 }
       )
+    }
+
+    // Online payments: refund at the gateway before touching the ledger.
+    if (existingPayment.gateway && existingPayment.gatewayPaymentId) {
+      const gw = await getGateway(hospitalId)
+      if (!gw) {
+        return NextResponse.json(
+          { error: await translateError('Payment gateway is not configured') },
+          { status: 400 }
+        )
+      }
+      try {
+        const refundResult = await gw.gateway.initiateRefund({
+          paymentId: existingPayment.gatewayPaymentId,
+          amount: refundAmount,
+          reason: refundReason || 'Clinic refund',
+        })
+        if (!refundResult.success) {
+          return NextResponse.json(
+            { error: await translateError('Gateway refund failed') },
+            { status: 502 }
+          )
+        }
+      } catch (gatewayErr) {
+        logger.error({ err: gatewayErr }, 'Gateway refund request failed')
+        return NextResponse.json(
+          { error: await translateError('Gateway refund failed') },
+          { status: 502 }
+        )
+      }
     }
 
     // Process refund atomically in Serializable transaction

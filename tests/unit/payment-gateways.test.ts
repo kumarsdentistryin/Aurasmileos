@@ -183,7 +183,7 @@ describe('RazorpayGateway', () => {
       expect(result.status).toBe('FAILED')
     })
 
-    it('returns non-captured status as-is', async () => {
+    it('does not settle authorized (uncaptured) payments', async () => {
       const orderId = 'order_x'
       const paymentId = 'pay_y'
       const sig = createHmac('sha256', creds.razorpayKeySecret!)
@@ -198,8 +198,8 @@ describe('RazorpayGateway', () => {
       const gw = new RazorpayGateway(creds)
       const result = await gw.verifyPayment({ orderId, paymentId, signature: sig })
 
-      expect(result.verified).toBe(true)
-      expect(result.status).toBe('authorized')
+      expect(result.verified).toBe(false)
+      expect(result.status).toBe('AUTHORIZED')
     })
 
     it('does not verify a failed payment even with a valid signature', async () => {
