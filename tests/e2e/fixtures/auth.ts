@@ -22,13 +22,15 @@ const TEST_RECEPTIONIST = {
  * Login helper — fills the login form and submits
  */
 async function login(page: Page, email: string, password: string) {
-  await page.goto('/login')
+  // Sign-in + first authenticated compile can exceed the default 45s test budget.
+  test.setTimeout(90_000)
+  await page.goto('/login', { waitUntil: 'domcontentloaded' })
   await page.getByLabel(/email/i).fill(email)
   await page.getByLabel(/password/i).fill(password)
   await page.getByRole('button', { name: /sign in|login/i }).click()
   // Product home is the Today queue; onboarding still applies for new clinics.
   await page.waitForURL(/.*(?:appointments\/queue|dashboard|onboarding)/, {
-    timeout: 60000,
+    timeout: 60_000,
   })
 }
 
