@@ -141,7 +141,7 @@ function ResetPasswordContent() {
       title={t('heading')}
       body={t('subheading')}
     >
-      <form onSubmit={submit} className="space-y-4">
+      <form method="post" onSubmit={submit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="new-password">{t('newPassword')}</Label>
           <Input

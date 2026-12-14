@@ -173,7 +173,7 @@ export default function SignupPage() {
             <p className="text-[13px] text-slate-500 mt-1">{t('subtitle')}</p>
           </div>
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1.5">
                 <Label htmlFor="hospitalName" className="text-[12px] font-medium text-slate-700">

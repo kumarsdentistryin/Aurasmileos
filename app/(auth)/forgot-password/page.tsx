@@ -80,7 +80,7 @@ export default function ForgotPasswordPage() {
         <CardDescription>{t('subheading')}</CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className="space-y-4" noValidate>
+        <form method="post" onSubmit={submit} className="space-y-4" noValidate>
           <div className="space-y-2">
             <Label htmlFor="email">{t('email')}</Label>
             <Input

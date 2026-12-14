@@ -24,14 +24,16 @@ function createAdapter(): Adapter {
   const cleanUrl = isLocal
     ? url
     : url.replace(/([?&])sslmode=[^&]*/g, '$1').replace(/[?&]$/, '')
+  // Vercel serverless: one connection per instance so many instances do not
+  // exhaust Supabase. A long-running dev/server process serves many requests
+  // at once, so it needs a small pool or the desk times out waiting for a slot.
+  const onVercel = Boolean(process.env.VERCEL)
   const pool = new Pool({
     connectionString: cleanUrl,
     ssl: isLocal ? undefined : { rejectUnauthorized: false },
-    // Serverless: one connection per instance. A pool of 10 × many Vercel
-    // instances exhausts Supabase. Use the transaction pooler (port 6543) in production.
-    max: isLocal ? 5 : 1,
+    max: onVercel ? 1 : 5,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000,
+    connectionTimeoutMillis: onVercel ? 10000 : 20000,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
   })
