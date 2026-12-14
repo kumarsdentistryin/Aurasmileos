@@ -6,6 +6,7 @@ import { PaymentMethod } from '@/lib/generated/prisma/enums'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 import { clinicIdWhere } from '@/lib/tenant-queries'
+import { toDateColumn } from '@/lib/date-column'
 
 // GET - Get payments for an invoice
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -205,6 +206,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         }
         if (freshInvoice.status === 'DRAFT') {
           newStatus = newBalanceAmount <= 0 ? 'PAID' : 'PARTIALLY_PAID'
+        }
+
+        if (newStatus === 'PAID') {
+          await tx.appointment.updateMany({
+            where: {
+              hospitalId,
+              patientId: freshInvoice.patientId,
+              scheduledDate: toDateColumn(),
+              status: { in: ['CHECKED_IN', 'IN_PROGRESS'] },
+            },
+            data: {
+              status: 'COMPLETED',
+              checkedOutAt: new Date(),
+            },
+          })
         }
 
         const updatedInv = await tx.invoice.update({

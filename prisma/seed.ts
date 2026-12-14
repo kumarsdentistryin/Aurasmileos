@@ -62,6 +62,14 @@ async function main() {
     },
   })
 
+  if (!hospital.upiId) {
+    await prisma.hospital.update({
+      where: { id: hospital.id },
+      data: { upiId: 'clinic@upi' },
+    })
+    hospital.upiId = 'clinic@upi'
+  }
+
   console.log('Created hospital:', hospital.name)
 
   // Create admin user
@@ -822,6 +830,45 @@ async function main() {
     })
 
     console.log('Created e2e invoice and payment link')
+  }
+
+  const instrumentCount = await prisma.instrument.count({
+    where: { hospitalId: hospital.id },
+  })
+  if (instrumentCount === 0) {
+    await prisma.instrument.createMany({
+      data: [
+        {
+          hospitalId: hospital.id,
+          name: 'Extraction forceps set',
+          category: 'Surgical',
+          serialNumber: 'INS-FORCEPS-01',
+          status: 'AVAILABLE',
+          location: 'Operatory 1',
+          maxCycles: 500,
+        },
+        {
+          hospitalId: hospital.id,
+          name: 'Mouth mirror and probe kit',
+          category: 'Diagnostic',
+          serialNumber: 'INS-EXAM-01',
+          status: 'AVAILABLE',
+          location: 'Operatory 2',
+          maxCycles: 800,
+        },
+        {
+          hospitalId: hospital.id,
+          name: 'Autoclave pouch — scaler tips',
+          category: 'Periodontal',
+          serialNumber: 'INS-SCALER-01',
+          status: 'STERILIZING',
+          location: 'CSSD',
+          sterilizationCycleCount: 12,
+          maxCycles: 400,
+        },
+      ],
+    })
+    console.log('Created sterilization instruments')
   }
 
   console.log('Database seed completed successfully!')

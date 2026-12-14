@@ -125,6 +125,27 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       if (status === 'COMPLETED' && !existingAppointment.checkedOutAt) {
         updateData.checkedOutAt = now
       }
+      // A visit that reaches the chair without a chair number gets the first
+      // free operatory so the floor does not say "No chair".
+      if (
+        status === 'IN_PROGRESS' &&
+        existingAppointment.chairNumber == null &&
+        chairNumber === undefined
+      ) {
+        const busy = await prisma.appointment.findMany({
+          where: {
+            hospitalId,
+            id: { not: existingAppointment.id },
+            scheduledDate: existingAppointment.scheduledDate,
+            status: 'IN_PROGRESS',
+            chairNumber: { not: null },
+          },
+          select: { chairNumber: true },
+        })
+        const taken = new Set(busy.map((row) => row.chairNumber))
+        const free = [1, 2, 3].find((n) => !taken.has(n))
+        if (free) updateData.chairNumber = free
+      }
     }
     if (priority !== undefined) updateData.priority = priority
     if (chiefComplaint !== undefined) updateData.chiefComplaint = chiefComplaint

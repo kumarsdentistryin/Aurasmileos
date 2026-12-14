@@ -493,23 +493,24 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                       GSTIN: {clinicMeta.gstNumber}
                     </div>
                   )}
-                  {clinicMeta.upiId && Number(invoice.balanceAmount) > 0 ? (
-                    <UpiQr
-                      uri={
-                        buildUpiPaymentUri({
-                          vpa: clinicMeta.upiId,
-                          payeeName: clinicMeta.name,
-                          amountInr: Number(invoice.balanceAmount),
-                          transactionNote: `Invoice ${invoice.invoiceNo}`,
-                          invoiceNumber: invoice.invoiceNo,
-                        }) || ''
-                      }
-                    />
-                  ) : (
-                    <p className="max-w-xs text-xs text-slate-500">
-                      Add a UPI ID in clinic settings to print a scannable payment code on this bill.
-                    </p>
-                  )}
+                  {Number(invoice.balanceAmount) > 0 &&
+                    (clinicMeta.upiId ? (
+                      <UpiQr
+                        uri={
+                          buildUpiPaymentUri({
+                            vpa: clinicMeta.upiId,
+                            payeeName: clinicMeta.name,
+                            amountInr: Number(invoice.balanceAmount),
+                            transactionNote: `Invoice ${invoice.invoiceNo}`,
+                            invoiceNumber: invoice.invoiceNo,
+                          }) || ''
+                        }
+                      />
+                    ) : (
+                      <p className="max-w-xs text-xs text-slate-500">
+                        Add a UPI ID in clinic settings to print a scannable payment code on this bill.
+                      </p>
+                    ))}
                 </div>
               </div>
             </CardContent>
