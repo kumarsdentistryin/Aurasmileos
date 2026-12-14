@@ -26,8 +26,10 @@ async function login(page: Page, email: string, password: string) {
   await page.getByLabel(/email/i).fill(email)
   await page.getByLabel(/password/i).fill(password)
   await page.getByRole('button', { name: /sign in|login/i }).click()
-  // Allow for a cold Next.js route or database-backed dashboard in slower CI.
-  await page.waitForURL(/.*(?:dashboard|onboarding)/, { timeout: 60000 })
+  // Product home is the Today queue; onboarding still applies for new clinics.
+  await page.waitForURL(/.*(?:appointments\/queue|dashboard|onboarding)/, {
+    timeout: 60000,
+  })
 }
 
 // Each test is its own client as far as the app's per-IP rate limits go.
