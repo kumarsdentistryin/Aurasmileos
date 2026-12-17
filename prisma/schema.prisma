@@ -686,6 +686,8 @@ model Appointment {
 
   @@unique([hospitalId, appointmentNo])
   @@index([hospitalId])
+  @@index([hospitalId, scheduledDate])
+  @@index([hospitalId, status])
   @@index([scheduledDate])
   @@index([patientId])
   @@index([doctorId])
@@ -1095,6 +1097,7 @@ model Invoice {
 
   @@unique([hospitalId, invoiceNo])
   @@index([hospitalId])
+  @@index([hospitalId, status])
   @@index([patientId])
   @@index([status])
   @@index([createdAt])
