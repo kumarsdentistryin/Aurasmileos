@@ -224,6 +224,9 @@ export default function StaffPage() {
               }))
             }
           />
+          <Link href="/staff/invites">
+            <Button variant="outline">Staff Invites</Button>
+          </Link>
           <Link href="/staff/attendance">
             <Button variant="outline">
               <Calendar className="h-4 w-4 mr-2" />

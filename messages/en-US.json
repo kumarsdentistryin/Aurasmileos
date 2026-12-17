@@ -5393,7 +5393,9 @@
     "Forms": "Forms",
     "Integrations": "Integrations",
     "Pricing Advisor": "Pricing Advisor",
-    "Data Import": "Data Import"
+    "Data Import": "Data Import",
+    "Aura assistant (Beta)": "Aura assistant (Beta)",
+    "Staff Invites": "Staff Invites"
   },
   "layout": {
     "collapseSidebar": "Collapse sidebar",

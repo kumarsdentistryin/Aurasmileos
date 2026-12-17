@@ -130,7 +130,8 @@ export function SubscriptionPanel() {
             <CardDescription>Plan limits and prices. Prices exclude 18% GST.</CardDescription>
           </div>
           <Badge variant={sub.status === 'ACTIVE' ? 'default' : 'secondary'}>
-            {sub.plan} · {sub.status}
+            {sub.plan === 'TRIAL' ? 'Free Trial' : sub.plan} ·{' '}
+            {sub.status === 'TRIALING' ? 'Trialing' : sub.status}
           </Badge>
         </div>
       </CardHeader>
@@ -167,7 +168,9 @@ export function SubscriptionPanel() {
         <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-4">
           <div>
             <div className="text-xs text-muted-foreground">Current Plan</div>
-            <div className="text-base font-semibold">{sub.plan}</div>
+            <div className="text-base font-semibold">
+              {sub.plan === 'TRIAL' ? 'Free Trial' : sub.plan}
+            </div>
           </div>
           <div>
             <div className="text-xs text-muted-foreground">Chairs Included</div>
@@ -184,7 +187,9 @@ export function SubscriptionPanel() {
                 ? new Date(
                     (sub.status === 'TRIALING' ? sub.trialEndsAt : sub.currentPeriodEnd) as string
                   ).toLocaleDateString('en-IN')
-                : '—'}
+                : sub.status === 'TRIALING'
+                  ? 'Date not set'
+                  : '—'}
             </div>
           </div>
           <div>
@@ -213,7 +218,7 @@ export function SubscriptionPanel() {
               Annual (10× monthly · 2 months free)
             </Button>
           </div>
-          {!sub.trialEndsAt && sub.status !== 'ACTIVE' && (
+          {!sub.trialEndsAt && sub.status !== 'ACTIVE' && sub.status !== 'TRIALING' && (
             <Button
               type="button"
               variant="outline"
