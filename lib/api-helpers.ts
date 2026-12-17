@@ -156,7 +156,14 @@ export function requireRole(userRole: string, allowedRoles: string[]) {
  * Use in API route handlers for consistent auth + role checking.
  */
 /** Owner, doctor, and receptionist. Lab and accounts cannot run the desk. */
-export const CLINIC_DESK_ROLES = ['ADMIN', 'DOCTOR', 'RECEPTIONIST'] as const
+export const CLINIC_DESK_ROLES = [
+  'ADMIN',
+  'DOCTOR',
+  'NURSE',
+  'DENTAL_ASSISTANT',
+  'HYGIENIST',
+  'RECEPTIONIST',
+] as const
 
 export async function requireAuthAndRole(allowedRoles?: string[]) {
   const { error, user, hospitalId } = await getAuthenticatedHospital()

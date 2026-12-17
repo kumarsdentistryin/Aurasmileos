@@ -247,6 +247,9 @@ export default function NewStaffPage() {
                     <SelectItem value="ADMIN">{t('roleAdmin')}</SelectItem>
                     <SelectItem value="DOCTOR">{t('roleDoctor')}</SelectItem>
                     <SelectItem value="RECEPTIONIST">{t('roleReceptionist')}</SelectItem>
+                    <SelectItem value="NURSE">{t('roleNurse')}</SelectItem>
+                    <SelectItem value="DENTAL_ASSISTANT">{t('roleDentalAssistant')}</SelectItem>
+                    <SelectItem value="HYGIENIST">{t('roleHygienist')}</SelectItem>
                     <SelectItem value="LAB_TECH">{t('roleLabTech')}</SelectItem>
                     <SelectItem value="ACCOUNTANT">{t('roleAccountant')}</SelectItem>
                   </SelectContent>

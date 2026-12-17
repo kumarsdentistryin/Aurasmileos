@@ -29,6 +29,9 @@ const roleColors: Record<string, string> = {
   DOCTOR: 'default',
   RECEPTIONIST: 'secondary',
   ACCOUNTANT: 'outline',
+  NURSE: 'secondary',
+  DENTAL_ASSISTANT: 'secondary',
+  HYGIENIST: 'secondary',
   LAB_TECH: 'secondary',
 }
 

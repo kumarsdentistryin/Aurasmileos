@@ -328,6 +328,9 @@ export default function EditStaffPage({ params }: { params: Promise<{ id: string
                     <SelectItem value="ADMIN">{tNew('roleAdmin')}</SelectItem>
                     <SelectItem value="DOCTOR">{tNew('roleDoctor')}</SelectItem>
                     <SelectItem value="RECEPTIONIST">{tNew('roleReceptionist')}</SelectItem>
+                    <SelectItem value="NURSE">{tNew('roleNurse')}</SelectItem>
+                    <SelectItem value="DENTAL_ASSISTANT">{tNew('roleDentalAssistant')}</SelectItem>
+                    <SelectItem value="HYGIENIST">{tNew('roleHygienist')}</SelectItem>
                     <SelectItem value="LAB_TECH">{tNew('roleLabTech')}</SelectItem>
                     <SelectItem value="ACCOUNTANT">{tNew('roleAccountant')}</SelectItem>
                   </SelectContent>

@@ -257,6 +257,9 @@ export const roleHierarchy: Record<string, number> = {
   ADMIN: 5,
   DOCTOR: 4,
   ACCOUNTANT: 3,
+  HYGIENIST: 3,
+  NURSE: 2,
+  DENTAL_ASSISTANT: 2,
   RECEPTIONIST: 2,
   LAB_TECH: 1,
 }

@@ -10,7 +10,15 @@ import { translateError } from '@/lib/i18n/api-messages'
 const inviteSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
   name: z.string().min(2, 'Name must be at least 2 characters'),
-  role: z.enum(['DOCTOR', 'RECEPTIONIST', 'LAB_TECH', 'ACCOUNTANT']),
+  role: z.enum([
+    'DOCTOR',
+    'NURSE',
+    'DENTAL_ASSISTANT',
+    'HYGIENIST',
+    'RECEPTIONIST',
+    'LAB_TECH',
+    'ACCOUNTANT',
+  ]),
 })
 
 // Create a new staff invite

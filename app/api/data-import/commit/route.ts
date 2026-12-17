@@ -328,15 +328,26 @@ interface StaffCredential {
   temporaryPassword: string
 }
 
-const STAFF_ROLES = ['ADMIN', 'DOCTOR', 'RECEPTIONIST', 'LAB_TECH', 'ACCOUNTANT']
+const STAFF_ROLES = [
+  'ADMIN',
+  'DOCTOR',
+  'NURSE',
+  'DENTAL_ASSISTANT',
+  'HYGIENIST',
+  'RECEPTIONIST',
+  'LAB_TECH',
+  'ACCOUNTANT',
+]
 
 // "Lab Tech", "lab-tech" and "LAB_TECH" all mean LAB_TECH. Anything that isn't
-// one of the app's roles (e.g. "Nurse") becomes RECEPTIONIST.
+// one of the app's roles becomes RECEPTIONIST. "Assistant" is accepted as
+// shorthand for DENTAL_ASSISTANT.
 function normalizeStaffRole(value: unknown): string {
   const role = String(value ?? '')
     .trim()
     .toUpperCase()
     .replace(/[\s-]+/g, '_')
+  if (role === 'ASSISTANT') return 'DENTAL_ASSISTANT'
   return STAFF_ROLES.includes(role) ? role : 'RECEPTIONIST'
 }
 

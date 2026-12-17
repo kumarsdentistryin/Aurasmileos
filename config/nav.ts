@@ -104,7 +104,7 @@ export const navigation: NavSection[] = [
         title: 'Treatments',
         href: '/treatments',
         icon: Stethoscope,
-        roles: ['ADMIN', 'DOCTOR'],
+        roles: ['ADMIN', 'DOCTOR', 'NURSE', 'DENTAL_ASSISTANT', 'HYGIENIST'],
       },
       {
         title: 'Prescriptions',
@@ -116,13 +116,13 @@ export const navigation: NavSection[] = [
         title: 'Medicines',
         href: '/medications',
         icon: Pill,
-        roles: ['ADMIN', 'DOCTOR'],
+        roles: ['ADMIN', 'DOCTOR', 'NURSE', 'HYGIENIST'],
       },
       {
         title: 'Lab',
         href: '/lab',
         icon: FlaskConical,
-        roles: ['ADMIN', 'DOCTOR', 'LAB_TECH'],
+        roles: ['ADMIN', 'DOCTOR', 'DENTAL_ASSISTANT', 'LAB_TECH'],
       },
       {
         title: 'Video consults',
@@ -189,7 +189,7 @@ export const navigation: NavSection[] = [
         ],
       },
       {
-        title: 'WhatsApp & SMS',
+        title: 'Communications',
         href: '/communications',
         icon: MessageSquare,
         roles: ['ADMIN', 'RECEPTIONIST'],
@@ -270,6 +270,11 @@ export const navigation: NavSection[] = [
             icon: UserCog,
           },
           {
+            title: 'Staff Invites',
+            href: '/staff/invites',
+            icon: UserCog,
+          },
+          {
             title: 'Attendance',
             href: '/staff/attendance',
             icon: Calendar,
@@ -291,7 +296,7 @@ export const navigation: NavSection[] = [
         title: 'Sterilization',
         href: '/sterilization',
         icon: Shield,
-        roles: ['ADMIN', 'DOCTOR'],
+        roles: ['ADMIN', 'DOCTOR', 'NURSE', 'DENTAL_ASSISTANT', 'HYGIENIST'],
         subItems: [
           {
             title: 'Dashboard',

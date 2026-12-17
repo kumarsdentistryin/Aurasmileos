@@ -7,6 +7,7 @@ import { syncCredentialAccount } from '@/lib/auth-credentials'
 import { PasswordPolicyError, assertPasswordAllowed } from '@/lib/password-policy.server'
 import { redactStaff } from '@/lib/staff-privacy'
 import { translateError } from '@/lib/i18n/api-messages'
+import { createStaffSchema } from '@/lib/staff-validation'
 
 // GET - List staff members
 export async function GET(request: NextRequest) {
@@ -144,7 +145,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    const parsed = createStaffSchema.safeParse(body)
+    if (!parsed.success) {
+      const first = parsed.error.issues[0]
+      return NextResponse.json(
+        {
+          error: first?.message || 'Please check the staff details and try again.',
+          details: parsed.error.flatten(),
+        },
+        { status: 400 }
+      )
+    }
+
     const {
       firstName,
       lastName,
@@ -170,29 +183,22 @@ export async function POST(request: NextRequest) {
       bankIfsc,
       emergencyContact,
       emergencyPhone,
-    } = body
+    } = parsed.data
 
-    // Validate required fields
-    if (!firstName || !lastName || !email || !phone || !role || !password) {
-      return NextResponse.json(
-        {
-          error: await translateError(
-            'Missing required fields: firstName, lastName, email, phone, role, password'
-          ),
-        },
-        { status: 400 }
-      )
-    }
-
-    // Check if email already exists
+    // Email is globally unique in the current schema, so say that plainly
+    // instead of hiding a duplicate behind a generic creation failure.
     const existingUser = await prisma.user.findUnique({
       where: { email },
+      select: { id: true },
     })
 
     if (existingUser) {
       return NextResponse.json(
-        { error: await translateError('Email already registered') },
-        { status: 400 }
+        {
+          error:
+            'This email is already registered. Use a different staff email or ask the person to sign in with the existing account.',
+        },
+        { status: 409 }
       )
     }
 
@@ -257,7 +263,7 @@ export async function POST(request: NextRequest) {
           specialization,
           licenseNumber,
           joiningDate: joiningDate ? new Date(joiningDate) : new Date(),
-          salary: salary ? parseFloat(salary) : null,
+          salary: salary ?? null,
           bankAccountNo,
           bankIfsc,
           emergencyContact,
@@ -282,8 +288,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result, { status: 201 })
   } catch (error) {
     logger.error({ err: error }, 'Error creating staff:')
+    const code = (error as { code?: string })?.code
+    if (code === 'P2002') {
+      return NextResponse.json(
+        {
+          error:
+            'A staff record with this email or employee ID already exists. Refresh the staff list and try again.',
+        },
+        { status: 409 }
+      )
+    }
     return NextResponse.json(
-      { error: await translateError('Failed to create staff member') },
+      {
+        error:
+          'Staff account could not be created because of a server problem. No account was created; please try again.',
+      },
       { status: 500 }
     )
   }

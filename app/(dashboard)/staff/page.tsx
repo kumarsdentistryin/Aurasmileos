@@ -90,6 +90,9 @@ const roleColors: Record<string, string> = {
   ADMIN: 'bg-purple-100 text-purple-700',
   DOCTOR: 'bg-blue-100 text-blue-700',
   RECEPTIONIST: 'bg-green-100 text-green-700',
+  NURSE: 'bg-pink-100 text-pink-700',
+  DENTAL_ASSISTANT: 'bg-cyan-100 text-cyan-700',
+  HYGIENIST: 'bg-teal-100 text-teal-700',
   LAB_TECH: 'bg-orange-100 text-orange-700',
   ACCOUNTANT: 'bg-yellow-100 text-yellow-700',
 }
@@ -98,6 +101,9 @@ const roleLabels: Record<string, string> = {
   ADMIN: 'Admin',
   DOCTOR: 'Doctor',
   RECEPTIONIST: 'Receptionist',
+  NURSE: 'Nurse',
+  DENTAL_ASSISTANT: 'Dental Assistant',
+  HYGIENIST: 'Hygienist',
   LAB_TECH: 'Lab Tech',
   ACCOUNTANT: 'Accountant',
 }
@@ -262,6 +268,9 @@ export default function StaffPage() {
                   <SelectItem value="ADMIN">{tRole('ADMIN')}</SelectItem>
                   <SelectItem value="DOCTOR">{tRole('DOCTOR')}</SelectItem>
                   <SelectItem value="RECEPTIONIST">{tRole('RECEPTIONIST')}</SelectItem>
+                  <SelectItem value="NURSE">{tRole('NURSE')}</SelectItem>
+                  <SelectItem value="DENTAL_ASSISTANT">{tRole('DENTAL_ASSISTANT')}</SelectItem>
+                  <SelectItem value="HYGIENIST">{tRole('HYGIENIST')}</SelectItem>
                   <SelectItem value="LAB_TECH">{tRole('LAB_TECH')}</SelectItem>
                   <SelectItem value="ACCOUNTANT">{tRole('ACCOUNTANT')}</SelectItem>
                 </SelectContent>

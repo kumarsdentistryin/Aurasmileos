@@ -98,6 +98,9 @@ const roleColors: Record<string, string> = {
   ADMIN: 'bg-purple-100 text-purple-700',
   DOCTOR: 'bg-blue-100 text-blue-700',
   RECEPTIONIST: 'bg-green-100 text-green-700',
+  NURSE: 'bg-pink-100 text-pink-700',
+  DENTAL_ASSISTANT: 'bg-cyan-100 text-cyan-700',
+  HYGIENIST: 'bg-teal-100 text-teal-700',
   LAB_TECH: 'bg-orange-100 text-orange-700',
   ACCOUNTANT: 'bg-yellow-100 text-yellow-700',
 }
@@ -106,6 +109,9 @@ const roleLabels: Record<string, string> = {
   ADMIN: 'Administrator',
   DOCTOR: 'Doctor',
   RECEPTIONIST: 'Receptionist',
+  NURSE: 'Nurse',
+  DENTAL_ASSISTANT: 'Dental Assistant',
+  HYGIENIST: 'Hygienist',
   LAB_TECH: 'Lab Technician',
   ACCOUNTANT: 'Accountant',
 }
