@@ -4,6 +4,9 @@ import { prisma } from '@/lib/prisma'
 import { DashboardShell } from '@/components/layout/dashboard-shell'
 import { ClinicLocaleProvider } from '@/components/i18n/clinic-locale-provider'
 import { cached, userFlagsKey } from '@/lib/ttl-cache'
+import { getClinicSubscription } from '@/lib/subscription'
+import { subscriptionAccess } from '@/lib/subscription-access'
+import Link from 'next/link'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession()
@@ -62,6 +65,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
       }
     : undefined
 
+  const access = hospitalId ? subscriptionAccess(await getClinicSubscription(hospitalId)) : null
+
   return (
     <ClinicLocaleProvider
       currency={hospital?.currency || 'INR'}
@@ -69,6 +74,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
       userName={user.name}
     >
       <DashboardShell user={user} hospital={hospitalInfo}>
+        {access?.message && (
+          <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            {access.message}{' '}
+            <Link href="/settings/billing" className="font-semibold underline">
+              View plans
+            </Link>
+          </div>
+        )}
         {children}
       </DashboardShell>
     </ClinicLocaleProvider>

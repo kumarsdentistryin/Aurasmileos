@@ -1,6 +1,8 @@
 import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
 
+import { effectiveSubscriptionStatus } from '@/lib/subscription-access'
+
 import {
   SUBSCRIPTION_PLANS,
   type BillingCycle,
@@ -70,13 +72,14 @@ export async function getClinicSubscription(hospitalId: string): Promise<ClinicS
 
   try {
     const parsed = JSON.parse(row.value) as Partial<ClinicSubscriptionState>
-    return {
+    const merged = {
       ...DEFAULT_SUBSCRIPTION,
       ...parsed,
       processedWebhookEvents: Array.isArray(parsed.processedWebhookEvents)
         ? parsed.processedWebhookEvents
         : [],
     }
+    return { ...merged, status: effectiveSubscriptionStatus(merged) }
   } catch {
     return { ...DEFAULT_SUBSCRIPTION }
   }
