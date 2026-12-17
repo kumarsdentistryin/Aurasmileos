@@ -161,8 +161,9 @@ export async function POST(req: Request) {
   try {
     rows = await builder(hospitalId, spec.filters || {}, limit)
   } catch (err) {
+    console.error('[AI Query] Execution error:', err)
     return NextResponse.json(
-      { error: await translateError(err instanceof Error ? err.message : 'Query execution error') },
+      { error: await translateError('Something went wrong, please try again') },
       { status: 500 }
     )
   }

@@ -1,4 +1,11 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
+
+export const metadata: Metadata = {
+  title: 'AuraSmile OS — Dental Clinic Software for 1–3 Chair Clinics in India',
+  description:
+    'Queue, FDI dental chart, digital Rx, GST billing, and WhatsApp recalls for 1–3 chair Indian dental clinics. Plans from ₹499/mo + 18% GST. 14-day free trial, no card required.',
+}
 import {
   Activity,
   ArrowRight,
@@ -81,12 +88,12 @@ const PLATFORM_PILLARS = [
   {
     icon: Bot,
     badge: 'AI & PATIENT PORTAL',
-    title: 'AI Copilot & 24/7 Portal',
+    title: 'AI Assistant (Beta) & Patient Portal',
     items: [
       'Morning clinic briefing & AI assistant',
       'Patient self-service portal & booking',
       '1-click WhatsApp video consults',
-      'Practo & Excel CSV import in 2 mins',
+      'CSV patient import from Practo & Excel',
     ],
   },
 ] as const
@@ -122,13 +129,13 @@ export default async function HomePage() {
               Clinic Flow
             </a>
             <a href="#growth" className="transition-colors hover:text-slate-950">
-              WhatsApp &amp; GMB
+              WhatsApp &amp; Recalls
             </a>
             <a href="#modules" className="transition-colors hover:text-slate-950">
               All Modules
             </a>
             <a href="#pricing" className="transition-colors hover:text-slate-950">
-              ₹499/mo
+              Pricing
             </a>
           </nav>
 
@@ -143,7 +150,7 @@ export default async function HomePage() {
               href="/signup"
               className="inline-flex items-center gap-1.5 rounded-md bg-slate-950 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white transition-colors hover:bg-teal-700"
             >
-              Start Free Trial
+              Start 14-Day Free Trial
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -198,7 +205,7 @@ export default async function HomePage() {
                 { label: '32-Tooth FDI Chart', sub: 'Adult & pediatric matrices' },
                 { label: 'CGST/SGST + UPI QR', sub: 'Instant rupee checkout' },
                 { label: '₹0 WhatsApp Recall', sub: 'Uses your clinic WhatsApp' },
-                { label: '100% Data Ownership', sub: '1-click CSV export anytime' },
+                { label: 'CSV & JSON Export', sub: 'Export patient directory anytime' },
               ].map((item) => (
                 <div key={item.label} className="px-2">
                   <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-900">
@@ -282,7 +289,7 @@ export default async function HomePage() {
                   <Star className="h-5 w-5" />
                 </div>
                 <h3 className="mt-4 text-lg font-bold text-slate-950">
-                  Google Maps 5-Star Booster
+                  Google Review Link Sharing
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">
                   Captures feedback after visits, routes unhappy scores privately to the clinic
@@ -471,7 +478,7 @@ export default async function HomePage() {
 
                 <div className="mt-6 border-t border-slate-200 pt-4">
                   <p className="text-xs text-slate-600">
-                    Already using Practo or Excel? Import your patient list via CSV in 2 minutes.
+                    Already using Practo or Excel? Import your patient list via CSV.
                   </p>
                 </div>
               </div>
@@ -493,11 +500,11 @@ export default async function HomePage() {
               {[
                 {
                   q: 'Are there extra fees per chair, doctor, or WhatsApp message?',
-                  a: '₹499 a month, or ₹4,999 a year, covers the desk, chart, bill, and WhatsApp links. Extra chairs are ₹199 each. SMS packs are separate. Lab and inventory are add-ons. WhatsApp from the desk opens in your own WhatsApp at no message markup.',
+                  a: 'Starter is ₹499/mo (₹4,990/yr, 1 chair, 50 SMS/mo). Growth is ₹999/mo (₹9,990/yr, up to 3 chairs, 500 SMS/mo, includes Lab, Inventory, Sterilization & Portal). Pro is ₹1,999/mo (₹19,990/yr, unlimited chairs within fair use, 2,000 SMS/mo). Extra chairs are ₹199/mo + 18% GST. All prices exclude 18% GST.',
                 },
                 {
                   q: 'Is my patient data safe and can I export it anytime?',
-                  a: 'Yes. Your clinic data is isolated, encrypted, and backed up in the cloud. You can export your patient directory and WhatsApp recall lists to CSV in one click whenever you want.',
+                  a: 'Yes. Your clinic data is isolated per clinic in PostgreSQL. You can export your patient directory and recall lists to CSV/JSON whenever you want.',
                 },
                 {
                   q: 'Can I bring my existing patients from Practo or Excel?',
@@ -518,6 +525,18 @@ export default async function HomePage() {
         </section>
       </main>
 
+      {/* Built with Dentists Note (no invented testimonials) */}
+      <section className="border-t border-slate-200 bg-slate-50 py-10">
+        <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
+          <p className="font-mono text-xs font-semibold uppercase tracking-wider text-teal-800">
+            Built for Indian Dental Practices
+          </p>
+          <p className="mt-2 text-sm text-slate-600">
+            Designed around real 1–3 chair clinic workflows: fast check-in, FDI charting, digital prescriptions, GST invoicing, and CSV/JSON data export anytime.
+          </p>
+        </div>
+      </section>
+
       {/* Clean Footer */}
       <footer className="bg-slate-950 text-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-xs text-slate-400 sm:flex-row sm:px-6 lg:px-8">
@@ -537,6 +556,24 @@ export default async function HomePage() {
             </a>
             <Link href="/portal/login" className="hover:text-white">
               Patient Portal
+            </Link>
+            <Link href="/terms" className="hover:text-white">
+              Terms
+            </Link>
+            <Link href="/privacy" className="hover:text-white">
+              Privacy
+            </Link>
+            <Link href="/refund-policy" className="hover:text-white">
+              Refund Policy
+            </Link>
+            <Link href="/faq" className="hover:text-white">
+              FAQ
+            </Link>
+            <Link href="/about" className="hover:text-white">
+              About
+            </Link>
+            <Link href="/contact" className="hover:text-white">
+              Contact
             </Link>
             <Link href="/login" className="font-bold text-teal-400 hover:text-teal-300">
               Clinic Sign In

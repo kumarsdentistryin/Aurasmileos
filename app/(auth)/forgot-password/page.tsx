@@ -48,6 +48,7 @@ export default function ForgotPasswordPage() {
 
   if (sentTo) {
     return (
+      <div className="mx-auto w-full max-w-md">
       <Card className="shadow-lg">
         <CardHeader className="space-y-1 text-center">
           <div className="mb-4 flex justify-center">
@@ -65,6 +66,7 @@ export default function ForgotPasswordPage() {
           </Button>
         </CardContent>
       </Card>
+      </div>
     )
   }
 

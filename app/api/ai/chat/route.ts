@@ -328,15 +328,17 @@ IMPORTANT: The above action was ACTUALLY executed in the database. Report the re
       return NextResponse.json({ response: content })
     } catch (err) {
       logger.error({ err }, 'AI response error:')
+      console.error('[AI Chat] Provider error:', err)
       return NextResponse.json(
-        { error: await translateError(err instanceof Error ? err.message : 'AI service error') },
+        { error: await translateError('Something went wrong, please try again') },
         { status: 502 }
       )
     }
   } catch (err: any) {
     logger.error({ err }, 'AI chat route error:')
+    console.error('[AI Chat] Internal error:', err)
     return NextResponse.json(
-      { error: await translateError(err.message || 'Internal server error') },
+      { error: await translateError('Something went wrong, please try again') },
       { status: 500 }
     )
   }

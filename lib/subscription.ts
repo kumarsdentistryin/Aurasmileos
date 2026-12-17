@@ -15,6 +15,10 @@ export interface PlanDefinition {
   description: string
 }
 
+export const EXTRA_CHAIR_MONTHLY_INR = 199
+export const GST_RATE_PERCENT = 18
+export const TRIAL_DAYS = 14
+
 export const SUBSCRIPTION_PLANS: Record<Exclude<SubscriptionPlanId, 'TRIAL'>, PlanDefinition> = {
   STARTER: {
     id: 'STARTER',
@@ -22,8 +26,8 @@ export const SUBSCRIPTION_PLANS: Record<Exclude<SubscriptionPlanId, 'TRIAL'>, Pl
     monthlyInr: 499,
     annualInr: 4990,
     chairsLimit: 1,
-    smsCreditsMonthly: 100,
-    description: '1 chair · Core clinic, charting, Rx & GST billing',
+    smsCreditsMonthly: 50,
+    description: '1 chair · Appointments, patients, dental chart, treatments, Rx, GST billing & recalls',
   },
   GROWTH: {
     id: 'GROWTH',
@@ -32,7 +36,7 @@ export const SUBSCRIPTION_PLANS: Record<Exclude<SubscriptionPlanId, 'TRIAL'>, Pl
     annualInr: 9990,
     chairsLimit: 3,
     smsCreditsMonthly: 500,
-    description: 'Up to 3 chairs · Lab, inventory, recalls & WhatsApp',
+    description: 'Up to 3 chairs · Everything in Starter + Lab, Inventory, Sterilization, Portal & Reports',
   },
   PRO: {
     id: 'PRO',
@@ -41,7 +45,7 @@ export const SUBSCRIPTION_PLANS: Record<Exclude<SubscriptionPlanId, 'TRIAL'>, Pl
     annualInr: 19990,
     chairsLimit: -1,
     smsCreditsMonthly: 2000,
-    description: 'Unlimited chairs · Multi-doctor analytics & priority support',
+    description: 'Unlimited chairs (fair use) · Multi-branch, advanced roles/audit, integrations & priority support',
   },
 }
 

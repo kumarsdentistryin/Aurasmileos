@@ -300,7 +300,17 @@ export default function SignupPage() {
             </Link>
           </div>
 
-          <p className="mt-4 text-center text-[11px] text-slate-600">{t('terms')}</p>
+          <p className="mt-4 text-center text-[11px] text-slate-600">
+            By signing up, you agree to our{' '}
+            <Link href="/terms" className="underline hover:text-slate-900">
+              Terms of Service
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy" className="underline hover:text-slate-900">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         </div>
       </main>
     </div>
