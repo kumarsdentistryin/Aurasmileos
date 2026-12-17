@@ -6,7 +6,7 @@ import {
   EXTRA_CHAIR_MONTHLY_INR,
   GST_RATE_PERCENT,
   TRIAL_DAYS,
-} from '@/lib/subscription'
+} from '@/lib/subscription-plans'
 
 describe('Public Legal Pages & Single-Source Pricing', () => {
   it('exposes all 6 legal/info routes in proxy.ts publicRoutes', () => {
@@ -33,5 +33,15 @@ describe('Public Legal Pages & Single-Source Pricing', () => {
     expect(EXTRA_CHAIR_MONTHLY_INR).toBe(199)
     expect(GST_RATE_PERCENT).toBe(18)
     expect(TRIAL_DAYS).toBe(14)
+  })
+})
+
+describe('Pricing copy consistency', () => {
+  it('does not hardcode the old annual price or legacy plan name in key screens', () => {
+    for (const file of ['app/page.tsx', 'app/(dashboard)/settings/billing/page.tsx']) {
+      const source = fs.readFileSync(path.join(process.cwd(), file), 'utf8')
+      expect(source).not.toContain('4,999')
+      expect(source).not.toContain('SELF_HOSTED')
+    }
   })
 })

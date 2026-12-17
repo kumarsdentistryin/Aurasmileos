@@ -5,7 +5,7 @@ import {
   EXTRA_CHAIR_MONTHLY_INR,
   GST_RATE_PERCENT,
   TRIAL_DAYS,
-} from '@/lib/subscription'
+} from '@/lib/subscription-plans'
 
 export const metadata: Metadata = {
   title: 'Frequently Asked Questions | AuraSmile OS',

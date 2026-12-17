@@ -49,68 +49,70 @@ export default function ForgotPasswordPage() {
   if (sentTo) {
     return (
       <div className="mx-auto w-full max-w-md">
-      <Card className="shadow-lg">
-        <CardHeader className="space-y-1 text-center">
-          <div className="mb-4 flex justify-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
-              <MailCheck className="h-6 w-6 text-green-600" />
+        <Card className="shadow-lg">
+          <CardHeader className="space-y-1 text-center">
+            <div className="mb-4 flex justify-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
+                <MailCheck className="h-6 w-6 text-green-600" />
+              </div>
             </div>
-          </div>
-          <CardTitle className="text-2xl font-bold">{t('sentTitle')}</CardTitle>
-          <CardDescription>{t('sentBody', { email: sentTo })}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t('noEmailHint')}</p>
-          <Button asChild variant="outline" className="w-full">
-            <Link href="/login">{t('backToLogin')}</Link>
-          </Button>
-        </CardContent>
-      </Card>
+            <CardTitle className="text-2xl font-bold">{t('sentTitle')}</CardTitle>
+            <CardDescription>{t('sentBody', { email: sentTo })}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">{t('noEmailHint')}</p>
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/login">{t('backToLogin')}</Link>
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     )
   }
 
   return (
-    <Card className="shadow-lg">
-      <CardHeader className="space-y-1 text-center">
-        <div className="mb-4 flex justify-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <KeyRound className="h-6 w-6" />
+    <div className="mx-auto flex min-h-screen w-full max-w-md items-center px-4 py-10">
+      <Card className="w-full shadow-lg">
+        <CardHeader className="space-y-1 text-center">
+          <div className="mb-4 flex justify-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <KeyRound className="h-6 w-6" />
+            </div>
           </div>
-        </div>
-        <CardTitle className="text-2xl font-bold">{t('heading')}</CardTitle>
-        <CardDescription>{t('subheading')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form method="post" onSubmit={submit} className="space-y-4" noValidate>
-          <div className="space-y-2">
-            <Label htmlFor="email">{t('email')}</Label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              placeholder={t('emailPlaceholder')}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              disabled={sending}
-            />
+          <CardTitle className="text-2xl font-bold">{t('heading')}</CardTitle>
+          <CardDescription>{t('subheading')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form method="post" onSubmit={submit} className="space-y-4" noValidate>
+            <div className="space-y-2">
+              <Label htmlFor="email">{t('email')}</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder={t('emailPlaceholder')}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={sending}
+              />
+            </div>
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            <Button type="submit" className="w-full" disabled={sending}>
+              {sending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {sending ? t('sending') : t('submit')}
+            </Button>
+          </form>
+          <div className="mt-6 text-center text-sm">
+            <Link href="/login" className="text-primary hover:underline">
+              {t('backToLogin')}
+            </Link>
           </div>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          <Button type="submit" className="w-full" disabled={sending}>
-            {sending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {sending ? t('sending') : t('submit')}
-          </Button>
-        </form>
-        <div className="mt-6 text-center text-sm">
-          <Link href="/login" className="text-primary hover:underline">
-            {t('backToLogin')}
-          </Link>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   )
 }

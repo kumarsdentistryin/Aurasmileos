@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Activity, Loader2, ArrowRight } from 'lucide-react'
+import { Activity, Loader2, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -34,6 +34,7 @@ function LoginForm() {
   const t = useTranslations('auth.login')
   const tCommon = useTranslations('common')
   const [isLoading, setIsLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const callbackUrl = searchParams.get('callbackUrl') || '/appointments/queue'
 
   const {
@@ -96,7 +97,13 @@ function LoginForm() {
 
           <div className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div className="border-b border-slate-200 px-4 py-2.5">
-              <p className="text-sm font-medium text-slate-950">Today&apos;s queue</p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-slate-950">Today&apos;s queue</p>
+                <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-800">
+                  Sample clinic
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">Illustrative data only</p>
             </div>
             <ul>
               {SAMPLE_QUEUE.map((visit) => {
@@ -106,14 +113,26 @@ function LoginForm() {
                     key={visit.time}
                     className="grid grid-cols-[56px_1fr_auto] items-center gap-3 border-b border-slate-100 px-4 py-2.5 last:border-b-0"
                   >
-                    <span className="font-mono text-xs tabular-nums text-slate-500">{visit.time}</span>
+                    <span className="font-mono text-xs tabular-nums text-slate-500">
+                      {visit.time}
+                    </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm text-slate-950">{visit.name}</span>
-                      <span className={inChair ? 'font-mono text-xs text-teal-800' : 'font-mono text-xs text-slate-500'}>
+                      <span
+                        className={
+                          inChair
+                            ? 'font-mono text-xs text-teal-800'
+                            : 'font-mono text-xs text-slate-500'
+                        }
+                      >
                         {visit.tooth}
                       </span>
                     </span>
-                    <span className={inChair ? 'text-xs font-medium text-teal-800' : 'text-xs text-slate-500'}>
+                    <span
+                      className={
+                        inChair ? 'text-xs font-medium text-teal-800' : 'text-xs text-slate-500'
+                      }
+                    >
                       {visit.state}
                     </span>
                   </li>
@@ -155,12 +174,15 @@ function LoginForm() {
                 id="email"
                 type="email"
                 placeholder={t('emailPlaceholder')}
+                autoComplete="email"
                 className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
                 {...register('email')}
                 disabled={isLoading}
               />
               {errors.email && (
-                <p role="alert" className="text-xs text-destructive">{errors.email.message}</p>
+                <p role="alert" className="text-xs text-destructive">
+                  {errors.email.message}
+                </p>
               )}
             </div>
 
@@ -169,20 +191,37 @@ function LoginForm() {
                 <Label htmlFor="password" className="text-xs font-semibold text-slate-700">
                   {t('password')}
                 </Label>
-                <a href="/forgot-password" className="text-xs font-medium text-teal-600 hover:text-teal-700">
+                <a
+                  href="/forgot-password"
+                  className="text-xs font-medium text-teal-600 hover:text-teal-700"
+                >
                   {t('forgotPassword')}
                 </a>
               </div>
-              <Input
-                id="password"
-                type="password"
-                placeholder={t('passwordPlaceholder')}
-                className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
-                {...register('password')}
-                disabled={isLoading}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder={t('passwordPlaceholder')}
+                  autoComplete="current-password"
+                  className="h-10 rounded-lg border-slate-200 bg-white pr-10 text-sm focus-visible:ring-teal-500"
+                  {...register('password')}
+                  disabled={isLoading}
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((value) => !value)}
+                  className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {errors.password && (
-                <p role="alert" className="text-xs text-destructive">{errors.password.message}</p>
+                <p role="alert" className="text-xs text-destructive">
+                  {errors.password.message}
+                </p>
               )}
             </div>
 
@@ -217,6 +256,12 @@ function LoginForm() {
               {t('noAccount')}{' '}
               <a href="/signup" className="font-semibold text-teal-700 hover:text-teal-800">
                 {t('signUp')}
+              </a>
+            </p>
+            <p className="mt-3 text-xs text-slate-500">
+              Need help?{' '}
+              <a href="/contact" className="font-medium text-teal-700 hover:text-teal-800">
+                Contact support
               </a>
             </p>
           </div>

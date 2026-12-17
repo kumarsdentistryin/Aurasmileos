@@ -1,53 +1,23 @@
 import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
 
-export type SubscriptionPlanId = 'TRIAL' | 'STARTER' | 'GROWTH' | 'PRO'
-export type BillingCycle = 'MONTHLY' | 'ANNUAL'
-export type SubscriptionStatus = 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELLED' | 'EXPIRED'
+import {
+  SUBSCRIPTION_PLANS,
+  type BillingCycle,
+  type SubscriptionPlanId,
+  type SubscriptionStatus,
+} from '@/lib/subscription-plans'
 
-export interface PlanDefinition {
-  id: Exclude<SubscriptionPlanId, 'TRIAL'>
-  name: string
-  monthlyInr: number
-  annualInr: number // 10x monthly
-  chairsLimit: number // -1 = unlimited
-  smsCreditsMonthly: number
-  description: string
-}
-
-export const EXTRA_CHAIR_MONTHLY_INR = 199
-export const GST_RATE_PERCENT = 18
-export const TRIAL_DAYS = 14
-
-export const SUBSCRIPTION_PLANS: Record<Exclude<SubscriptionPlanId, 'TRIAL'>, PlanDefinition> = {
-  STARTER: {
-    id: 'STARTER',
-    name: 'Starter',
-    monthlyInr: 499,
-    annualInr: 4990,
-    chairsLimit: 1,
-    smsCreditsMonthly: 50,
-    description: '1 chair · Appointments, patients, dental chart, treatments, Rx, GST billing & recalls',
-  },
-  GROWTH: {
-    id: 'GROWTH',
-    name: 'Growth',
-    monthlyInr: 999,
-    annualInr: 9990,
-    chairsLimit: 3,
-    smsCreditsMonthly: 500,
-    description: 'Up to 3 chairs · Everything in Starter + Lab, Inventory, Sterilization, Portal & Reports',
-  },
-  PRO: {
-    id: 'PRO',
-    name: 'Pro',
-    monthlyInr: 1999,
-    annualInr: 19990,
-    chairsLimit: -1,
-    smsCreditsMonthly: 2000,
-    description: 'Unlimited chairs (fair use) · Multi-branch, advanced roles/audit, integrations & priority support',
-  },
-}
+export {
+  EXTRA_CHAIR_MONTHLY_INR,
+  GST_RATE_PERCENT,
+  SUBSCRIPTION_PLANS,
+  TRIAL_DAYS,
+  type BillingCycle,
+  type PlanDefinition,
+  type SubscriptionPlanId,
+  type SubscriptionStatus,
+} from '@/lib/subscription-plans'
 
 export interface ClinicSubscriptionState {
   plan: SubscriptionPlanId
@@ -190,7 +160,8 @@ export async function applySubscriptionWebhookEvent(params: {
     if (params.paymentId) next.lastPaymentId = params.paymentId
     if (params.amountPaise) next.lastAmountInr = Math.round(params.amountPaise / 100)
     next.lastInvoiceNumber =
-      next.lastInvoiceNumber || `SUB-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${params.eventId.slice(-6).toUpperCase()}`
+      next.lastInvoiceNumber ||
+      `SUB-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${params.eventId.slice(-6).toUpperCase()}`
   } else if (params.event === 'subscription.halted' || params.event === 'payment.failed') {
     // Graceful dunning: keep clinic access to patient records during 7-day grace window
     next.status = 'PAST_DUE'

@@ -342,7 +342,7 @@ export const navigation: NavSection[] = [
         ],
       },
       {
-        title: 'Aura assistant',
+        title: 'Aura assistant (Beta)',
         href: '/chat',
         icon: BotMessageSquare,
         roles: ['ADMIN', 'DOCTOR'],

@@ -71,6 +71,39 @@ interface AIContextType {
 
 const AIContext = createContext<AIContextType | null>(null)
 
+/**
+ * Convert an API error body into a message that is safe to show a clinic user.
+ * The server sanitises its errors, but the client must never render a raw
+ * response body: JSON, stack traces and provider/configuration details stay
+ * out of the chat even if an upstream layer changes its error shape.
+ */
+export function safeChatErrorMessage(raw: string, fallback: string): string {
+  const text = raw.trim()
+  if (!text) return fallback
+
+  let candidate = text
+  try {
+    const parsed = JSON.parse(text) as { error?: unknown; message?: unknown }
+    candidate =
+      typeof parsed.error === 'string'
+        ? parsed.error
+        : typeof parsed.message === 'string'
+          ? parsed.message
+          : ''
+  } catch {
+    // Plain-text errors are handled by the safety checks below.
+  }
+
+  const looksInternal =
+    candidate.length > 240 ||
+    /[{}[\]]/.test(candidate) ||
+    /(?:api[_-]?key|environment variable|stack trace|provider|openai|openrouter|groq|anthropic)/i.test(
+      candidate
+    )
+
+  return candidate && !looksInternal ? candidate : fallback
+}
+
 // ---------------------------------------------------------------------------
 // Provider
 // ---------------------------------------------------------------------------
@@ -115,11 +148,12 @@ export function AIProvider({ children }: { children: React.ReactNode }) {
         })
 
         if (!res.ok || !res.body) {
-          const errText = await res.text().catch(() => t('unknownError'))
+          const errText = await res.text().catch(() => '')
           setChatMessages((prev) =>
-            prev
-              .slice(0, -1)
-              .concat({ role: 'assistant', content: t('errorPrefix', { message: errText }) })
+            prev.slice(0, -1).concat({
+              role: 'assistant',
+              content: safeChatErrorMessage(errText, t('unknownError')),
+            })
           )
           return
         }
@@ -137,6 +171,19 @@ export function AIProvider({ children }: { children: React.ReactNode }) {
               try {
                 const data = JSON.parse(line.slice(6))
                 if (data.done) break
+                if (data.error) {
+                  const message = safeChatErrorMessage(
+                    typeof data.error === 'string' ? data.error : JSON.stringify(data),
+                    t('unknownError')
+                  )
+                  accumulated = accumulated || message
+                  setChatMessages((prev) => {
+                    const next = [...prev]
+                    next[next.length - 1] = { role: 'assistant', content: accumulated }
+                    return next
+                  })
+                  break
+                }
                 if (data.text) {
                   accumulated += data.text
                   // Update the last (assistant) message in place

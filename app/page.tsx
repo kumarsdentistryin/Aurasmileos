@@ -27,6 +27,7 @@ import {
 import { getServerSession } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { HomeFloorPreview } from '@/components/marketing/home-floor-preview'
+import { EXTRA_CHAIR_MONTHLY_INR, SUBSCRIPTION_PLANS } from '@/lib/subscription-plans'
 
 const VISIT_FLOW = [
   {
@@ -306,8 +307,8 @@ export default async function HomePage() {
                   1-Click WhatsApp Video Consults
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                  Start online follow-up consults via WhatsApp or in-app video, with mutual
-                  doctor + patient sign-off before closing the consultation ticket.
+                  Start online follow-up consults via WhatsApp or in-app video, with mutual doctor +
+                  patient sign-off before closing the consultation ticket.
                 </p>
               </div>
             </div>
@@ -368,7 +369,11 @@ export default async function HomePage() {
                     { n: '11', cls: 'border-slate-200 bg-slate-50 text-slate-600' },
                     { n: '21', tag: 'Comp', cls: 'border-sky-200 bg-sky-50 text-sky-700' },
                     { n: '26', tag: 'Crown', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
-                    { n: '46', tag: 'Implant', cls: 'border-purple-200 bg-purple-50 text-purple-700' },
+                    {
+                      n: '46',
+                      tag: 'Implant',
+                      cls: 'border-purple-200 bg-purple-50 text-purple-700',
+                    },
                   ].map((t) => (
                     <div
                       key={t.n}
@@ -413,18 +418,24 @@ export default async function HomePage() {
                   </span>
                   <span className="text-sm text-slate-400">/ month · per clinic</span>
                 </div>
-                <p className="mt-2 font-mono text-sm text-teal-300">or ₹4,999 / year · two months free</p>
+                <p className="mt-2 font-mono text-sm text-teal-300">
+                  or ₹{SUBSCRIPTION_PLANS.STARTER.annualInr.toLocaleString('en-IN')} / year · two
+                  months free
+                </p>
                 <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-300">
-                  No hidden per-chair charge on this plan. Extra chairs, SMS, and lab or inventory tools are add-ons. WhatsApp from the desk opens in your own WhatsApp.
+                  Starter includes 1 chair and {SUBSCRIPTION_PLANS.STARTER.smsCreditsMonthly} SMS
+                  credits a month. Extra chairs are ₹{EXTRA_CHAIR_MONTHLY_INR}/month + GST. Lab,
+                  inventory and sterilization are included in Growth. WhatsApp from the desk opens
+                  in your own WhatsApp.
                 </p>
 
                 <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
                   {[
                     'Unlimited patients & appointments',
-                    'Multi-doctor & multi-chair support',
+                    '1 chair included · extra chairs ₹199/month + GST',
                     'GST invoices & dynamic UPI QR',
                     'WhatsApp recall queue & CSV export',
-                    'Autoclave, lab & inventory modules',
+                    'Lab, inventory & sterilization in Growth',
                     '14-day free trial · no card needed',
                   ].map((feat) => (
                     <div key={feat} className="flex items-center gap-2 text-xs text-slate-200">
@@ -532,7 +543,8 @@ export default async function HomePage() {
             Built for Indian Dental Practices
           </p>
           <p className="mt-2 text-sm text-slate-600">
-            Designed around real 1–3 chair clinic workflows: fast check-in, FDI charting, digital prescriptions, GST invoicing, and CSV/JSON data export anytime.
+            Designed around real 1–3 chair clinic workflows: fast check-in, FDI charting, digital
+            prescriptions, GST invoicing, and CSV/JSON data export anytime.
           </p>
         </div>
       </section>
