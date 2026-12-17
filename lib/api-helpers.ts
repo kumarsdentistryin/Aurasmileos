@@ -7,6 +7,7 @@ import { prisma } from './prisma'
 import { translateError } from './i18n/api-messages'
 import { auditUserAgent, beginAuditActor } from './audit-context'
 import { clientAddress } from './trusted-proxies'
+import { cached, userFlagsKey } from './ttl-cache'
 
 // Someone whose password was set by an admin or an import must choose their
 // own before using the app. The web app sends them to /change-password; the
@@ -88,10 +89,12 @@ export async function getAuthenticatedHospital() {
     }
     // Read from the database, not the session: the session cookie caches the
     // user for minutes, and this changes when they set their password.
-    const flags = await prisma.user.findUnique({
-      where: { id: u.id },
-      select: { mustChangePassword: true },
-    })
+    const flags = await cached(userFlagsKey(u.id), 20_000, () =>
+      prisma.user.findUnique({
+        where: { id: u.id },
+        select: { mustChangePassword: true },
+      })
+    )
     if (flags?.mustChangePassword) {
       return { error: await passwordChangeRequired(), user: null, hospitalId: null }
     }

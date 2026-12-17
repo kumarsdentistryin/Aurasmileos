@@ -16,6 +16,7 @@ import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from './password-policy'
 import { trustedProxies } from './trusted-proxies'
 import { currentAuditActor } from './audit-context'
 import { recordSignIn } from './audit-log'
+import { cached } from './ttl-cache'
 
 // Better Auth replaces next-auth as the staff/web session layer. The two
 // independent token paths are unchanged and intentionally NOT routed through
@@ -219,10 +220,12 @@ export const auth = betterAuth({
     // Add staffId (a Staff relation, not a User column) to the session user so
     // callers that read session.user.staffId keep working.
     customSession(async ({ user, session }) => {
-      const staff = await prisma.staff.findFirst({
-        where: { userId: user.id },
-        select: { id: true },
-      })
+      const staff = await cached(`staff-id:${user.id}`, 5 * 60_000, () =>
+        prisma.staff.findFirst({
+          where: { userId: user.id },
+          select: { id: true },
+        })
+      )
       return { ...session, user: { ...user, staffId: staff?.id } }
     }),
     // Must be last: lets Server Actions / route handlers persist Set-Cookie.

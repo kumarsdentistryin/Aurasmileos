@@ -59,6 +59,12 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: '10mb',
     },
+    // dynamic: 0 made every menu click wait for a fresh server render.
+    // Reuse the last screen for 30s. A save still refetches its own data.
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
   },
   // Production optimizations
   poweredByHeader: false,

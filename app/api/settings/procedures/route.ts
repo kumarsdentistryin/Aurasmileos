@@ -41,11 +41,20 @@ export async function GET(req: NextRequest) {
   try {
     const searchParams = req.nextUrl.searchParams
     const category = searchParams.get('category')
+    const search = searchParams.get('search')?.trim()
+    const isActive = searchParams.get('isActive')
     const page = parseInt(searchParams.get('page') || '1')
-    const limit = parseInt(searchParams.get('limit') || '50')
+    const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100)
 
     const where: any = { hospitalId }
     if (category) where.category = category
+    if (isActive === 'true' || isActive === 'false') where.isActive = isActive === 'true'
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { code: { contains: search, mode: 'insensitive' } },
+      ]
+    }
 
     const [procedures, total] = await Promise.all([
       prisma.procedure.findMany({

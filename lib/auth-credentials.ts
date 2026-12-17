@@ -1,5 +1,6 @@
 import type { Prisma } from '@/lib/generated/prisma/client'
 import { prisma } from './prisma'
+import { forget, userFlagsKey } from './ttl-cache'
 import { logger } from './logger'
 
 // Better Auth's email/password sign-in verifies the hash stored on the user's
@@ -68,6 +69,7 @@ export async function mirrorCredentialPassword(account: {
       where: { id: account.userId },
       data: { password: account.password, mustChangePassword: false },
     })
+    forget(userFlagsKey(account.userId))
   } catch (err) {
     logger.error(
       { err, userId: account.userId },

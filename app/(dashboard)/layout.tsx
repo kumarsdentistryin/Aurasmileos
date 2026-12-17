@@ -3,6 +3,7 @@ import { getServerSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { DashboardShell } from '@/components/layout/dashboard-shell'
 import { ClinicLocaleProvider } from '@/components/i18n/clinic-locale-provider'
+import { cached, userFlagsKey } from '@/lib/ttl-cache'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await getServerSession()
@@ -15,21 +16,25 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   // Fetch account flags and hospital info in parallel to eliminate a sequential DB round-trip.
   const [account, hospital] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { mustChangePassword: true },
-    }),
+    cached(userFlagsKey(session.user.id), 20_000, () =>
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { mustChangePassword: true },
+      })
+    ),
     hospitalId
-      ? prisma.hospital.findUnique({
-          where: { id: hospitalId },
-          select: {
-            name: true,
-            plan: true,
-            logo: true,
-            currency: true,
-            onboardingCompleted: true,
-          },
-        })
+      ? cached(`hospital-shell:${hospitalId}`, 60_000, () =>
+          prisma.hospital.findUnique({
+            where: { id: hospitalId },
+            select: {
+              name: true,
+              plan: true,
+              logo: true,
+              currency: true,
+              onboardingCompleted: true,
+            },
+          })
+        )
       : Promise.resolve(null),
   ])
 

@@ -8,6 +8,7 @@ import { CREDENTIAL_PROVIDER_ID } from './auth-credentials'
 import { PasswordPolicyError, assertPasswordAllowed } from './password-policy.server'
 import { sendPasswordResetEmail } from './email-helpers'
 import { logger } from './logger'
+import { forget, userFlagsKey } from './ttl-cache'
 
 /** Who a reset token belongs to, while it's still valid. */
 export async function userIdForResetToken(token: string): Promise<string | null> {
@@ -106,4 +107,5 @@ export async function afterPasswordReset({ user }: { user: { id: string } }): Pr
     where: { id: user.id },
     data: { password: account.password, mustChangePassword: false },
   })
+  forget(userFlagsKey(user.id))
 }

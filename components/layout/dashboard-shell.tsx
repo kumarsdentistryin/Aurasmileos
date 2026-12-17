@@ -10,6 +10,7 @@ import { MobileSidebar } from './mobile-sidebar'
 import { Header } from './header'
 import { SidebarProvider } from './sidebar-context'
 import { NavigationProgress } from './navigation-progress'
+import { ApiSpeedCache } from './api-speed-cache'
 import { AIProvider } from '@/components/ai/ai-provider'
 import { CommandBar } from '@/components/ai/command-bar'
 import { ChatWidget } from '@/components/ai/chat-widget'
@@ -44,6 +45,7 @@ export function DashboardShell({ children, user, hospital }: DashboardShellProps
 
   return (
     <AIProvider>
+      <ApiSpeedCache />
       <Suspense fallback={null}>
         <NavigationProgress />
       </Suspense>

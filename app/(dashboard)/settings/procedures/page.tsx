@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -136,9 +136,11 @@ export default function ProceduresSettingsPage() {
   const categoryLabel = (cat: string) =>
     tc.has(cat) ? tc(cat) : procedureCategoryConfig[cat]?.label || cat
 
+  const seenRows = useRef(false)
+
   const fetchProcedures = async () => {
     try {
-      setLoading(true)
+      if (!seenRows.current) setLoading(true)
       const params = new URLSearchParams({
         page: pagination.page.toString(),
         limit: pagination.limit.toString(),
@@ -152,7 +154,9 @@ export default function ProceduresSettingsPage() {
       if (!response.ok) throw new Error(t('fetchFailed'))
 
       const data = await response.json()
-      setProcedures(data.data || [])
+      const rows = data.data || []
+      seenRows.current = rows.length > 0
+      setProcedures(rows)
       setPagination(data.pagination)
     } catch (error) {
       console.error('Error fetching procedures:', error)
@@ -167,7 +171,12 @@ export default function ProceduresSettingsPage() {
   }
 
   useEffect(() => {
-    fetchProcedures()
+    const handle = setTimeout(() => {
+      fetchProcedures()
+    }, search ? 300 : 0)
+    return () => clearTimeout(handle)
+    // fetchProcedures closes over the filters above; the timer is the debounce.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pagination.page, search, categoryFilter, activeFilter])
 
   const resetForm = () => {
@@ -443,7 +452,7 @@ export default function ProceduresSettingsPage() {
                 </TableRow>
               ) : (
                 procedures.map((procedure) => (
-                  <TableRow key={procedure.id} className={!procedure.isActive ? 'opacity-50' : ''}>
+                  <TableRow key={procedure.id}>
                     <TableCell className="font-mono font-medium">{procedure.code}</TableCell>
                     <TableCell>
                       <div className="font-medium">{procedure.name}</div>
@@ -460,7 +469,11 @@ export default function ProceduresSettingsPage() {
                         {categoryLabel(procedure.category)}
                       </Badge>
                     </TableCell>
-                    <TableCell>{t('durationMin', { count: procedure.defaultDuration })}</TableCell>
+                    <TableCell className="tabular-nums">
+                      {procedure.defaultDuration != null
+                        ? `${procedure.defaultDuration} min`
+                        : '—'}
+                    </TableCell>
                     <TableCell className="font-medium">
                       {formatCurrency(procedure.basePrice)}
                     </TableCell>
