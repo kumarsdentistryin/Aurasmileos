@@ -221,6 +221,11 @@ export async function POST(request: NextRequest) {
       parsedMedicalHistory = parsed.data
     }
 
+    const clinic = state
+      ? null
+      : await prisma.hospital.findUnique({ where: { id: hospitalId }, select: { state: true } })
+    const patientState = state || clinic?.state || null
+
     // Generate patient ID for this hospital
     const patientId = await generatePatientId(hospitalId)
 
@@ -239,7 +244,7 @@ export async function POST(request: NextRequest) {
         email,
         address,
         city,
-        state,
+        state: patientState,
         pincode,
         aadharNumber,
         occupation,

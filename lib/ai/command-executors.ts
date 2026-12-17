@@ -579,7 +579,7 @@ export async function execCreateInvoice(params: Record<string, string>, hospital
     select: { country: true, state: true },
   })
   const taxResult = getTaxProvider(hospital?.country).calculate(taxableAmount, {
-    placeOfSupply: patient.state ?? undefined,
+    placeOfSupply: patient.state ?? hospital?.state ?? undefined,
     clinicRegion: hospital?.state ?? undefined,
     rates: { cgstRate, sgstRate },
   })

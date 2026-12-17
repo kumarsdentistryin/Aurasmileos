@@ -524,7 +524,7 @@ model Patient {
   email          String?
   address        String?     @db.Text
   city           String?
-  state          String?     @default("Tamil Nadu")
+  state          String?
   pincode        String?
   aadharNumber   String?
   occupation     String?
@@ -1116,6 +1116,7 @@ model InvoiceItem {
   unitPrice   Decimal @db.Decimal(10, 2)
   amount      Decimal @db.Decimal(10, 2)
   taxable     Boolean @default(true)
+  sacCode     String?
 
   createdAt DateTime @default(now())
 

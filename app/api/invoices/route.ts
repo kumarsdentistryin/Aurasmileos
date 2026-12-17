@@ -251,7 +251,11 @@ export async function POST(request: NextRequest) {
     for (const item of items) {
       if (Number(item.quantity) <= 0 || Number(item.unitPrice) < 0) {
         return NextResponse.json(
-          { error: await translateError('Invoice item quantity and unit price must be valid positive numbers') },
+          {
+            error: await translateError(
+              'Invoice item quantity and unit price must be valid positive numbers'
+            ),
+          },
           { status: 400 }
         )
       }
@@ -301,7 +305,7 @@ export async function POST(request: NextRequest) {
       sgstRate,
       {
         country: hospital?.country,
-        placeOfSupply: patient.state ?? undefined,
+        placeOfSupply: patient.state ?? hospital?.state ?? undefined,
         clinicRegion: hospital?.state ?? undefined,
       }
     )
@@ -351,6 +355,7 @@ export async function POST(request: NextRequest) {
             unitPrice: item.unitPrice,
             amount: item.quantity * item.unitPrice,
             taxable: item.taxable !== false,
+            sacCode: item.sacCode || null,
           })),
         },
       },

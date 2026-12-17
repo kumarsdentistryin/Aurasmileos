@@ -271,6 +271,8 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
   const invoiceWhere = {
     hospitalId,
     createdAt: { gte: dateFrom, lte: dateTo },
+    // Draft invoices are not revenue; cancelled invoices are not billed.
+    status: { notIn: ['DRAFT', 'CANCELLED'] as const },
   }
   const [invoiceTotals, invoices, purchaseTotals, purchases] = await Promise.all([
     prisma.invoice.aggregate({
@@ -303,12 +305,18 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
 
   const totalRevenue = Number(invoiceTotals._sum.totalAmount || 0)
   const totalPaid = Number(invoiceTotals._sum.paidAmount || 0)
-  const outstandingAmount = Number(invoiceTotals._sum.balanceAmount || 0)
+  const outstanding = await prisma.invoice.aggregate({
+    where: {
+      hospitalId,
+      status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] },
+    },
+    _sum: { balanceAmount: true },
+  })
+  const outstandingAmount = Number(outstanding._sum.balanceAmount || 0)
   const totalExpenses = Number(purchaseTotals._sum.totalPrice || 0)
 
   const profitMargin = totalRevenue > 0 ? ((totalRevenue - totalExpenses) / totalRevenue) * 100 : 0
-  const avgBillValue =
-    invoiceTotals._count > 0 ? totalRevenue / invoiceTotals._count : 0
+  const avgBillValue = invoiceTotals._count > 0 ? totalRevenue / invoiceTotals._count : 0
   const collectionEfficiency = totalRevenue > 0 ? (totalPaid / totalRevenue) * 100 : 0
 
   // Revenue by month (for trend)
@@ -387,18 +395,23 @@ async function getOperationalAnalytics(dateFrom: Date, dateTo: Date, hospitalId:
     hospitalId,
     scheduledDate: { gte: dateFrom, lte: dateTo },
   }
-  const [totalAppointments, completedAppointments, cancelledAppointments, noShowCount, appointments] =
-    await Promise.all([
-      prisma.appointment.count({ where: appointmentWhere }),
-      prisma.appointment.count({ where: { ...appointmentWhere, status: 'COMPLETED' } }),
-      prisma.appointment.count({ where: { ...appointmentWhere, status: 'CANCELLED' } }),
-      prisma.appointment.count({ where: { ...appointmentWhere, status: 'NO_SHOW' } }),
-      prisma.appointment.findMany({
-        where: appointmentWhere,
-        include: { doctor: { include: { user: true } } },
-        take: 100,
-      }),
-    ])
+  const [
+    totalAppointments,
+    completedAppointments,
+    cancelledAppointments,
+    noShowCount,
+    appointments,
+  ] = await Promise.all([
+    prisma.appointment.count({ where: appointmentWhere }),
+    prisma.appointment.count({ where: { ...appointmentWhere, status: 'COMPLETED' } }),
+    prisma.appointment.count({ where: { ...appointmentWhere, status: 'CANCELLED' } }),
+    prisma.appointment.count({ where: { ...appointmentWhere, status: 'NO_SHOW' } }),
+    prisma.appointment.findMany({
+      where: appointmentWhere,
+      include: { doctor: { include: { user: true } } },
+      take: 100,
+    }),
+  ])
   const noShowRate = totalAppointments > 0 ? (noShowCount / totalAppointments) * 100 : 0
   const appointmentUtilization =
     totalAppointments > 0 ? (completedAppointments / totalAppointments) * 100 : 0
