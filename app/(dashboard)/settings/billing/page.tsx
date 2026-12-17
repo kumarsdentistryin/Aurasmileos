@@ -10,6 +10,7 @@ import { useToast } from '@/hooks/use-toast'
 import { Textarea } from '@/components/ui/textarea'
 import { Receipt, Save } from 'lucide-react'
 import { GatewaySettings } from '@/components/billing/gateway-settings'
+import { SubscriptionPanel } from '@/components/billing/subscription-panel'
 
 export default function BillingSettingsPage() {
   const t = useTranslations('settings.billing')
@@ -109,6 +110,7 @@ export default function BillingSettingsPage() {
 
       <div className="space-y-6">
         {/* Payment Gateway */}
+        <SubscriptionPanel />
         <GatewaySettings />
 
         {/* Tax Configuration */}
@@ -340,23 +342,8 @@ export default function BillingSettingsPage() {
                 <option value="annual">Annual ₹4,999</option>
               </select>
             </div>
-            <div>
-              <Label htmlFor="extraChairs">Extra chairs</Label>
-              <Input
-                id="extraChairs"
-                inputMode="numeric"
-                value={settings.extraChairs}
-                onChange={(e) => setSettings({ ...settings, extraChairs: e.target.value })}
-              />
-            </div>
-            <div>
-              <Label htmlFor="smsCredits">SMS credits</Label>
-              <Input
-                id="smsCredits"
-                inputMode="numeric"
-                value={settings.smsCredits}
-                onChange={(e) => setSettings({ ...settings, smsCredits: e.target.value })}
-              />
+            <div className="sm:col-span-2 text-xs text-muted-foreground">
+              Plan, chair limits, and SMS credits are managed automatically in the Subscription &amp; Entitlements panel above.
             </div>
           </CardContent>
         </Card>

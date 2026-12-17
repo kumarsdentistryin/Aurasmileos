@@ -5,6 +5,7 @@ import { toDateColumn } from '@/lib/date-column'
 import { createRoom } from '@/lib/services/video.service'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { isClinicSlotInPast } from '@/lib/clinic-date'
 import type { Prisma } from '@/lib/generated/prisma/client'
 
 // Generate unique appointment number for the hospital
@@ -262,9 +263,22 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    if (scheduledDateObj < today) {
+    const clinicHospital = await prisma.hospital.findUnique({
+      where: { id: hospitalId },
+      select: { timezone: true },
+    })
+    const scheduledYmd =
+      typeof scheduledDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(scheduledDate)
+        ? scheduledDate.slice(0, 10)
+        : scheduledDateObj.toISOString().slice(0, 10)
+
+    if (
+      isClinicSlotInPast(
+        scheduledYmd,
+        scheduledTime,
+        clinicHospital?.timezone || 'Asia/Kolkata'
+      )
+    ) {
       return NextResponse.json(
         { error: await translateError('Cannot schedule appointments in the past') },
         { status: 400 }

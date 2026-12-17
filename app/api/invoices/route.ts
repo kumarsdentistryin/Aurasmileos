@@ -229,6 +229,25 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    if (discountType === 'PERCENTAGE' && Number(discountValue) > 100) {
+      return NextResponse.json(
+        { error: await translateError('Percentage discount cannot exceed 100%') },
+        { status: 400 }
+      )
+    }
+
+    const rawSubtotalPaise = items.reduce(
+      (sum: number, item: { quantity: number; unitPrice: number }) =>
+        sum + Math.round(Number(item.quantity) * Math.round(Number(item.unitPrice) * 100)),
+      0
+    )
+    if (discountType === 'FIXED' && Math.round(Number(discountValue) * 100) > rawSubtotalPaise) {
+      return NextResponse.json(
+        { error: await translateError('Discount cannot exceed invoice subtotal') },
+        { status: 400 }
+      )
+    }
+
     for (const item of items) {
       if (Number(item.quantity) <= 0 || Number(item.unitPrice) < 0) {
         return NextResponse.json(

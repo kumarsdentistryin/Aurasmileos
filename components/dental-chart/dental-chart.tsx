@@ -28,7 +28,12 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { useToast } from '@/hooks/use-toast'
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
 import { Loader2 } from 'lucide-react'
-import { isAnteriorTooth } from '@/lib/dental-chart-constants'
+import {
+  FDI_QUADRANTS,
+  hasDentalChartChanges,
+  isAnteriorTooth,
+  type DentalChartFormSnapshot,
+} from '@/lib/dental-chart-constants'
 
 interface DentalChartEntry {
   id: string
@@ -72,16 +77,16 @@ const TOOTH_CONDITIONS = [
 
 const SEVERITY_VALUES = ['MILD', 'MODERATE', 'SEVERE']
 
-// FDI notation tooth positions
-const UPPER_RIGHT = [18, 17, 16, 15, 14, 13, 12, 11]
-const UPPER_LEFT = [21, 22, 23, 24, 25, 26, 27, 28]
-const LOWER_LEFT = [31, 32, 33, 34, 35, 36, 37, 38]
-const LOWER_RIGHT = [48, 47, 46, 45, 44, 43, 42, 41]
+// FDI notation tooth positions (facing patient: molars at edges, incisors at midline)
+const UPPER_RIGHT = FDI_QUADRANTS.upperRight
+const UPPER_LEFT = FDI_QUADRANTS.upperLeft
+const LOWER_LEFT = FDI_QUADRANTS.lowerLeft
+const LOWER_RIGHT = FDI_QUADRANTS.lowerRight
 
-const PEDO_UPPER_RIGHT = [55, 54, 53, 52, 51]
-const PEDO_UPPER_LEFT = [61, 62, 63, 64, 65]
-const PEDO_LOWER_LEFT = [71, 72, 73, 74, 75]
-const PEDO_LOWER_RIGHT = [85, 84, 83, 82, 81]
+const PEDO_UPPER_RIGHT = FDI_QUADRANTS.pedoUpperRight
+const PEDO_UPPER_LEFT = FDI_QUADRANTS.pedoUpperLeft
+const PEDO_LOWER_LEFT = FDI_QUADRANTS.pedoLowerLeft
+const PEDO_LOWER_RIGHT = FDI_QUADRANTS.pedoLowerRight
 
 // Tooth-type keys into the `clinical.chart.toothName` catalogue, by FDI number.
 const TOOTH_NAME_KEYS: Record<number, string> = {
@@ -211,7 +216,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   // Form state for new entry
-  const [formCondition, setFormCondition] = useState('CARIES')
+  const [formCondition, setFormCondition] = useState('HEALTHY')
   const [formSeverity, setFormSeverity] = useState('MILD')
   const [formNotes, setFormNotes] = useState('')
   const [formSurfaces, setFormSurfaces] = useState({
@@ -221,6 +226,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
     buccal: false,
     lingual: false,
   })
+  const [initialFormState, setInitialFormState] = useState<DentalChartFormSnapshot | null>(null)
 
   const fetchChartData = useCallback(async () => {
     try {
@@ -252,20 +258,41 @@ export function DentalChart({ patientId }: DentalChartProps) {
     const activeEntry = entries.find((e) => !e.resolvedDate)
 
     if (activeEntry) {
-      setFormCondition(activeEntry.condition)
-      setFormSeverity(activeEntry.severity)
-      setFormNotes(activeEntry.notes || '')
-      setFormSurfaces({
+      const snapshot: DentalChartFormSnapshot = {
+        condition: activeEntry.condition,
+        severity: activeEntry.severity,
+        notes: activeEntry.notes || '',
         mesial: activeEntry.mesial,
         distal: activeEntry.distal,
         occlusal: activeEntry.occlusal,
         buccal: activeEntry.buccal,
         lingual: activeEntry.lingual,
+      }
+      setFormCondition(snapshot.condition)
+      setFormSeverity(snapshot.severity)
+      setFormNotes(snapshot.notes)
+      setFormSurfaces({
+        mesial: snapshot.mesial,
+        distal: snapshot.distal,
+        occlusal: snapshot.occlusal,
+        buccal: snapshot.buccal,
+        lingual: snapshot.lingual,
       })
+      setInitialFormState(snapshot)
     } else {
-      setFormCondition('CARIES')
-      setFormSeverity('MILD')
-      setFormNotes('')
+      const snapshot: DentalChartFormSnapshot = {
+        condition: 'HEALTHY',
+        severity: 'MILD',
+        notes: '',
+        mesial: false,
+        distal: false,
+        occlusal: false,
+        buccal: false,
+        lingual: false,
+      }
+      setFormCondition(snapshot.condition)
+      setFormSeverity(snapshot.severity)
+      setFormNotes(snapshot.notes)
       setFormSurfaces({
         mesial: false,
         distal: false,
@@ -273,6 +300,7 @@ export function DentalChart({ patientId }: DentalChartProps) {
         buccal: false,
         lingual: false,
       })
+      setInitialFormState(snapshot)
     }
 
     setDialogOpen(true)
@@ -280,6 +308,19 @@ export function DentalChart({ patientId }: DentalChartProps) {
 
   const handleSaveEntry = async () => {
     if (!selectedTooth) return
+
+    if (
+      initialFormState &&
+      !hasDentalChartChanges(initialFormState, {
+        condition: formCondition,
+        severity: formSeverity,
+        notes: formNotes,
+        ...formSurfaces,
+      })
+    ) {
+      setDialogOpen(false)
+      return
+    }
 
     try {
       setSaving(true)

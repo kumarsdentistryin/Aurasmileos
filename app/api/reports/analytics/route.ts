@@ -117,6 +117,9 @@ async function getPatientAnalytics(dateFrom: Date, dateTo: Date, hospitalId: str
     male: patientsInRange.filter((p) => p.gender === 'MALE').length,
     female: patientsInRange.filter((p) => p.gender === 'FEMALE').length,
     other: patientsInRange.filter((p) => p.gender === 'OTHER').length,
+    unknown: patientsInRange.filter(
+      (p) => !p.gender || !['MALE', 'FEMALE', 'OTHER'].includes(p.gender)
+    ).length,
   }
 
   // Calculate age groups

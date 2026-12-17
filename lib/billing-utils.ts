@@ -300,6 +300,14 @@ export interface InvoiceTaxContext {
 }
 
 // Calculate invoice totals
+export function toPaise(amount: number): number {
+  return Math.round(Number(amount || 0) * 100)
+}
+
+export function fromPaise(paise: number): number {
+  return Math.round(paise) / 100
+}
+
 export function calculateInvoiceTotals(
   items: Array<{ quantity: number; unitPrice: number; taxable: boolean }>,
   discountType: DiscountType = 'FIXED',

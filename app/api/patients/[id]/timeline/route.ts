@@ -3,6 +3,7 @@ import { requireAuthAndRole } from '@/lib/api-helpers'
 import prisma from '@/lib/prisma'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { combineClinicDateTimeUTC } from '@/lib/clinic-date'
 
 interface TimelineEvent {
   id: string
@@ -52,21 +53,28 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
     // Fetch appointments
     if (!typeFilter || typeFilter === 'appointment') {
-      const appointments = await prisma.appointment.findMany({
-        where: { patientId: id, hospitalId },
-        include: {
-          doctor: {
-            select: { firstName: true, lastName: true },
+      const [appointments, clinicHospital] = await Promise.all([
+        prisma.appointment.findMany({
+          where: { patientId: id, hospitalId },
+          include: {
+            doctor: {
+              select: { firstName: true, lastName: true },
+            },
           },
-        },
-        orderBy: { scheduledDate: 'desc' },
-      })
+          orderBy: { scheduledDate: 'desc' },
+        }),
+        prisma.hospital.findUnique({
+          where: { id: hospitalId },
+          select: { timezone: true },
+        }),
+      ])
+      const clinicTz = clinicHospital?.timezone || 'Asia/Kolkata'
 
       appointments.forEach((apt) => {
         events.push({
           id: apt.id,
           type: 'appointment',
-          date: apt.scheduledDate,
+          date: combineClinicDateTimeUTC(apt.scheduledDate, apt.scheduledTime, clinicTz),
           title: `${apt.appointmentType} Appointment`,
           description: apt.doctor
             ? `with Dr. ${apt.doctor.firstName} ${apt.doctor.lastName}`

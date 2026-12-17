@@ -8,6 +8,7 @@ import {
   validateMedicationRows,
   type MedicationRow,
 } from '@/lib/prescriptions/safety'
+import { computeRxQuantity } from '@/lib/patient-validation'
 
 // GET — list prescriptions
 export async function GET(request: NextRequest) {
@@ -284,7 +285,7 @@ export async function POST(request: NextRequest) {
               duration: (row.duration || '').trim(),
               route: (row.route || 'Oral').trim(),
               timing: row.timing || null,
-              quantity: row.quantity ?? null,
+              quantity: row.quantity ?? computeRxQuantity(row.frequency || '', row.duration || '') ?? null,
               instructions: row.instructions || null,
             })),
           },

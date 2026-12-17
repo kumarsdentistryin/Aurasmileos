@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole, checkPatientLimit, CLINIC_DESK_ROLES } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { computeAgeFromDob, normalizeIndianPhone } from '@/lib/patient-validation'
 
 // Generate unique patient ID for the hospital
 async function generatePatientId(hospitalId: string): Promise<string> {
@@ -169,10 +170,41 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Check for duplicate phone within this hospital
+    const normalizedPhone = normalizeIndianPhone(String(phone))
+    if (!normalizedPhone) {
+      return NextResponse.json(
+        { error: await translateError('Please enter a valid 10-digit Indian mobile number') },
+        { status: 400 }
+      )
+    }
+
+    let derivedAge: number | null = age ? Number(age) : null
+    if (dateOfBirth) {
+      const dobAge = computeAgeFromDob(dateOfBirth)
+      if (dobAge === null) {
+        return NextResponse.json(
+          { error: await translateError('Date of birth cannot be in the future') },
+          { status: 400 }
+        )
+      }
+      derivedAge = dobAge
+    }
+
+    // Check for duplicate phone within this hospital (allow family members when confirmed)
     const existingPatient = await prisma.patient.findFirst({
-      where: { hospitalId, phone },
+      where: { hospitalId, phone: normalizedPhone },
+      select: { id: true, patientId: true, firstName: true, lastName: true },
     })
+    if (existingPatient && !body.allowDuplicatePhone) {
+      return NextResponse.json(
+        {
+          error: await translateError('A patient with this phone number already exists'),
+          code: 'DUPLICATE_PHONE',
+          existingPatient,
+        },
+        { status: 409 }
+      )
+    }
 
     if (existingPatient) {
       return NextResponse.json(

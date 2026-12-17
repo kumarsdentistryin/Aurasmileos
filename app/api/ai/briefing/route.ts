@@ -147,11 +147,10 @@ Keep it under 300 words. Use clear formatting.`
 
     return NextResponse.json({ briefing: content, generatedAt: new Date().toISOString() })
   } catch (err) {
+    console.error('[AI Briefing] Generation failed:', err)
     return NextResponse.json(
       {
-        error: await translateError(
-          err instanceof Error ? err.message : 'Briefing generation failed'
-        ),
+        error: await translateError('Something went wrong, please try again'),
       },
       { status: 502 }
     )

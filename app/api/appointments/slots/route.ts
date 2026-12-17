@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { isClinicSlotInPast } from '@/lib/clinic-date'
 
 // GET - Get available time slots for a doctor on a specific date
 export async function GET(request: NextRequest) {
@@ -164,13 +165,16 @@ export async function GET(request: NextRequest) {
         return slotStartMins < aptEndMins && slotEndMins > aptStartMins
       })
 
-      // Check if slot is in the past (for today)
-      const now = new Date()
-      const isToday = dateObj.toDateString() === now.toDateString()
-      const isPast =
-        isToday &&
-        (currentHour < now.getHours() ||
-          (currentHour === now.getHours() && currentMin <= now.getMinutes()))
+      // Check if slot is in the past in the clinic's timezone
+      const clinicHospital = await prisma.hospital.findUnique({
+        where: { id: hospitalId },
+        select: { timezone: true },
+      })
+      const isPast = isClinicSlotInPast(
+        date,
+        timeStr,
+        clinicHospital?.timezone || 'Asia/Kolkata'
+      )
 
       slots.push({
         time: timeStr,

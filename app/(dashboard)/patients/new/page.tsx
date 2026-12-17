@@ -41,6 +41,12 @@ export default function NewPatientPage() {
   const tCommon = useTranslations('common')
   const clinicCountry = getLocaleDefaults(useLocale()).country
   const [submitting, setSubmitting] = useState(false)
+  const [duplicatePhonePatient, setDuplicatePhonePatient] = useState<{
+    id: string
+    firstName: string
+    lastName: string
+    phone: string
+  } | null>(null)
 
   const [form, setForm] = useState({
     firstName: '',
@@ -69,8 +75,9 @@ export default function NewPatientPage() {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  async function handleSubmit(e?: React.FormEvent, allowDuplicatePhone = false) {
+    e?.preventDefault()
+    setDuplicatePhonePatient(null)
 
     if (!form.firstName || !form.lastName || !form.phone) {
       toast({
@@ -108,6 +115,8 @@ export default function NewPatientPage() {
       if (form.emergencyContactRelation)
         payload.emergencyContactRelation = form.emergencyContactRelation
 
+      if (allowDuplicatePhone) payload.allowDuplicatePhone = true
+
       const response = await fetch('/api/patients', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -116,6 +125,10 @@ export default function NewPatientPage() {
 
       if (!response.ok) {
         const data = await response.json().catch(() => ({ error: t('unknownError') }))
+        if (response.status === 409 && data.code === 'DUPLICATE_PHONE' && data.existingPatient) {
+          setDuplicatePhonePatient(data.existingPatient)
+          return
+        }
         throw new Error(data.error || t('createErrorStatus', { status: response.status }))
       }
 
@@ -404,6 +417,33 @@ export default function NewPatientPage() {
           dateOfBirth={form.dateOfBirth}
           onSelect={(existingId) => router.push(`/patients/${existingId}`)}
         />
+
+        {duplicatePhonePatient && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="font-medium">
+              A patient with phone {duplicatePhonePatient.phone} already exists ({duplicatePhonePatient.firstName}{' '}
+              {duplicatePhonePatient.lastName}).
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => router.push(`/patients/${duplicatePhonePatient.id}`)}
+              >
+                Open existing patient
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={submitting}
+                onClick={() => handleSubmit(undefined, true)}
+              >
+                Add family member with this number
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Submit */}
         <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 pr-16">

@@ -28,6 +28,26 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       )
     }
 
+    // Date guard: prevent checking in future-day appointments without explicit override
+    const body = await request.json().catch(() => ({}))
+    const allowEarlyCheckIn = Boolean(body?.overrideDateGuard)
+    const tz = 'Asia/Kolkata'
+    const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date())
+    const apptKey = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(
+      new Date(appointment.scheduledDate)
+    )
+    if (apptKey > todayKey && !allowEarlyCheckIn) {
+      return NextResponse.json(
+        {
+          error: await translateError(
+            'Cannot check in a future-dated appointment without explicit override'
+          ),
+          code: 'FUTURE_APPOINTMENT_CHECKIN',
+        },
+        { status: 400 }
+      )
+    }
+
     // Validate appointment status for check-in
     if (!['SCHEDULED', 'CONFIRMED'].includes(appointment.status)) {
       return NextResponse.json(

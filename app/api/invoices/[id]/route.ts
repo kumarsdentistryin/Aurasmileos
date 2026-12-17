@@ -139,11 +139,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       )
     }
 
-    // Don't allow editing if there are completed payments
-    const completedPayments = existingInvoice.payments.filter((p) => p.status === 'COMPLETED')
-    if (completedPayments.length > 0 && body.items) {
+    // Issued invoices cannot have line items/amounts edited; only DRAFTs are editable
+    if (existingInvoice.status !== 'DRAFT' && body.items) {
       return NextResponse.json(
-        { error: await translateError('Cannot edit invoice items after payments have been made') },
+        { error: await translateError('Only draft invoices can be edited; void and reissue instead') },
         { status: 400 }
       )
     }

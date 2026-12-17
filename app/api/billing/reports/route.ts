@@ -180,7 +180,7 @@ async function getRevenueReport(startDate: Date, endDate: Date, hospitalId: stri
         gte: startDate,
         lte: endDate,
       },
-      status: { not: 'CANCELLED' },
+      status: { notIn: ['DRAFT', 'CANCELLED'] },
     },
     select: {
       createdAt: true,

@@ -420,6 +420,43 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
             <Printer className="h-4 w-4 mr-2" />
             {t('print')}
           </Button>
+          {invoice.status === 'DRAFT' && (
+            <>
+              <Button
+                onClick={async () => {
+                  const res = await fetch(`/api/invoices/${invoice.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: 'PENDING' }),
+                  })
+                  if (res.ok) fetchInvoice()
+                }}
+              >
+                Issue Invoice
+              </Button>
+              <Link href={`/billing/invoices/${invoice.id}/edit`}>
+                <Button variant="outline">Edit Draft</Button>
+              </Link>
+            </>
+          )}
+          {['PENDING', 'OVERDUE'].includes(invoice.status) && Number(invoice.paidAmount) === 0 && (
+            <Button
+              variant="outline"
+              className="text-red-700"
+              onClick={async () => {
+                const reason = window.prompt('Reason for voiding this invoice:')
+                if (!reason?.trim()) return
+                const res = await fetch(`/api/invoices/${invoice.id}`, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ status: 'CANCELLED', notes: `VOID: ${reason.trim()}` }),
+                })
+                if (res.ok) fetchInvoice()
+              }}
+            >
+              Void
+            </Button>
+          )}
           {['PENDING', 'PARTIALLY_PAID', 'OVERDUE'].includes(invoice.status) && (
             <>
               <PaymentCheckout
@@ -493,6 +530,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                       GSTIN: {clinicMeta.gstNumber}
                     </div>
                   )}
+                  <div className="text-xs font-mono text-muted-foreground sm:text-right space-y-0.5">
+                    {clinicMeta.gstNumber && <div>GSTIN: {clinicMeta.gstNumber}</div>}
+                    <div>
+                      Place of Supply: {invoice.patient.state || clinicMeta.state || 'Clinic State'}
+                    </div>
+                    <div>SAC: 999312 (Dental Services)</div>
+                  </div>
                   {Number(invoice.balanceAmount) > 0 &&
                     (clinicMeta.upiId ? (
                       <UpiQr
@@ -850,7 +894,44 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   Send on WhatsApp
                 </Button>
               )}
-              {['PENDING', 'PARTIALLY_PAID', 'OVERDUE'].includes(invoice.status) && (
+              {invoice.status === 'DRAFT' && (
+            <>
+              <Button
+                onClick={async () => {
+                  const res = await fetch(`/api/invoices/${invoice.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: 'PENDING' }),
+                  })
+                  if (res.ok) fetchInvoice()
+                }}
+              >
+                Issue Invoice
+              </Button>
+              <Link href={`/billing/invoices/${invoice.id}/edit`}>
+                <Button variant="outline">Edit Draft</Button>
+              </Link>
+            </>
+          )}
+          {['PENDING', 'OVERDUE'].includes(invoice.status) && Number(invoice.paidAmount) === 0 && (
+            <Button
+              variant="outline"
+              className="text-red-700"
+              onClick={async () => {
+                const reason = window.prompt('Reason for voiding this invoice:')
+                if (!reason?.trim()) return
+                const res = await fetch(`/api/invoices/${invoice.id}`, {
+                  method: 'PUT',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ status: 'CANCELLED', notes: `VOID: ${reason.trim()}` }),
+                })
+                if (res.ok) fetchInvoice()
+              }}
+            >
+              Void
+            </Button>
+          )}
+          {['PENDING', 'PARTIALLY_PAID', 'OVERDUE'].includes(invoice.status) && (
                 <Button
                   variant="outline"
                   className="w-full justify-start"
