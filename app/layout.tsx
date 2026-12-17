@@ -47,8 +47,8 @@ export const metadata: Metadata = {
     'dental lab management',
     'multi-branch dental software',
   ],
-  authors: [{ name: 'Abinauv Selvaraj' }],
-  creator: 'Abinauv Selvaraj',
+  authors: [{ name: 'AuraSmileOS' }],
+  creator: 'AuraSmileOS',
   manifest: '/manifest.json',
   openGraph: {
     type: 'website',

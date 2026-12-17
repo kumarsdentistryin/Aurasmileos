@@ -198,7 +198,7 @@ export async function createCalendarEvent(
         `Doctor: ${appointment.doctorName}`,
         `Type: ${appointment.appointmentType}`,
         appointment.chiefComplaint ? `Chief Complaint: ${appointment.chiefComplaint}` : '',
-        `\nManaged by DentalERP`,
+        `\nManaged by AuraSmileOS`,
       ]
         .filter(Boolean)
         .join('\n'),

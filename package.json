@@ -1,7 +1,7 @@
 {
   "name": "aurasmile-os",
   "version": "4.0.0",
-  "description": "AuraSmile OS — Enterprise dental clinic and hospital operating system for India and beyond",
+  "description": "AuraSmile OS \u2014 Enterprise dental clinic and hospital operating system for India and beyond",
   "private": true,
   "engines": {
     "node": "^22.22.2 || >=24.15.0"
@@ -9,7 +9,7 @@
   "keywords": [
     "dental-software",
     "hospital-management-system",
-    "dental-erp",
+    "aurasmileos",
     "dental-clinic",
     "nextjs",
     "prisma",
@@ -26,15 +26,15 @@
     "self-hosted",
     "docker"
   ],
-  "author": "Abinauv Selvaraj",
+  "author": "AuraSmileOS",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/abinauv/dental-erp.git"
+    "url": "https://github.com/kumarsdentistryin/Aurasmileos.git"
   },
-  "homepage": "https://github.com/abinauv/dental-erp",
+  "homepage": "https://aurasmileos-zeta.vercel.app/",
   "bugs": {
-    "url": "https://github.com/abinauv/dental-erp/issues"
+    "url": "https://github.com/kumarsdentistryin/Aurasmileos/issues"
   },
   "scripts": {
     "dev": "next dev",
