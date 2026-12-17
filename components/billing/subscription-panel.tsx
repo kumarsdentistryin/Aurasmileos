@@ -232,8 +232,8 @@ export function SubscriptionPanel() {
         </div>
 
         {/* Plan cards */}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {plans.map((p) => {
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-1 max-w-md">
+          {plans.filter((p) => p.id === 'STARTER').map((p) => {
             const price = cycle === 'ANNUAL' ? p.annualInr : p.monthlyInr
             const isCurrent = sub.plan === p.id && sub.status === 'ACTIVE'
             return (
