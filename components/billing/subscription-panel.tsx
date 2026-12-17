@@ -131,7 +131,7 @@ export function SubscriptionPanel() {
           </div>
           <Badge variant={sub.status === 'ACTIVE' ? 'default' : 'secondary'}>
             {sub.plan === 'TRIAL' ? 'Free Trial' : sub.plan} ·{' '}
-            {sub.status === 'TRIALING' ? 'Trialing' : sub.status}
+            {sub.status === 'TRIALING' ? 'Trial active' : sub.status}
           </Badge>
         </div>
       </CardHeader>

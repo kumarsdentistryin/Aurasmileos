@@ -511,7 +511,7 @@ export default async function HomePage() {
               {[
                 {
                   q: 'Are there extra fees per chair, doctor, or WhatsApp message?',
-                  a: 'Starter is ₹499/mo (₹4,990/yr, 1 chair, 50 SMS/mo). Growth is ₹999/mo (₹9,990/yr, up to 3 chairs, 500 SMS/mo, includes Lab, Inventory, Sterilization & Portal). Pro is ₹1,999/mo (₹19,990/yr, unlimited chairs within fair use, 2,000 SMS/mo). Extra chairs are ₹199/mo + 18% GST. All prices exclude 18% GST.',
+                  a: 'Starter is ₹499/mo (₹4,990/yr, 1 chair, 50 SMS/mo). Growth is ₹999/mo (₹9,990/yr, up to 3 chairs, 500 SMS/mo, includes Lab, Inventory, Sterilization & Portal). Pro is ₹1,999/mo (₹19,990/yr, unlimited chairs within fair use, 2,000 SMS/mo). Extra chairs are ₹199/mo + 18% GST. Manual WhatsApp messages open in your clinic\'s own WhatsApp, so AuraSmileOS charges no per-message fee for them. All prices exclude 18% GST.',
                 },
                 {
                   q: 'Is my patient data safe and can I export it anytime?',
