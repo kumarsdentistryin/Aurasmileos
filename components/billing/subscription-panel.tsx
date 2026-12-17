@@ -53,10 +53,12 @@ export function SubscriptionPanel() {
     load()
   }, [])
 
-  const trialDaysLeft =
-    sub?.trialEndsAt
-      ? Math.max(0, Math.ceil((new Date(sub.trialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
-      : null
+  const trialDaysLeft = sub?.trialEndsAt
+    ? Math.max(
+        0,
+        Math.ceil((new Date(sub.trialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+      )
+    : null
 
   const handleStartTrial = async () => {
     setBusy(true)
@@ -84,8 +86,8 @@ export function SubscriptionPanel() {
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Something went wrong, please try again')
       toast({
-        title: 'Checkout initialized',
-        description: `Order ${data.orderId} (₹${data.totalInr} incl. 18% GST). Entitlements update automatically after payment webhook confirmation.`,
+        title: 'Payment order created',
+        description: `Order ${data.orderId} (₹${data.totalInr} incl. 18% GST). Complete payment to activate the plan; if the payment window does not open, contact support before paying again.`,
       })
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Checkout failed', description: err.message })
@@ -125,9 +127,7 @@ export function SubscriptionPanel() {
               <CreditCard className="h-5 w-5" />
               Subscription &amp; Entitlements
             </CardTitle>
-            <CardDescription>
-              Server-controlled plan limits (updated automatically via verified payment webhooks). Prices exclude 18% GST.
-            </CardDescription>
+            <CardDescription>Plan limits and prices. Prices exclude 18% GST.</CardDescription>
           </div>
           <Badge variant={sub.status === 'ACTIVE' ? 'default' : 'secondary'}>
             {sub.plan} · {sub.status}
@@ -137,7 +137,19 @@ export function SubscriptionPanel() {
       <CardContent className="space-y-4">
         {sub.status === 'TRIALING' && trialDaysLeft !== null && (
           <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-            Free trial active: <strong>{trialDaysLeft}</strong> day(s) remaining.
+            Free trial active: <strong>{trialDaysLeft}</strong> day(s) remaining
+            {sub.trialEndsAt && (
+              <>
+                {' '}
+                · ends{' '}
+                {new Date(sub.trialEndsAt).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </>
+            )}
+            .
           </div>
         )}
 
@@ -145,13 +157,14 @@ export function SubscriptionPanel() {
           <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
-              <strong>Payment past due.</strong> Your clinic retains full read/write access to patient records during the grace period. Please renew to avoid interruption.
+              <strong>Payment past due.</strong> Your clinic retains full read/write access to
+              patient records during the grace period. Please renew to avoid interruption.
             </div>
           </div>
         )}
 
         {/* Read-only entitlements */}
-        <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-4 sm:grid-cols-4">
           <div>
             <div className="text-xs text-muted-foreground">Current Plan</div>
             <div className="text-base font-semibold">{sub.plan}</div>
@@ -160,6 +173,18 @@ export function SubscriptionPanel() {
             <div className="text-xs text-muted-foreground">Chairs Included</div>
             <div className="text-base font-semibold">
               {sub.chairsLimit === -1 ? 'Unlimited' : sub.chairsLimit}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-muted-foreground">
+              {sub.status === 'TRIALING' ? 'Trial Ends' : 'Current Period Ends'}
+            </div>
+            <div className="text-base font-semibold">
+              {(sub.status === 'TRIALING' ? sub.trialEndsAt : sub.currentPeriodEnd)
+                ? new Date(
+                    (sub.status === 'TRIALING' ? sub.trialEndsAt : sub.currentPeriodEnd) as string
+                  ).toLocaleDateString('en-IN')
+                : '—'}
             </div>
           </div>
           <div>
@@ -189,7 +214,13 @@ export function SubscriptionPanel() {
             </Button>
           </div>
           {!sub.trialEndsAt && sub.status !== 'ACTIVE' && (
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={handleStartTrial}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={handleStartTrial}
+            >
               Start 14-Day Free Trial
             </Button>
           )}
@@ -233,12 +264,18 @@ export function SubscriptionPanel() {
         {/* Invoice, Cancel & Data Export */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <div className="flex flex-wrap gap-2">
-            <a href="/api/subscription/invoice" target="_blank" rel="noreferrer">
-              <Button type="button" variant="outline" size="sm">
-                <Download className="mr-2 h-4 w-4" />
-                Download GST Invoice
-              </Button>
-            </a>
+            {sub.lastInvoiceNumber ? (
+              <a href="/api/subscription/invoice" target="_blank" rel="noreferrer">
+                <Button type="button" variant="outline" size="sm">
+                  <Download className="mr-2 h-4 w-4" />
+                  Download GST Invoice
+                </Button>
+              </a>
+            ) : (
+              <span className="self-center text-xs text-muted-foreground">
+                GST invoice appears after your first paid subscription.
+              </span>
+            )}
             <a href="/api/settings/backup" target="_blank" rel="noreferrer">
               <Button type="button" variant="outline" size="sm">
                 <Download className="mr-2 h-4 w-4" />
@@ -246,9 +283,15 @@ export function SubscriptionPanel() {
               </Button>
             </a>
           </div>
-          {sub.status === 'ACTIVE' && (
-            <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={handleCancel}>
-              Cancel Subscription
+          {['TRIALING', 'ACTIVE', 'PAST_DUE'].includes(sub.status) && (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={busy}
+              onClick={handleCancel}
+            >
+              {sub.status === 'TRIALING' ? 'Cancel Trial' : 'Cancel Subscription'}
             </Button>
           )}
         </div>

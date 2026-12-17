@@ -149,6 +149,11 @@ export default function CommunicationsPage() {
       <div className="mb-6">
         <h1 className="text-3xl font-bold">{t('title')}</h1>
         <p className="text-muted-foreground">{t('subtitle')}</p>
+        <p className="mt-2 max-w-3xl rounded-md border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-900">
+          WhatsApp here is click-to-WhatsApp from the patient, queue, invoice and recall screens: it
+          opens your own WhatsApp with a prepared message. It is not automated WhatsApp Business API
+          sending and delivery is not tracked.
+        </p>
       </div>
 
       <Tabs defaultValue="sms" className="w-full">

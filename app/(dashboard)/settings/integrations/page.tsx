@@ -208,17 +208,25 @@ export default function IntegrationsPage() {
               <div>
                 <CardTitle className="flex items-center gap-2">
                   Google My Business (GMB) 5-Star Booster
-                  <Badge variant="outline" className="text-amber-800 border-amber-300 bg-amber-50 font-mono text-[10px]">
+                  <Badge
+                    variant="outline"
+                    className="text-amber-800 border-amber-300 bg-amber-50 font-mono text-[10px]"
+                  >
                     AUTOMATED RECALL
                   </Badge>
                 </CardTitle>
                 <CardDescription>
-                  Automatically dispatch 1-tap Google Maps review links to happy patients post-checkout.
+                  Automatically dispatch 1-tap Google Maps review links to happy patients
+                  post-checkout.
                 </CardDescription>
               </div>
             </div>
             <Link href="/settings/communications?tab=reviews">
-              <Button size="sm" variant="outline" className="border-amber-300 text-amber-900 hover:bg-amber-100/50 gap-1.5 text-xs font-semibold">
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-amber-300 text-amber-900 hover:bg-amber-100/50 gap-1.5 text-xs font-semibold"
+              >
                 Configure Review Link
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
@@ -237,19 +245,27 @@ export default function IntegrationsPage() {
               </div>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  WhatsApp CareLoop Automation
-                  <Badge variant="outline" className="text-emerald-800 border-emerald-300 bg-emerald-50 font-mono text-[10px]">
-                    ACTIVE
+                  WhatsApp click-to-chat
+                  <Badge
+                    variant="outline"
+                    className="text-emerald-800 border-emerald-300 bg-emerald-50 font-mono text-[10px]"
+                  >
+                    MANUAL
                   </Badge>
                 </CardTitle>
                 <CardDescription>
-                  Post-treatment aftercare guides, digital prescriptions, and 6-month hygiene recall automation.
+                  Prepared aftercare, prescription and recall messages open in your own WhatsApp.
+                  Automated WhatsApp Business API sending is not active.
                 </CardDescription>
               </div>
             </div>
             <Link href="/settings/communications">
-              <Button size="sm" variant="outline" className="border-emerald-300 text-emerald-900 hover:bg-emerald-100/50 gap-1.5 text-xs font-semibold">
-                Manage Messaging Rules
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-emerald-300 text-emerald-900 hover:bg-emerald-100/50 gap-1.5 text-xs font-semibold"
+              >
+                Messaging settings
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
