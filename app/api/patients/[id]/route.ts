@@ -172,7 +172,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       derivedAge = dobAge
     }
 
-    let parsedMedicalHistory
+    let parsedMedicalHistory: any
     if (medicalHistory !== undefined && medicalHistory !== null) {
       const parsed = medicalHistorySchema.safeParse(medicalHistory)
       if (!parsed.success) {
@@ -241,88 +241,6 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
 }
 
-// PUT /api/patients/[id] - Update a patient
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole([...CLINIC_DESK_ROLES])
-
-  if (error || !hospitalId) {
-    return (
-      error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
-    )
-  }
-
-  try {
-    const { id } = await params
-    const body = await req.json()
-
-    // Check if patient exists and belongs to this hospital
-    const existingPatient = await prisma.patient.findFirst({
-      where: { id, hospitalId },
-    })
-
-    if (!existingPatient) {
-      return NextResponse.json(
-        { error: await translateError('Patient not found') },
-        { status: 404 }
-      )
-    }
-
-    const {
-      firstName,
-      lastName,
-      email,
-      phone,
-      alternatePhone,
-      dateOfBirth,
-      gender,
-      bloodGroup,
-      address,
-      city,
-      state,
-      pincode,
-      occupation,
-      emergencyContactName,
-      emergencyContactPhone,
-      emergencyContactRelation,
-    } = body
-
-    const patient = await prisma.patient.update({
-      where: { id },
-      data: {
-        firstName,
-        lastName,
-        email,
-        phone,
-        alternatePhone,
-        dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : undefined,
-        gender,
-        bloodGroup,
-        address,
-        city,
-        state,
-        pincode,
-        occupation,
-        emergencyContactName,
-        emergencyContactPhone,
-        emergencyContactRelation,
-        // Clear cached AI summary so it regenerates on next view
-        aiSummary: Prisma.JsonNull,
-        aiSummaryAt: null,
-      },
-    })
-
-    return NextResponse.json({
-      success: true,
-      patient,
-    })
-  } catch (error: any) {
-    logger.error({ err: error }, 'Error updating patient:')
-    return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to update patient') },
-      { status: 500 }
-    )
-  }
-}
 
 // DELETE /api/patients/[id] - Soft delete a patient
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

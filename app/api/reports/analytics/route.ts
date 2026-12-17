@@ -272,7 +272,7 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
     hospitalId,
     createdAt: { gte: dateFrom, lte: dateTo },
     // Draft invoices are not revenue; cancelled invoices are not billed.
-    status: { notIn: ['DRAFT', 'CANCELLED'] as const },
+    status: { notIn: ['DRAFT', 'CANCELLED'] as any },
   }
   const [invoiceTotals, invoices, purchaseTotals, purchases] = await Promise.all([
     prisma.invoice.aggregate({
@@ -303,8 +303,8 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
     }),
   ])
 
-  const totalRevenue = Number(invoiceTotals._sum.totalAmount || 0)
-  const totalPaid = Number(invoiceTotals._sum.paidAmount || 0)
+  const totalRevenue = Number(invoiceTotals._sum?.totalAmount || 0)
+  const totalPaid = Number(invoiceTotals._sum?.paidAmount || 0)
   const outstanding = await prisma.invoice.aggregate({
     where: {
       hospitalId,
@@ -316,7 +316,8 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
   const totalExpenses = Number(purchaseTotals._sum.totalPrice || 0)
 
   const profitMargin = totalRevenue > 0 ? ((totalRevenue - totalExpenses) / totalRevenue) * 100 : 0
-  const avgBillValue = invoiceTotals._count > 0 ? totalRevenue / invoiceTotals._count : 0
+  const invoiceCount = Number(invoiceTotals._count || 0)
+  const avgBillValue = invoiceCount > 0 ? totalRevenue / invoiceCount : 0
   const collectionEfficiency = totalRevenue > 0 ? (totalPaid / totalRevenue) * 100 : 0
 
   // Revenue by month (for trend)
