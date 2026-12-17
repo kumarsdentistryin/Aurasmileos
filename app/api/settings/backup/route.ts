@@ -101,12 +101,125 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    // Create backup metadata
+    if (type === 'full') {
+      const [
+        staff,
+        prescriptions,
+        procedures,
+        medications,
+        labVendors,
+        labOrders,
+        documents,
+        templates,
+        preferences,
+        paymentPlans,
+        membershipPlans,
+        patientMemberships,
+        referrals,
+        loyalty,
+        instruments,
+        sterilizationLogs,
+        waitlist,
+        formSubmissions,
+      ] = await Promise.all([
+        prisma.staff.findMany({
+          where: { hospitalId },
+          select: {
+            id: true,
+            employeeId: true,
+            firstName: true,
+            lastName: true,
+            phone: true,
+            email: true,
+            qualification: true,
+            specialization: true,
+            licenseNumber: true,
+            joiningDate: true,
+            isActive: true,
+            createdAt: true,
+            updatedAt: true,
+            user: { select: { role: true } },
+          },
+        }),
+        prisma.prescription.findMany({ where: { hospitalId }, include: { medications: true } }),
+        prisma.procedure.findMany({ where: { hospitalId } }),
+        prisma.medication.findMany({ where: { hospitalId } }),
+        prisma.labVendor.findMany({ where: { hospitalId } }),
+        prisma.labOrder.findMany({ where: { hospitalId } }),
+        prisma.document.findMany({
+          where: { hospitalId },
+          select: {
+            id: true,
+            patientId: true,
+            treatmentId: true,
+            fileName: true,
+            originalName: true,
+            fileType: true,
+            fileSize: true,
+            documentType: true,
+            description: true,
+            isArchived: true,
+            createdAt: true,
+          },
+        }),
+        prisma.communicationTemplate.findMany({ where: { hospitalId } }),
+        prisma.patientCommunicationPreference.findMany({ where: { patient: { hospitalId } } }),
+        prisma.paymentPlan.findMany({ where: { hospitalId }, include: { schedules: true } }),
+        prisma.membershipPlan.findMany({ where: { hospitalId } }),
+        prisma.patientMembership.findMany({ where: { hospitalId } }),
+        prisma.referral.findMany({ where: { hospitalId } }),
+        prisma.loyaltyTransaction.findMany({ where: { hospitalId } }),
+        prisma.instrument.findMany({ where: { hospitalId } }),
+        prisma.sterilizationLog.findMany({ where: { hospitalId } }),
+        prisma.waitlist.findMany({ where: { hospitalId } }),
+        prisma.formSubmission.findMany({ where: { hospitalId } }),
+      ])
+      Object.assign(data, {
+        staff,
+        prescriptions,
+        procedures,
+        medications,
+        labVendors,
+        labOrders,
+        documents,
+        communicationTemplates: templates,
+        patientCommunicationPreferences: preferences,
+        paymentPlans,
+        membershipPlans,
+        patientMemberships,
+        referrals,
+        loyaltyTransactions: loyalty,
+        instruments,
+        sterilizationLogs,
+        waitlist,
+        formSubmissions,
+      })
+    }
+
+    if (Array.isArray(data.settings)) {
+      data.settings = data.settings.map((setting: any) =>
+        /secret|token|password|api[_-]?key|credential/i.test(setting.key)
+          ? { ...setting, value: '[REDACTED]' }
+          : setting
+      )
+    }
+
+    const counts = Object.fromEntries(
+      Object.entries(data).map(([key, value]) => [
+        key,
+        Array.isArray(value) ? value.length : value ? 1 : 0,
+      ])
+    )
     const backup = {
-      version: '1.0',
+      version: '2.0',
       exportDate: new Date().toISOString(),
       exportedBy: user?.email,
       type,
+      counts,
+      notes: [
+        'Document entries are metadata only; uploaded files/X-rays are not embedded in this JSON.',
+        'Secret-like settings and sensitive staff identity/bank fields are redacted or omitted.',
+      ],
       data,
     }
 

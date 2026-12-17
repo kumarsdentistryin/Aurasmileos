@@ -24,7 +24,7 @@ export default function FaqPage() {
     },
     {
       q: 'What do extra chairs and SMS/WhatsApp add-ons cost?',
-      a: `Extra chairs above your plan limit are ₹${EXTRA_CHAIR_MONTHLY_INR}/month + ${GST_RATE_PERCENT}% GST per chair. Additional SMS/WhatsApp Business API messages are billed at provider charges at actuals; click-to-WhatsApp links from the desk have no platform markup.`,
+      a: `Extra chairs above your plan limit are ₹${EXTRA_CHAIR_MONTHLY_INR}/month + ${GST_RATE_PERCENT}% GST per chair. Manual click-to-WhatsApp messages open in your clinic's own WhatsApp, so AuraSmileOS charges no per-message fee for them. Only if you later enable an SMS or WhatsApp Business API provider would that provider's charges apply at actuals.`,
     },
     {
       q: 'How does the free trial work?',

@@ -2,28 +2,44 @@
  * Client-side CSV and Excel export utilities.
  */
 
+export function exportHeaders(data: Record<string, unknown>[]): string[] {
+  const headers: string[] = []
+  for (const row of data) {
+    for (const key of Object.keys(row)) {
+      if (!headers.includes(key)) headers.push(key)
+    }
+  }
+  return headers
+}
+
+export function formatExportValue(value: unknown): string {
+  if (value == null) return ''
+  if (value instanceof Date) return value.toISOString()
+  if (Array.isArray(value)) return value.map(formatExportValue).join('; ')
+  if (typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+
+function csvCell(value: unknown): string {
+  let str = formatExportValue(value)
+  // Prevent spreadsheet formula injection from patient-entered text.
+  if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`
+  }
+  return str
+}
+
 export function downloadCSV(data: Record<string, unknown>[], filename: string) {
   if (data.length === 0) return
 
-  const headers = Object.keys(data[0])
+  const headers = exportHeaders(data)
   const csvRows = [
-    headers.join(','),
-    ...data.map((row) =>
-      headers
-        .map((h) => {
-          const val = row[h]
-          const str = val == null ? '' : String(val)
-          // Escape quotes and wrap in quotes if contains comma, quote, or newline
-          if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-            return `"${str.replace(/"/g, '""')}"`
-          }
-          return str
-        })
-        .join(',')
-    ),
+    headers.map(csvCell).join(','),
+    ...data.map((row) => headers.map((h) => csvCell(row[h])).join(',')),
   ]
 
-  const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' })
+  const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' })
   triggerDownload(blob, `${filename}.csv`)
 }
 
@@ -39,7 +55,7 @@ export async function downloadExcel(
   const workbook = new ExcelJS.Workbook()
   const sheet = workbook.addWorksheet(sheetName)
 
-  const headers = Object.keys(data[0])
+  const headers = exportHeaders(data)
   sheet.addRow(headers)
 
   // Style header row
@@ -52,7 +68,7 @@ export async function downloadExcel(
   }
 
   data.forEach((row) => {
-    sheet.addRow(headers.map((h) => row[h] ?? ''))
+    sheet.addRow(headers.map((h) => formatExportValue(row[h])))
   })
 
   // Auto-width columns
@@ -60,7 +76,7 @@ export async function downloadExcel(
     const col = sheet.getColumn(i + 1)
     let maxLen = headers[i].length
     data.forEach((row) => {
-      const len = String(row[headers[i]] ?? '').length
+      const len = formatExportValue(row[headers[i]]).length
       if (len > maxLen) maxLen = len
     })
     col.width = Math.min(maxLen + 4, 50)

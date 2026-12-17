@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { downloadCSV, downloadExcel } from '@/lib/export-utils'
+import { downloadCSV, downloadExcel, exportHeaders, formatExportValue } from '@/lib/export-utils'
 
 // ---- DOM mocks ----
 let clickedDownload = ''
@@ -185,5 +185,15 @@ describe('downloadExcel', () => {
     }))
     await downloadExcel(data, 'big')
     expect(URL.createObjectURL).toHaveBeenCalled()
+  })
+})
+
+describe('export completeness', () => {
+  it('includes columns that appear only in later rows', () => {
+    expect(exportHeaders([{ Name: 'A' }, { Name: 'B', Balance: 500 }])).toEqual(['Name', 'Balance'])
+  })
+  it('formats nested values instead of [object Object]', () => {
+    expect(formatExportValue({ tooth: 16 })).toBe('{"tooth":16}')
+    expect(formatExportValue(['a', 'b'])).toBe('a; b')
   })
 })
