@@ -163,7 +163,9 @@ export async function GET(req: NextRequest) {
           },
         }),
         prisma.communicationTemplate.findMany({ where: { hospitalId } }),
-        prisma.patientCommunicationPreference.findMany({ where: { patient: { hospitalId } } }),
+        prisma.patientCommunicationPreference.findMany({
+          where: { patientId: { in: (data.patients || []).map((p: any) => p.id) } },
+        }),
         prisma.paymentPlan.findMany({ where: { hospitalId }, include: { schedules: true } }),
         prisma.membershipPlan.findMany({ where: { hospitalId } }),
         prisma.patientMembership.findMany({ where: { hospitalId } }),
