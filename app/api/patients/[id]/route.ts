@@ -5,6 +5,9 @@ import { Prisma } from '@/lib/generated/prisma/client'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 import { clinicIdWhere } from '@/lib/tenant-queries'
+import { CLINIC_DESK_ROLES } from '@/lib/api-helpers'
+import { computeAgeFromDob, normalizeIndianPhone } from '@/lib/patient-validation'
+import { medicalHistorySchema } from '@/lib/medical-history'
 
 // GET /api/patients/[id] - Get a specific patient with all details
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -99,7 +102,148 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // PUT /api/patients/[id] - Update a patient
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'DOCTOR', 'RECEPTIONIST'])
+  const { error, hospitalId } = await requireAuthAndRole([...CLINIC_DESK_ROLES])
+
+  if (error || !hospitalId) {
+    return (
+      error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
+    )
+  }
+
+  try {
+    const { id } = await params
+    const body = await req.json()
+
+    // Check if patient exists and belongs to this hospital
+    const existingPatient = await prisma.patient.findFirst({
+      where: { id, hospitalId },
+    })
+
+    if (!existingPatient) {
+      return NextResponse.json(
+        { error: await translateError('Patient not found') },
+        { status: 404 }
+      )
+    }
+
+    const {
+      firstName,
+      lastName,
+      email,
+      phone,
+      alternatePhone,
+      dateOfBirth,
+      age,
+      gender,
+      bloodGroup,
+      address,
+      city,
+      state,
+      pincode,
+      occupation,
+      emergencyContactName,
+      emergencyContactPhone,
+      emergencyContactRelation,
+      medicalHistory,
+    } = body
+
+    let normalizedPhone = phone
+    if (phone !== undefined) {
+      normalizedPhone = normalizeIndianPhone(String(phone))
+      if (!normalizedPhone) {
+        return NextResponse.json(
+          { error: 'Please enter a valid 10-digit Indian mobile number' },
+          { status: 400 }
+        )
+      }
+    }
+
+    const effectiveDob = dateOfBirth !== undefined ? dateOfBirth : existingPatient.dateOfBirth
+    let derivedAge =
+      age !== undefined ? (age === '' || age === null ? null : Number(age)) : existingPatient.age
+    if (effectiveDob) {
+      const dobAge = computeAgeFromDob(effectiveDob)
+      if (dobAge === null) {
+        return NextResponse.json(
+          { error: 'Date of birth cannot be in the future' },
+          { status: 400 }
+        )
+      }
+      derivedAge = dobAge
+    }
+
+    let parsedMedicalHistory
+    if (medicalHistory !== undefined && medicalHistory !== null) {
+      const parsed = medicalHistorySchema.safeParse(medicalHistory)
+      if (!parsed.success) {
+        return NextResponse.json(
+          {
+            error: parsed.error.issues[0]?.message || 'Please check the medical history details',
+            details: parsed.error.flatten(),
+          },
+          { status: 400 }
+        )
+      }
+      parsedMedicalHistory = parsed.data
+    }
+
+    const patient = await prisma.$transaction(async (tx) => {
+      const updated = await tx.patient.update({
+        where: { id },
+        data: {
+          firstName,
+          lastName,
+          email: email || null,
+          phone: normalizedPhone,
+          alternatePhone: alternatePhone || null,
+          dateOfBirth:
+            dateOfBirth === undefined ? undefined : dateOfBirth ? new Date(dateOfBirth) : null,
+          age: derivedAge,
+          gender: gender === undefined ? undefined : gender || null,
+          bloodGroup: bloodGroup === undefined ? undefined : bloodGroup || null,
+          address,
+          city,
+          state,
+          pincode,
+          occupation,
+          emergencyContactName,
+          emergencyContactPhone,
+          emergencyContactRelation,
+          aiSummary: Prisma.JsonNull,
+          aiSummaryAt: null,
+        },
+      })
+
+      if (parsedMedicalHistory) {
+        await tx.medicalHistory.upsert({
+          where: { patientId: id },
+          create: { patientId: id, ...parsedMedicalHistory },
+          update: parsedMedicalHistory,
+        })
+      }
+
+      return tx.patient.findUniqueOrThrow({
+        where: { id: updated.id },
+        include: { medicalHistory: true },
+      })
+    })
+
+    return NextResponse.json({
+      success: true,
+      patient,
+    })
+  } catch (error: any) {
+    logger.error({ err: error }, 'Error fetching patient:')
+    return NextResponse.json(
+      { error: await translateError(error.message || 'Failed to fetch patient') },
+      { status: 500 }
+    )
+  }
+}
+
+// PUT /api/patients/[id] - Update a patient
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { error, hospitalId } = await requireAuthAndRole([...CLINIC_DESK_ROLES])
 
   if (error || !hospitalId) {
     return (

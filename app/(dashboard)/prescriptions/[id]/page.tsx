@@ -41,6 +41,7 @@ interface PrescriptionDetail {
     firstName?: string
     lastName?: string
     name?: string
+    qualification?: string | null
     specialization: string | null
     licenseNumber?: string | null
     registrationNo?: string | null
@@ -213,6 +214,11 @@ export default function PrescriptionDetailPage() {
                       .filter(Boolean)
                       .join(' | ')}
                   </p>
+                  {hospital?.registrationNo && (
+                    <p className="text-xs text-muted-foreground">
+                      Clinic registration: {hospital.registrationNo}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="text-right">
@@ -360,9 +366,12 @@ export default function PrescriptionDetailPage() {
                   <div className="text-right">
                     <div className="border-b border-foreground w-48 mb-1 ml-auto" />
                     {doctorDisplayName && <p className="font-medium">{doctorDisplayName}</p>}
-                    {prescription.doctor?.specialization && (
+                    {(prescription.doctor?.qualification ||
+                      prescription.doctor?.specialization) && (
                       <p className="text-xs text-muted-foreground">
-                        {prescription.doctor.specialization}
+                        {[prescription.doctor.qualification, prescription.doctor.specialization]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </p>
                     )}
                     {doctorRegNo && (

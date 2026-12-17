@@ -90,10 +90,9 @@ import { ImageAnnotator, type Annotation } from '@/components/imaging/image-anno
 import { ImageCompare } from '@/components/imaging/image-compare'
 import { uploadUrl } from '@/lib/storage/keys'
 import { buildPostOpWhatsAppMessage, buildVisitWhatsAppMessage } from '@/lib/floor-board'
-import {
-  buildWhatsAppLink,
-  buildWhatsAppReviewBoosterMessage,
-} from '@/lib/whatsapp-utils'
+import { buildWhatsAppLink, buildWhatsAppReviewBoosterMessage } from '@/lib/whatsapp-utils'
+import { allergySummary } from '@/lib/medical-history'
+import { computeAgeFromDob } from '@/lib/patient-validation'
 
 interface Patient {
   id: string
@@ -103,7 +102,8 @@ interface Patient {
   email: string
   phone: string
   alternatePhone?: string
-  dateOfBirth: string
+  dateOfBirth?: string | null
+  age?: number | null
   gender: string
   bloodGroup?: string
   address?: string
@@ -115,11 +115,23 @@ interface Patient {
   emergencyContactPhone?: string
   emergencyContactRelation?: string
   medicalHistory?: {
-    allergies?: string[]
-    chronicConditions?: string[]
-    currentMedications?: string[]
-    familyHistory?: string
-  }
+    hasAllergies?: boolean
+    drugAllergies?: string | null
+    foodAllergies?: string | null
+    materialAllergies?: string | null
+    hasDiabetes?: boolean
+    hasHypertension?: boolean
+    hasHeartDisease?: boolean
+    hasBleedingDisorder?: boolean
+    hasAsthma?: boolean
+    hasThyroid?: boolean
+    hasEpilepsy?: boolean
+    isPregnant?: boolean
+    otherConditions?: string | null
+    currentMedications?: string | null
+    previousDentalWork?: string | null
+    additionalNotes?: string | null
+  } | null
   appointments: any[]
   treatments: any[]
   invoices: any[]
@@ -456,6 +468,14 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="page-container space-y-6">
+      {allergySummary(patient.medicalHistory) && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <strong>Allergy warning:</strong> {allergySummary(patient.medicalHistory)}
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="flex items-start gap-4">
@@ -463,28 +483,35 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <BlurFade delay={0} inView>
-          <Avatar className="h-16 w-16">
-            <AvatarFallback className="text-lg">
-              {patient.firstName[0]}
-              {patient.lastName[0]}
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <h1 className="text-2xl font-bold">
-              {patient.firstName} {patient.lastName}
-            </h1>
-            <p className="text-muted-foreground">{t('patientId', { id: patient.patientId })}</p>
-            <div className="flex items-center gap-2 mt-2">
-              {patient.gender && (
-                <Badge variant="outline">
-                  {tGender.has(patient.gender) ? tGender(patient.gender) : patient.gender}
-                </Badge>
-              )}
-              {patient.bloodGroup && (
-                <Badge variant="secondary">{formatBloodGroup(patient.bloodGroup)}</Badge>
-              )}
+            <Avatar className="h-16 w-16">
+              <AvatarFallback className="text-lg">
+                {patient.firstName[0]}
+                {patient.lastName[0]}
+              </AvatarFallback>
+            </Avatar>
+            <div>
+              <h1 className="text-2xl font-bold">
+                {patient.firstName} {patient.lastName}
+              </h1>
+              <p className="text-muted-foreground">{t('patientId', { id: patient.patientId })}</p>
+              <div className="flex items-center gap-2 mt-2">
+                {patient.gender && (
+                  <Badge variant="outline">
+                    {tGender.has(patient.gender) ? tGender(patient.gender) : patient.gender}
+                  </Badge>
+                )}
+                {(patient.dateOfBirth ? computeAgeFromDob(patient.dateOfBirth) : patient.age) !=
+                  null && (
+                  <Badge variant="outline">
+                    {patient.dateOfBirth ? computeAgeFromDob(patient.dateOfBirth) : patient.age}{' '}
+                    years
+                  </Badge>
+                )}
+                {patient.bloodGroup && (
+                  <Badge variant="secondary">{formatBloodGroup(patient.bloodGroup)}</Badge>
+                )}
+              </div>
             </div>
-          </div>
           </BlurFade>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -564,7 +591,9 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                     confirmLabel: 'Erase',
                   })
                   if (!ok) return
-                  const res = await fetch(`/api/patients/${patient.id}/anonymize`, { method: 'POST' })
+                  const res = await fetch(`/api/patients/${patient.id}/anonymize`, {
+                    method: 'POST',
+                  })
                   const body = await res.json().catch(() => ({}))
                   if (!res.ok) {
                     toast({
@@ -762,44 +791,68 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
               <CardContent>
                 {patient.medicalHistory ? (
                   <div className="space-y-3">
-                    {patient.medicalHistory.allergies &&
-                      patient.medicalHistory.allergies.length > 0 && (
-                        <div>
-                          <p className="text-sm text-muted-foreground">{t('allergies')}</p>
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {patient.medicalHistory.allergies.map((allergy, i) => (
-                              <Badge key={i} variant="destructive">
-                                {allergy}
-                              </Badge>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    {patient.medicalHistory.chronicConditions &&
-                      patient.medicalHistory.chronicConditions.length > 0 && (
+                    {allergySummary(patient.medicalHistory) && (
+                      <div>
+                        <p className="text-sm text-muted-foreground">{t('allergies')}</p>
+                        <Badge variant="destructive" className="mt-1">
+                          {allergySummary(patient.medicalHistory)}
+                        </Badge>
+                      </div>
+                    )}
+                    {(() => {
+                      const conditions = [
+                        patient.medicalHistory.hasDiabetes && 'Diabetes',
+                        patient.medicalHistory.hasHypertension && 'High blood pressure',
+                        patient.medicalHistory.hasHeartDisease && 'Heart disease',
+                        patient.medicalHistory.hasBleedingDisorder && 'Bleeding disorder',
+                        patient.medicalHistory.hasAsthma && 'Asthma',
+                        patient.medicalHistory.hasThyroid && 'Thyroid disorder',
+                        patient.medicalHistory.hasEpilepsy && 'Epilepsy / seizures',
+                        patient.medicalHistory.isPregnant && 'Pregnant',
+                        patient.medicalHistory.otherConditions,
+                      ].filter(Boolean) as string[]
+                      return conditions.length ? (
                         <div>
                           <p className="text-sm text-muted-foreground">{t('chronicConditions')}</p>
-                          <div className="flex flex-wrap gap-1 mt-1">
-                            {patient.medicalHistory.chronicConditions.map((condition, i) => (
-                              <Badge key={i} variant="secondary">
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {conditions.map((condition) => (
+                              <Badge key={condition} variant="secondary">
                                 {condition}
                               </Badge>
                             ))}
                           </div>
                         </div>
-                      )}
-                    {patient.medicalHistory.currentMedications &&
-                      patient.medicalHistory.currentMedications.length > 0 && (
-                        <div>
-                          <p className="text-sm text-muted-foreground">{t('currentMedications')}</p>
-                          <p className="text-sm">
-                            {patient.medicalHistory.currentMedications.join(', ')}
-                          </p>
-                        </div>
-                      )}
+                      ) : null
+                    })()}
+                    {patient.medicalHistory.currentMedications && (
+                      <div>
+                        <p className="text-sm text-muted-foreground">{t('currentMedications')}</p>
+                        <p className="text-sm">{patient.medicalHistory.currentMedications}</p>
+                      </div>
+                    )}
+                    {patient.medicalHistory.previousDentalWork && (
+                      <div>
+                        <p className="text-sm text-muted-foreground">Previous dental work</p>
+                        <p className="text-sm">{patient.medicalHistory.previousDentalWork}</p>
+                      </div>
+                    )}
+                    {patient.medicalHistory.additionalNotes && (
+                      <div>
+                        <p className="text-sm text-muted-foreground">Medical notes</p>
+                        <p className="text-sm">{patient.medicalHistory.additionalNotes}</p>
+                      </div>
+                    )}
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/patients/${patient.id}/edit`}>Edit medical history</Link>
+                    </Button>
                   </div>
                 ) : (
-                  <p className="text-muted-foreground">{t('noMedicalHistory')}</p>
+                  <div className="space-y-3">
+                    <p className="text-muted-foreground">{t('noMedicalHistory')}</p>
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/patients/${patient.id}/edit`}>Add medical history</Link>
+                    </Button>
+                  </div>
                 )}
               </CardContent>
             </Card>

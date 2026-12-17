@@ -17,6 +17,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
+import {
+  MedicalHistoryFields,
+  emptyMedicalHistory,
+  type MedicalHistoryFormValue,
+} from '@/components/patients/medical-history-fields'
 import { ArrowLeft, Loader2, Save } from 'lucide-react'
 
 const BLOOD_GROUPS = [
@@ -41,6 +46,7 @@ export default function EditPatientPage() {
   const tCommon = useTranslations('common')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [medicalHistory, setMedicalHistory] = useState<MedicalHistoryFormValue>(emptyMedicalHistory)
 
   const [form, setForm] = useState({
     firstName: '',
@@ -92,6 +98,25 @@ export default function EditPatientPage() {
           emergencyContactName: p.emergencyContactName || '',
           emergencyContactPhone: p.emergencyContactPhone || '',
           emergencyContactRelation: p.emergencyContactRelation || '',
+        })
+        const history = p.medicalHistory || {}
+        setMedicalHistory({
+          ...emptyMedicalHistory,
+          drugAllergies: history.drugAllergies || '',
+          foodAllergies: history.foodAllergies || '',
+          materialAllergies: history.materialAllergies || '',
+          hasDiabetes: Boolean(history.hasDiabetes),
+          hasHypertension: Boolean(history.hasHypertension),
+          hasHeartDisease: Boolean(history.hasHeartDisease),
+          hasBleedingDisorder: Boolean(history.hasBleedingDisorder),
+          hasAsthma: Boolean(history.hasAsthma),
+          hasThyroid: Boolean(history.hasThyroid),
+          hasEpilepsy: Boolean(history.hasEpilepsy),
+          isPregnant: Boolean(history.isPregnant),
+          otherConditions: history.otherConditions || '',
+          currentMedications: history.currentMedications || '',
+          previousDentalWork: history.previousDentalWork || '',
+          additionalNotes: history.additionalNotes || '',
         })
       } catch {
         toast({
@@ -145,6 +170,8 @@ export default function EditPatientPage() {
       if (form.emergencyContactPhone) payload.emergencyContactPhone = form.emergencyContactPhone
       if (form.emergencyContactRelation)
         payload.emergencyContactRelation = form.emergencyContactRelation
+
+      payload.medicalHistory = medicalHistory
 
       const response = await fetch(`/api/patients/${patientId}`, {
         method: 'PUT',
@@ -389,6 +416,8 @@ export default function EditPatientPage() {
             </div>
           </CardContent>
         </Card>
+
+        <MedicalHistoryFields value={medicalHistory} onChange={setMedicalHistory} />
 
         {/* Emergency Contact */}
         <Card>

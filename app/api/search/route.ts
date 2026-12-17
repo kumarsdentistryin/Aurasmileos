@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { nestedPatientSearchWhere, patientSearchWhere } from '@/lib/patient-search'
 
 interface SearchResult {
   id: string
@@ -37,13 +38,7 @@ export async function GET(req: NextRequest) {
         where: {
           hospitalId,
           isActive: true,
-          OR: [
-            { patientId: { contains: q } },
-            { firstName: { contains: q } },
-            { lastName: { contains: q } },
-            { phone: { contains: q } },
-            { email: { contains: q } },
-          ],
+          ...patientSearchWhere(q),
         },
         select: { id: true, patientId: true, firstName: true, lastName: true, phone: true },
         take: 5,
@@ -54,12 +49,7 @@ export async function GET(req: NextRequest) {
       prisma.appointment.findMany({
         where: {
           hospitalId,
-          OR: [
-            { appointmentNo: { contains: q } },
-            { patient: { firstName: { contains: q } } },
-            { patient: { lastName: { contains: q } } },
-            { patient: { phone: { contains: q } } },
-          ],
+          OR: [{ appointmentNo: { contains: q } }, nestedPatientSearchWhere(q)],
         },
         select: {
           id: true,
@@ -78,12 +68,7 @@ export async function GET(req: NextRequest) {
       prisma.invoice.findMany({
         where: {
           hospitalId,
-          OR: [
-            { invoiceNo: { contains: q } },
-            { patient: { firstName: { contains: q } } },
-            { patient: { lastName: { contains: q } } },
-            { patient: { patientId: { contains: q } } },
-          ],
+          OR: [{ invoiceNo: { contains: q } }, nestedPatientSearchWhere(q)],
         },
         select: {
           id: true,
@@ -125,12 +110,7 @@ export async function GET(req: NextRequest) {
       prisma.treatment.findMany({
         where: {
           hospitalId,
-          OR: [
-            { treatmentNo: { contains: q } },
-            { patient: { firstName: { contains: q } } },
-            { patient: { lastName: { contains: q } } },
-            { patient: { patientId: { contains: q } } },
-          ],
+          OR: [{ treatmentNo: { contains: q } }, nestedPatientSearchWhere(q)],
         },
         select: {
           id: true,

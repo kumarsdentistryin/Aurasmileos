@@ -17,6 +17,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
+import {
+  MedicalHistoryFields,
+  emptyMedicalHistory,
+  type MedicalHistoryFormValue,
+} from '@/components/patients/medical-history-fields'
 import { ArrowLeft, Loader2, Save } from 'lucide-react'
 import { RegionField } from '@/components/geo/region-field'
 import { getLocaleDefaults } from '@/lib/i18n/config'
@@ -41,6 +46,7 @@ export default function NewPatientPage() {
   const tCommon = useTranslations('common')
   const clinicCountry = getLocaleDefaults(useLocale()).country
   const [submitting, setSubmitting] = useState(false)
+  const [medicalHistory, setMedicalHistory] = useState<MedicalHistoryFormValue>(emptyMedicalHistory)
   const [duplicatePhonePatient, setDuplicatePhonePatient] = useState<{
     id: string
     firstName: string
@@ -115,6 +121,7 @@ export default function NewPatientPage() {
       if (form.emergencyContactRelation)
         payload.emergencyContactRelation = form.emergencyContactRelation
 
+      payload.medicalHistory = medicalHistory
       if (allowDuplicatePhone) payload.allowDuplicatePhone = true
 
       const response = await fetch('/api/patients', {
@@ -324,88 +331,90 @@ export default function NewPatientPage() {
 
         <details className="space-y-6">
           <summary className="cursor-pointer text-sm text-slate-600">Optional details</summary>
-        {/* Additional Details */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('additionalDetails')}</CardTitle>
-            <CardDescription>{t('additionalDetailsDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="aadharNumber">{t('aadharNumber')}</Label>
-              <Input
-                id="aadharNumber"
-                value={form.aadharNumber}
-                onChange={(e) => updateField('aadharNumber', e.target.value)}
-                placeholder={t('aadharPlaceholder')}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="occupation">{t('occupation')}</Label>
-              <Input
-                id="occupation"
-                value={form.occupation}
-                onChange={(e) => updateField('occupation', e.target.value)}
-                placeholder={t('occupationPlaceholder')}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="referredBy">{t('referredBy')}</Label>
-              <Input
-                id="referredBy"
-                value={form.referredBy}
-                onChange={(e) => updateField('referredBy', e.target.value)}
-                placeholder={t('referredByPlaceholder')}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="referralCode">{t('referralCode')}</Label>
-              <Input
-                id="referralCode"
-                value={form.referralCode}
-                onChange={(e) => updateField('referralCode', e.target.value)}
-                placeholder={t('referralCodePlaceholder')}
-              />
-            </div>
-          </CardContent>
-        </Card>
+          {/* Additional Details */}
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('additionalDetails')}</CardTitle>
+              <CardDescription>{t('additionalDetailsDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="aadharNumber">{t('aadharNumber')}</Label>
+                <Input
+                  id="aadharNumber"
+                  value={form.aadharNumber}
+                  onChange={(e) => updateField('aadharNumber', e.target.value)}
+                  placeholder={t('aadharPlaceholder')}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="occupation">{t('occupation')}</Label>
+                <Input
+                  id="occupation"
+                  value={form.occupation}
+                  onChange={(e) => updateField('occupation', e.target.value)}
+                  placeholder={t('occupationPlaceholder')}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="referredBy">{t('referredBy')}</Label>
+                <Input
+                  id="referredBy"
+                  value={form.referredBy}
+                  onChange={(e) => updateField('referredBy', e.target.value)}
+                  placeholder={t('referredByPlaceholder')}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="referralCode">{t('referralCode')}</Label>
+                <Input
+                  id="referralCode"
+                  value={form.referralCode}
+                  onChange={(e) => updateField('referralCode', e.target.value)}
+                  placeholder={t('referralCodePlaceholder')}
+                />
+              </div>
+            </CardContent>
+          </Card>
 
-        {/* Emergency Contact */}
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('emergencyContact')}</CardTitle>
-            <CardDescription>{t('emergencyContactDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="emergencyContactName">{t('contactName')}</Label>
-              <Input
-                id="emergencyContactName"
-                value={form.emergencyContactName}
-                onChange={(e) => updateField('emergencyContactName', e.target.value)}
-                placeholder={t('contactNamePlaceholder')}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="emergencyContactPhone">{t('contactPhone')}</Label>
-              <Input
-                id="emergencyContactPhone"
-                value={form.emergencyContactPhone}
-                onChange={(e) => updateField('emergencyContactPhone', e.target.value)}
-                placeholder={t('contactPhonePlaceholder')}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="emergencyContactRelation">{t('relation')}</Label>
-              <Input
-                id="emergencyContactRelation"
-                value={form.emergencyContactRelation}
-                onChange={(e) => updateField('emergencyContactRelation', e.target.value)}
-                placeholder={t('relationPlaceholder')}
-              />
-            </div>
-          </CardContent>
-        </Card>
+          <MedicalHistoryFields value={medicalHistory} onChange={setMedicalHistory} />
+
+          {/* Emergency Contact */}
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('emergencyContact')}</CardTitle>
+              <CardDescription>{t('emergencyContactDesc')}</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="emergencyContactName">{t('contactName')}</Label>
+                <Input
+                  id="emergencyContactName"
+                  value={form.emergencyContactName}
+                  onChange={(e) => updateField('emergencyContactName', e.target.value)}
+                  placeholder={t('contactNamePlaceholder')}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="emergencyContactPhone">{t('contactPhone')}</Label>
+                <Input
+                  id="emergencyContactPhone"
+                  value={form.emergencyContactPhone}
+                  onChange={(e) => updateField('emergencyContactPhone', e.target.value)}
+                  placeholder={t('contactPhonePlaceholder')}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="emergencyContactRelation">{t('relation')}</Label>
+                <Input
+                  id="emergencyContactRelation"
+                  value={form.emergencyContactRelation}
+                  onChange={(e) => updateField('emergencyContactRelation', e.target.value)}
+                  placeholder={t('relationPlaceholder')}
+                />
+              </div>
+            </CardContent>
+          </Card>
         </details>
 
         {/* Duplicate Detection */}
@@ -421,8 +430,8 @@ export default function NewPatientPage() {
         {duplicatePhonePatient && (
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
             <p className="font-medium">
-              A patient with phone {duplicatePhonePatient.phone} already exists ({duplicatePhonePatient.firstName}{' '}
-              {duplicatePhonePatient.lastName}).
+              A patient with phone {duplicatePhonePatient.phone} already exists (
+              {duplicatePhonePatient.firstName} {duplicatePhonePatient.lastName}).
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button

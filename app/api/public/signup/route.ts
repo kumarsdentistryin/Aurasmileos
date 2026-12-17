@@ -9,6 +9,8 @@ import { sendVerificationEmail } from '@/lib/email-helpers'
 import { logger } from '@/lib/logger'
 import { syncCredentialAccount } from '@/lib/auth-credentials'
 import { translateError } from '@/lib/i18n/api-messages'
+import { seedIndianDentalCatalogue } from '@/lib/clinic-seed'
+import { TRIAL_DAYS } from '@/lib/subscription-plans'
 
 const signupSchema = z.object({
   hospitalName: z.string().min(2, 'Hospital name must be at least 2 characters'),
@@ -112,6 +114,34 @@ export async function POST(request: Request) {
         },
       })
       await syncCredentialAccount(tx, user.id, hashedPassword)
+
+      // A new clinic should be usable on day one: starter procedures,
+      // medicines and a real 14-day trial end date, all in the same
+      // transaction so signup cannot half-create a clinic.
+      await seedIndianDentalCatalogue(hospital.id, tx)
+      await tx.setting.create({
+        data: {
+          hospitalId: hospital.id,
+          key: 'state',
+          category: 'subscription',
+          type: 'json',
+          value: JSON.stringify({
+            plan: 'TRIAL',
+            billingCycle: 'MONTHLY',
+            status: 'TRIALING',
+            chairsLimit: 1,
+            smsCredits: 50,
+            trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+            currentPeriodEnd: null,
+            dunningGraceUntil: null,
+            razorpaySubscriptionId: null,
+            lastPaymentId: null,
+            lastInvoiceNumber: null,
+            lastAmountInr: null,
+            processedWebhookEvents: [],
+          }),
+        },
+      })
 
       return { hospital, user }
     })

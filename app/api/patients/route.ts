@@ -4,6 +4,8 @@ import { requireAuthAndRole, checkPatientLimit, CLINIC_DESK_ROLES } from '@/lib/
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 import { computeAgeFromDob, normalizeIndianPhone } from '@/lib/patient-validation'
+import { patientSearchWhere } from '@/lib/patient-search'
+import { medicalHistorySchema } from '@/lib/medical-history'
 
 // Generate unique patient ID for the hospital
 async function generatePatientId(hospitalId: string): Promise<string> {
@@ -54,15 +56,7 @@ export async function GET(request: NextRequest) {
       isActive: true,
     }
 
-    if (search) {
-      where.OR = [
-        { patientId: { contains: search } },
-        { firstName: { contains: search } },
-        { lastName: { contains: search } },
-        { phone: { contains: search } },
-        { email: { contains: search } },
-      ]
-    }
+    if (search) Object.assign(where, patientSearchWhere(search))
 
     const [patients, total] = await Promise.all([
       prisma.patient.findMany({
@@ -75,6 +69,7 @@ export async function GET(request: NextRequest) {
           phone: true,
           email: true,
           gender: true,
+          dateOfBirth: true,
           age: true,
           bloodGroup: true,
           city: true,
@@ -96,7 +91,12 @@ export async function GET(request: NextRequest) {
     ])
 
     return NextResponse.json({
-      patients,
+      patients: patients.map((patient) => ({
+        ...patient,
+        // DOB is the source of truth; stored age is only an estimate when
+        // DOB is unknown, so it cannot go stale on a birthday.
+        age: patient.dateOfBirth ? computeAgeFromDob(patient.dateOfBirth) : patient.age,
+      })),
       pagination: {
         page,
         limit,
@@ -206,11 +206,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (existingPatient) {
-      return NextResponse.json(
-        { error: await translateError('A patient with this phone number already exists') },
-        { status: 409 }
-      )
+    let parsedMedicalHistory
+    if (medicalHistory !== undefined && medicalHistory !== null) {
+      const parsed = medicalHistorySchema.safeParse(medicalHistory)
+      if (!parsed.success) {
+        return NextResponse.json(
+          {
+            error: parsed.error.issues[0]?.message || 'Please check the medical history details',
+            details: parsed.error.flatten(),
+          },
+          { status: 400 }
+        )
+      }
+      parsedMedicalHistory = parsed.data
     }
 
     // Generate patient ID for this hospital
@@ -223,10 +231,10 @@ export async function POST(request: NextRequest) {
         firstName,
         lastName,
         dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : null,
-        age,
-        gender,
-        bloodGroup,
-        phone,
+        age: derivedAge,
+        gender: gender || null,
+        bloodGroup: bloodGroup || null,
+        phone: normalizedPhone,
         alternatePhone,
         email,
         address,
@@ -240,9 +248,9 @@ export async function POST(request: NextRequest) {
         emergencyContactPhone,
         emergencyContactRelation,
         hospitalId,
-        medicalHistory: medicalHistory
+        medicalHistory: parsedMedicalHistory
           ? {
-              create: medicalHistory,
+              create: parsedMedicalHistory,
             }
           : undefined,
       },
