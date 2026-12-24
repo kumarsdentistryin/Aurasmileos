@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
 import {
   applySubscriptionWebhookEvent,
   verifyRazorpayWebhookSignature,
@@ -25,16 +26,28 @@ export async function POST(req: NextRequest) {
   const event: string = payload?.event || ''
   const subEntity = payload?.payload?.subscription?.entity
   const paymentEntity = payload?.payload?.payment?.entity
-  const notes = subEntity?.notes || paymentEntity?.notes || {}
+  const orderEntity = payload?.payload?.order?.entity
+  const notes = subEntity?.notes || orderEntity?.notes || paymentEntity?.notes || {}
 
   const hospitalId: string | undefined = notes.hospitalId
   if (!hospitalId) {
     return NextResponse.json({ error: 'Missing hospitalId in webhook notes' }, { status: 400 })
   }
 
-  const eventId: string =
-    req.headers.get('x-razorpay-event-id') ||
-    `${event}:${paymentEntity?.id || subEntity?.id || 'unknown'}`
+  const hospitalExists = await prisma.hospital.findUnique({
+    where: { id: hospitalId },
+    select: { id: true },
+  })
+  if (!hospitalExists) {
+    return NextResponse.json({ error: 'Unknown clinic' }, { status: 404 })
+  }
+
+  const entityId = paymentEntity?.id || orderEntity?.id || subEntity?.id
+  const eventId: string | null =
+    req.headers.get('x-razorpay-event-id') || (entityId ? `${event}:${entityId}` : null)
+  if (!eventId) {
+    return NextResponse.json({ error: 'Missing event identifier' }, { status: 400 })
+  }
 
   const result = await applySubscriptionWebhookEvent({
     hospitalId,
@@ -44,8 +57,13 @@ export async function POST(req: NextRequest) {
     billingCycle: notes.billingCycle as BillingCycle | undefined,
     razorpaySubscriptionId: subEntity?.id,
     paymentId: paymentEntity?.id,
-    amountPaise: paymentEntity?.amount,
+    amountPaise: paymentEntity?.amount ?? orderEntity?.amount_paid ?? orderEntity?.amount,
+    currency: paymentEntity?.currency ?? orderEntity?.currency,
   })
+
+  if (result.rejected) {
+    return NextResponse.json({ error: result.rejected }, { status: 400 })
+  }
 
   return NextResponse.json({
     ok: true,

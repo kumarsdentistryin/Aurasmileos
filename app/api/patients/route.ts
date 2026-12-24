@@ -178,7 +178,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    let derivedAge: number | null = age ? Number(age) : null
+    let derivedAge: number | null =
+      age !== undefined && age !== null && age !== '' && Number.isFinite(Number(age))
+        ? Number(age)
+        : null
     if (dateOfBirth) {
       const dobAge = computeAgeFromDob(dateOfBirth)
       if (dobAge === null) {
@@ -193,7 +196,7 @@ export async function POST(request: NextRequest) {
     // Check for duplicate phone within this hospital (allow family members when confirmed)
     const existingPatient = await prisma.patient.findFirst({
       where: { hospitalId, phone: normalizedPhone },
-      select: { id: true, patientId: true, firstName: true, lastName: true },
+      select: { id: true, patientId: true, firstName: true, lastName: true, phone: true },
     })
     if (existingPatient && !body.allowDuplicatePhone) {
       return NextResponse.json(

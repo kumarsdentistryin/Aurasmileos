@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
   } catch (err: any) {
     logger.error({ err }, 'Error fetching prescriptions:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to fetch prescriptions') },
+      { error: await translateError('Failed to fetch prescriptions') },
       { status: 500 }
     )
   }
@@ -239,7 +239,7 @@ export async function POST(request: NextRequest) {
       let supersedingNote: string | null = null
       if (supersedesId) {
         const prior = await tx.prescription.findFirst({
-          where: { id: supersedesId, hospitalId },
+          where: { id: supersedesId, hospitalId, patientId },
           select: { id: true, prescriptionNo: true, notes: true },
         })
         if (prior) {
@@ -325,7 +325,7 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     logger.error({ err }, 'Error creating prescription:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to create prescription') },
+      { error: await translateError('Failed to create prescription') },
       { status: 500 }
     )
   }

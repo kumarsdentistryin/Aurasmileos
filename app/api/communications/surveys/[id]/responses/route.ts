@@ -121,7 +121,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } catch (error: any) {
     logger.error({ err: error }, 'Submit survey response error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to submit response') },
+      { error: await translateError('Failed to submit response') },
       { status: 500 }
     )
   }
@@ -197,7 +197,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (error: any) {
     logger.error({ err: error }, 'Get survey responses error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to get responses') },
+      { error: await translateError('Failed to get responses') },
       { status: 500 }
     )
   }

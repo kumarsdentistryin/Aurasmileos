@@ -42,7 +42,8 @@ export async function POST(request: Request) {
       )
     }
 
-    const { email, name, role } = validated.data
+    const email = validated.data.email.trim().toLowerCase()
+    const { name, role } = validated.data
 
     // Check staff limit
     const staffLimit = await checkStaffLimit(hospitalId)
@@ -58,17 +59,21 @@ export async function POST(request: Request) {
       )
     }
 
-    // Check if email already exists in the hospital
-    const existingUser = await prisma.user.findFirst({
-      where: {
-        email,
-        hospitalId,
-      },
+    // Check if email already exists globally (User.email is globally unique)
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, hospitalId: true },
     })
 
     if (existingUser) {
       return NextResponse.json(
-        { error: await translateError('A user with this email already exists in your hospital') },
+        {
+          error: await translateError(
+            existingUser.hospitalId === hospitalId
+              ? 'A user with this email already exists in your hospital'
+              : 'An account with this email already exists'
+          ),
+        },
         { status: 409 }
       )
     }
@@ -136,8 +141,8 @@ export async function POST(request: Request) {
         expiresAt: invite.expiresAt,
       },
       emailSent,
-      // Development-only: show direct link for testing
-      ...(process.env.NODE_ENV === 'development' && {
+      // Show copyable link to the creating ADMIN when SMTP is not configured or delivery failed.
+      ...((process.env.NODE_ENV === 'development' || !emailSent) && {
         inviteLink: `/invite/accept?token=${token}`,
       }),
     })

@@ -40,14 +40,20 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Find hospital
+    // Find hospital and enforce portal enabled toggle
     const hospital = await prisma.hospital.findUnique({
       where: { slug: hospitalSlug },
-      select: { id: true, name: true },
+      select: { id: true, name: true, patientPortalEnabled: true, isActive: true },
     })
 
-    if (!hospital) {
+    if (!hospital || !hospital.isActive) {
       return NextResponse.json({ error: await translateError('Clinic not found') }, { status: 404 })
+    }
+    if (!hospital.patientPortalEnabled) {
+      return NextResponse.json(
+        { error: await translateError('Patient portal is currently disabled for this clinic') },
+        { status: 403 }
+      )
     }
 
     // Find the most recent unverified OTP for this phone

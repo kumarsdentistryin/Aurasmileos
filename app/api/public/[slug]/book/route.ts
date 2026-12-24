@@ -5,6 +5,9 @@ import { logger } from '@/lib/logger'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import { otpMatches } from '@/lib/patient-auth'
 import { translateError } from '@/lib/i18n/api-messages'
+import { DEFAULT_CLINIC_TIMEZONE, isClinicSlotInPast } from '@/lib/clinic-date'
+import { normalizeIndianPhone } from '@/lib/patient-validation'
+import { getDoctorName } from '@/lib/appointment-utils'
 
 const bookSchema = z.object({
   phone: z
@@ -44,7 +47,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
         { status: 400 }
       )
     }
-    const { phone, doctorId, date, time, type, chiefComplaint, otp } = parsed.data
+    const { phone: rawPhone, doctorId, date, time, type, chiefComplaint, otp } = parsed.data
+    const phone = normalizeIndianPhone(rawPhone) ?? rawPhone.replace(/[\s-]/g, '')
 
     // Unauthenticated endpoint: throttle per IP (and per phone).
     const WINDOW = 10 * 60 * 1000
@@ -59,26 +63,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       )
     }
 
-    // A date in the past (before today, clinic server time) cannot be booked.
     const dateObj = new Date(`${date}T00:00:00.000Z`)
     if (Number.isNaN(dateObj.getTime())) {
       return NextResponse.json({ error: await translateError('Invalid date') }, { status: 400 })
     }
-    const todayUtc = new Date()
-    todayUtc.setUTCHours(0, 0, 0, 0)
-    if (dateObj < todayUtc) {
-      return NextResponse.json(
-        { error: await translateError('The appointment date is in the past') },
-        { status: 400 }
-      )
-    }
 
     const hospital = await prisma.hospital.findUnique({
       where: { slug },
-      select: { id: true, patientPortalEnabled: true },
+      select: { id: true, patientPortalEnabled: true, isActive: true, timezone: true },
     })
 
-    if (!hospital) {
+    if (!hospital || !hospital.isActive) {
       return NextResponse.json({ error: await translateError('Clinic not found') }, { status: 404 })
     }
 
@@ -86,6 +81,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       return NextResponse.json(
         { error: await translateError('Online booking is not enabled') },
         { status: 403 }
+      )
+    }
+
+    // Enforce past-date and past-slot checks in the clinic's own timezone (not UTC).
+    if (isClinicSlotInPast(date, time, hospital.timezone || DEFAULT_CLINIC_TIMEZONE)) {
+      return NextResponse.json(
+        { error: await translateError('Cannot book a time slot in the past') },
+        { status: 400 }
       )
     }
 
@@ -136,9 +139,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
       )
     }
 
-    // Verify doctor
+    // Verify active doctor
     const doctor = await prisma.staff.findFirst({
-      where: { id: doctorId, hospitalId: hospital.id },
+      where: { id: doctorId, hospitalId: hospital.id, isActive: true },
       select: { id: true, firstName: true, lastName: true },
     })
 
@@ -175,15 +178,27 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
             }
           }
 
-          const lastAppt = await tx.appointment.findFirst({
+          // Atomically claim the OTP so concurrent requests cannot reuse it.
+          const claimedOtp = await tx.patientOTP.updateMany({
+            where: { id: otpRecord.id, verified: false },
+            data: { verified: true },
+          })
+          if (claimedOtp.count !== 1) {
+            throw new Error('OTP_ALREADY_USED')
+          }
+
+          const existingAppts = await tx.appointment.findMany({
             where: { hospitalId: hospital.id },
-            orderBy: { createdAt: 'desc' },
             select: { appointmentNo: true },
           })
-          const lastNum = lastAppt ? parseInt(lastAppt.appointmentNo.replace(/\D/g, '')) || 0 : 0
-          const appointmentNo = `APT${String(lastNum + 1).padStart(5, '0')}`
+          let maxNum = 0
+          for (const a of existingAppts) {
+            const n = parseInt(a.appointmentNo.replace(/\D/g, ''), 10)
+            if (Number.isFinite(n) && n > maxNum) maxNum = n
+          }
+          const appointmentNo = `APT${String(maxNum + 1).padStart(5, '0')}`
 
-          const created = await tx.appointment.create({
+          return tx.appointment.create({
             data: {
               hospitalId: hospital.id,
               appointmentNo,
@@ -196,25 +211,25 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
               chiefComplaint: chiefComplaint || null,
             },
           })
-
-          await tx.patientOTP.update({
-            where: { id: otpRecord.id },
-            data: { verified: true },
-          })
-
-          return created
         },
         { isolationLevel: 'Serializable' }
       )
       .catch((err: any) => {
-        if (err?.message === 'SLOT_CONFLICT') return null
+        if (err?.message === 'SLOT_CONFLICT') return 'SLOT_CONFLICT' as const
+        if (err?.message === 'OTP_ALREADY_USED') return 'OTP_ALREADY_USED' as const
         throw err
       })
 
-    if (!txResult) {
+    if (txResult === 'SLOT_CONFLICT') {
       return NextResponse.json(
         { error: await translateError('This time slot is already booked') },
         { status: 409 }
+      )
+    }
+    if (txResult === 'OTP_ALREADY_USED') {
+      return NextResponse.json(
+        { error: await translateError('Verification code expired. Please request a new one.') },
+        { status: 400 }
       )
     }
 
@@ -227,7 +242,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
           appointmentNo: appointment.appointmentNo,
           date: appointment.scheduledDate,
           time: appointment.scheduledTime,
-          doctor: `Dr. ${doctor.firstName} ${doctor.lastName}`,
+          doctor: getDoctorName(doctor),
         },
       },
       { status: 201 }

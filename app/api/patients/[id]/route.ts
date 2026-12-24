@@ -11,7 +11,7 @@ import { medicalHistorySchema } from '@/lib/medical-history'
 
 // GET /api/patients/[id] - Get a specific patient with all details
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...CLINIC_DESK_ROLES, 'ACCOUNTANT'])
 
   if (error || !hospitalId) {
     return (
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching patient:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to fetch patient') },
+      { error: await translateError('Failed to fetch patient') },
       { status: 500 }
     )
   }
@@ -235,7 +235,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching patient:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to fetch patient') },
+      { error: await translateError('Failed to fetch patient') },
       { status: 500 }
     )
   }
@@ -294,7 +294,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   } catch (error: any) {
     logger.error({ err: error }, 'Error deleting patient:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to delete patient') },
+      { error: await translateError('Failed to delete patient') },
       { status: 500 }
     )
   }

@@ -59,12 +59,16 @@ export function Header({ user }: HeaderProps) {
           <ClockDisplay />
         </div>
 
-        <Button asChild size="sm" variant="outline" className="hidden sm:inline-flex h-8 gap-1.5 text-xs">
-          <Link href="/appointments/new">
-            <CalendarPlus className="h-3.5 w-3.5 text-teal-700" />
-            New appointment
-          </Link>
-        </Button>
+        {['ADMIN', 'DOCTOR', 'NURSE', 'DENTAL_ASSISTANT', 'HYGIENIST', 'RECEPTIONIST'].includes(
+          user.role
+        ) && (
+          <Button asChild size="sm" variant="outline" className="hidden sm:inline-flex h-8 gap-1.5 text-xs">
+            <Link href="/appointments/new">
+              <CalendarPlus className="h-3.5 w-3.5 text-teal-700" />
+              New appointment
+            </Link>
+          </Button>
+        )}
 
         <NotificationTray />
         <UserMenu user={user} />

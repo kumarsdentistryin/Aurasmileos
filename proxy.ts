@@ -1,18 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionCookie } from 'better-auth/cookies'
 import { auth } from '@/lib/auth'
-
-// Routes that require specific roles
-const roleRoutes: Record<string, string[]> = {
-  '/settings': ['ADMIN'],
-  '/staff': ['ADMIN'],
-  '/inventory': ['ADMIN'],
-  '/billing': ['ADMIN', 'ACCOUNTANT', 'RECEPTIONIST'],
-  '/lab': ['ADMIN', 'DOCTOR', 'LAB_TECH'],
-  '/treatments': ['ADMIN', 'DOCTOR'],
-  '/reports': ['ADMIN', 'ACCOUNTANT', 'DOCTOR'],
-  '/communications': ['ADMIN', 'RECEPTIONIST'],
-}
+import { rolesForPath } from '@/lib/roles'
 
 // Public routes that don't require authentication.
 //
@@ -89,13 +78,13 @@ export default async function proxy(req: NextRequest) {
     return NextResponse.next()
   }
 
-  // Role-based access for the gated prefixes.
-  const gatedPrefix = Object.keys(roleRoutes).find((p) => pathname.startsWith(p))
-  if (gatedPrefix) {
+  // Role-based access for the gated prefixes (longest-prefix match from lib/roles.ts).
+  const allowedRoles = rolesForPath(pathname)
+  if (allowedRoles) {
     // Fail closed: a role we can't read is not a role that's allowed in.
     const role = await getSessionRole(req)
-    if (!role || !roleRoutes[gatedPrefix].includes(role)) {
-      return NextResponse.redirect(new URL('/dashboard', nextUrl))
+    if (!role || !(allowedRoles as readonly string[]).includes(role)) {
+      return NextResponse.redirect(new URL('/appointments/queue', nextUrl))
     }
   }
 

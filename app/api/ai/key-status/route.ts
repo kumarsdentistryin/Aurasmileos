@@ -8,7 +8,7 @@ import { getProviderName } from '@/lib/ai/provider'
  * status instead of "unknown". Secrets are never returned — only presence.
  */
 export async function GET() {
-  const { error } = await requireAuthAndRole()
+  const { error } = await requireAuthAndRole(['ADMIN'])
   if (error) return error
 
   const provider = getProviderName()

@@ -47,7 +47,12 @@ export async function GET(request: NextRequest) {
         where: {
           hospitalId,
           isActive: true,
-          appointments: { some: { scheduledDate: { gte: ceilToUTCDay(sixMonthsAgo) } } },
+          appointments: {
+            some: {
+              status: 'COMPLETED',
+              scheduledDate: { gte: ceilToUTCDay(sixMonthsAgo), lte: ceilToUTCDay(new Date()) },
+            },
+          },
         },
       }),
     ])

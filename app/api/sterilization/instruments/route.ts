@@ -8,7 +8,14 @@ import { translateError } from '@/lib/i18n/api-messages'
  * List instruments with optional filters
  */
 export async function GET(req: Request) {
-  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'DOCTOR'])
+  const { error, hospitalId } = await requireAuthAndRole([
+    'ADMIN',
+    'DOCTOR',
+    'NURSE',
+    'DENTAL_ASSISTANT',
+    'HYGIENIST',
+    'LAB_TECH',
+  ])
   if (error) return error
 
   const { searchParams } = new URL(req.url)

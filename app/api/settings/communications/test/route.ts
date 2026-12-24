@@ -63,8 +63,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: await translateError('Failed to send test SMS'),
-            details: error.message,
+            error: await translateError('Failed to send test SMS') ,
           },
           { status: 400 }
         )
@@ -120,8 +119,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: await translateError('Failed to send test email'),
-            details: error.message,
+            error: await translateError('Failed to send test email') ,
           },
           { status: 400 }
         )
@@ -134,8 +132,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: await translateError('Failed to test communication settings'),
-        details: error.message,
+        error: await translateError('Failed to test communication settings') ,
       },
       { status: 500 }
     )

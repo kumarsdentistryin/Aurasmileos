@@ -33,6 +33,8 @@ export const logger = pino({
       '*.webhookSecret',
       'aadhaarNumber',
       '*.aadhaarNumber',
+      'aadharNumber',
+      '*.aadharNumber',
       'phone',
       '*.phone',
       'email',

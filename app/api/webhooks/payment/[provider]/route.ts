@@ -31,6 +31,7 @@ export async function POST(
     // signed webhooks for failed payments, refunds and other events; only a
     // success may settle an invoice.
     let gatewayOrderId: string | null = null
+    let gatewayPaymentId: string | null = null
     let succeeded = false
 
     switch (provider) {
@@ -41,6 +42,7 @@ export async function POST(
         >
         const paymentEntity = entity?.entity as Record<string, string> | undefined
         gatewayOrderId = paymentEntity?.order_id || null
+        gatewayPaymentId = paymentEntity?.id || null
         succeeded = payload.event === 'payment.captured' || payload.event === 'order.paid'
         break
       }
@@ -51,6 +53,7 @@ export async function POST(
           try {
             const decoded = JSON.parse(Buffer.from(base64Response, 'base64').toString('utf8'))
             gatewayOrderId = decoded.data?.merchantTransactionId || null
+            gatewayPaymentId = decoded.data?.transactionId || null
             succeeded = decoded.success === true && decoded.code === 'PAYMENT_SUCCESS'
           } catch {
             // ignore parse errors
@@ -61,6 +64,7 @@ export async function POST(
       case 'paytm': {
         const paytmBody = payload.body as Record<string, string> | undefined
         gatewayOrderId = paytmBody?.ORDERID || null
+        gatewayPaymentId = paytmBody?.TXNID || null
         succeeded = paytmBody?.STATUS === 'TXN_SUCCESS'
         break
       }
@@ -128,6 +132,7 @@ export async function POST(
       hospitalId: existingPayment.hospitalId,
       invoiceId: existingPayment.invoiceId,
       gatewayOrderId,
+      gatewayPaymentId: gatewayPaymentId || undefined,
       provider,
       amount: Number(existingPayment.amount),
       gatewayStatus: 'captured',

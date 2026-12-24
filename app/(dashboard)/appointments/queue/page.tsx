@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { CalendarPlus, MessageCircle, RefreshCw } from 'lucide-react'
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
+import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -107,6 +108,7 @@ export default function QueueManagementPage() {
   const router = useRouter()
   const t = useTranslations('appointments.queue')
   const fmt = useClinicFormatters()
+  const { toast } = useToast()
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -427,7 +429,7 @@ export default function QueueManagementPage() {
             <p className="mt-1 truncate text-[13px] text-slate-500">
               {clinicName}
               <span className="mx-1.5 text-slate-300">·</span>
-              {totalOnFloor} patients today
+              {totalOnFloor} {totalOnFloor === 1 ? 'patient' : 'patients'} today
               <span className="mx-1.5 text-slate-300">·</span>
               {lanes.inChair.length} in chair
             </p>
@@ -447,7 +449,7 @@ export default function QueueManagementPage() {
             </div>
 
             <Select value={selectedDoctor} onValueChange={setSelectedDoctor}>
-              <SelectTrigger className="h-9 w-[160px] border-slate-200 bg-white text-[13px]">
+              <SelectTrigger className="h-9 w-40 border-slate-200 bg-white text-[13px]">
                 <SelectValue placeholder={t('allDoctors')} />
               </SelectTrigger>
               <SelectContent>
@@ -509,7 +511,23 @@ export default function QueueManagementPage() {
                     const res = await fetch('/api/appointments/demo-morning', {
                       method: 'POST',
                     })
-                    if (res.ok) await fetchQueue()
+                    if (res.ok) {
+                      await fetchQueue()
+                    } else {
+                      const errData = await res.json().catch(() => ({}))
+                      toast({
+                        variant: 'destructive',
+                        title: 'Could not load sample patients',
+                        description:
+                          errData.error || 'Sample seeding is disabled on this environment.',
+                      })
+                    }
+                  } catch {
+                    toast({
+                      variant: 'destructive',
+                      title: 'Could not load sample patients',
+                      description: 'Please check your connection and try again.',
+                    })
                   } finally {
                     setRefreshing(false)
                   }
@@ -540,7 +558,7 @@ export default function QueueManagementPage() {
                 </Button>
               </div>
             )}
-            <div className="grid min-w-[1080px] grid-cols-4 items-start gap-3">
+            <div className="grid min-w-270 grid-cols-4 items-start gap-3">
               {LANE_ORDER.map((laneId) => {
                 const meta = LANE_META[laneId]
                 const items = lanes[laneId]
@@ -667,10 +685,22 @@ export default function QueueManagementPage() {
                         ],
                       }),
                     })
-                    const data = await res.json()
+                    const data = await res.json().catch(() => ({}))
                     if (res.ok && data.id) {
                       router.push(`/billing/invoices/${data.id}`)
+                    } else {
+                      toast({
+                        variant: 'destructive',
+                        title: 'Could not create bill',
+                        description: data.error || 'Please try again from Billing → New Invoice.',
+                      })
                     }
+                  } catch {
+                    toast({
+                      variant: 'destructive',
+                      title: 'Could not create bill',
+                      description: 'Please check your connection and try again.',
+                    })
                   } finally {
                     setBilling(false)
                   }

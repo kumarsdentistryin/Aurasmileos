@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
+import { Sparkles } from 'lucide-react'
 
 interface Summary {
   summary: string
@@ -56,9 +57,9 @@ export function Patient360({ patientId }: { patientId: string }) {
   /* ---- loading skeleton ---- */
   if (loading) {
     return (
-      <div className="rounded-lg border p-4 bg-linear-to-r from-primary/5 to-transparent">
+      <div className="rounded-lg border border-slate-200 bg-white p-4">
         <div className="flex items-center gap-2 mb-3">
-          <span className="text-lg">🤖</span>
+          <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
           <span className="text-sm font-semibold">{t('title')}</span>
         </div>
         <div className="space-y-2">
@@ -73,11 +74,11 @@ export function Patient360({ patientId }: { patientId: string }) {
   if (error || !data) return null
 
   return (
-    <div className="rounded-lg border p-4 bg-linear-to-r from-primary/5 to-transparent">
+    <div className="rounded-lg border border-slate-200 bg-white p-4">
       {/* header */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <span className="text-lg">🤖</span>
+          <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
           <h3 className="text-sm font-semibold">{t('title')}</h3>
           {cached && (
             <span className="text-[10px] text-muted-foreground bg-muted rounded-full px-2 py-0.5">

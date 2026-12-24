@@ -6,8 +6,8 @@ import { translateError } from '@/lib/i18n/api-messages'
 
 // GET - Get attendance records with filters
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
-  if (error || !hospitalId) {
+  const { error, hospitalId, user } = await requireAuthAndRole()
+  if (error || !hospitalId || !user) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
     )
@@ -29,7 +29,9 @@ export async function GET(request: NextRequest) {
       staff: { hospitalId },
     }
 
-    if (staffId) {
+    if (user.role !== 'ADMIN') {
+      where.staffId = user.staffId ?? '__none__'
+    } else if (staffId) {
       where.staffId = staffId
     }
 
@@ -99,7 +101,7 @@ export async function GET(request: NextRequest) {
 
 // POST - Mark attendance for a staff member
 export async function POST(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

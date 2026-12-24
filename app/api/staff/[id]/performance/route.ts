@@ -6,8 +6,8 @@ import { translateError } from '@/lib/i18n/api-messages'
 
 // GET - Get staff member's performance statistics
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
-  if (error || !hospitalId) {
+  const { error, hospitalId, user } = await requireAuthAndRole()
+  if (error || !hospitalId || !user) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
     )
@@ -15,6 +15,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   try {
     const { id } = await params
+    if (!['ADMIN', 'ACCOUNTANT'].includes(user.role) && user.staffId !== id) {
+      return NextResponse.json(
+        { error: await translateError("You don't have permission to view this report") },
+        { status: 403 }
+      )
+    }
     const { searchParams } = new URL(request.url)
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
@@ -174,7 +180,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         id: staff.id,
         employeeId: staff.employeeId,
         name: `${staff.firstName} ${staff.lastName}`,
-        role: staff.user.role,
+        role: staff.user?.role ?? 'DOCTOR',
         specialization: staff.specialization,
       },
       period: {

@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { Loader2, UserPlus, XCircle, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -255,9 +256,8 @@ function AcceptInviteContent() {
 
           <div className="space-y-2">
             <Label htmlFor="password">{t('createPassword')}</Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               placeholder={t('passwordPlaceholder')}
               autoComplete="new-password"
               aria-describedby="invite-password-rules"
@@ -273,10 +273,10 @@ function AcceptInviteContent() {
 
           <div className="space-y-2">
             <Label htmlFor="confirmPassword">{t('confirmPassword')}</Label>
-            <Input
+            <PasswordInput
               id="confirmPassword"
-              type="password"
               placeholder={t('confirmPlaceholder')}
+              autoComplete="new-password"
               {...register('confirmPassword')}
               disabled={isSubmitting}
             />

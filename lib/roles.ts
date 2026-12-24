@@ -52,3 +52,58 @@ export function isStaffRole(value: unknown): value is StaffRole {
 export function roleLabel(value: string): string {
   return isStaffRole(value) ? ROLE_LABELS[value] : value.replaceAll('_', ' ')
 }
+
+/**
+ * Single source of truth mapping dashboard URL prefixes to allowed roles.
+ * Longest matching prefix wins (so `/reports/audit-log` overrides `/reports`).
+ * Keep in sync with `config/nav.ts`.
+ */
+export const ROUTE_ROLE_ACCESS: Record<string, readonly StaffRole[]> = {
+  '/settings/profile': STAFF_ROLES,
+  '/settings': ['ADMIN'],
+  '/staff': ['ADMIN'],
+  '/inventory': ['ADMIN'],
+  '/devices': ['ADMIN'],
+  '/reports/audit-log': ['ADMIN'],
+  '/reports': ['ADMIN', 'ACCOUNTANT', 'DOCTOR'],
+  '/communications/analytics': ['ADMIN'],
+  '/communications/automations': ['ADMIN'],
+  '/communications/feedback': ['ADMIN'],
+  '/communications': ['ADMIN', 'RECEPTIONIST'],
+  '/billing/insurance/providers': ['ADMIN'],
+  '/billing/insurance': ['ADMIN', 'ACCOUNTANT'],
+  '/billing/reports': ['ADMIN', 'ACCOUNTANT'],
+  '/billing': ['ADMIN', 'ACCOUNTANT', 'RECEPTIONIST'],
+  '/appointments/waitlist': ['ADMIN', 'RECEPTIONIST'],
+  '/treatments': ['ADMIN', 'DOCTOR', 'NURSE', 'DENTAL_ASSISTANT', 'HYGIENIST'],
+  '/prescriptions': ['ADMIN', 'DOCTOR'],
+  '/medications': ['ADMIN', 'DOCTOR', 'NURSE', 'HYGIENIST'],
+  '/lab': ['ADMIN', 'DOCTOR', 'DENTAL_ASSISTANT', 'LAB_TECH'],
+  '/sterilization/reports': ['ADMIN'],
+  '/sterilization': ['ADMIN', 'DOCTOR', 'NURSE', 'DENTAL_ASSISTANT', 'HYGIENIST'],
+  '/video': ['ADMIN', 'DOCTOR', 'RECEPTIONIST'],
+  '/crm/segments': ['ADMIN'],
+  '/crm': ['ADMIN', 'RECEPTIONIST', 'DOCTOR'],
+  '/chat': ['ADMIN', 'DOCTOR'],
+}
+
+const SORTED_ROUTE_PREFIXES = Object.keys(ROUTE_ROLE_ACCESS).sort((a, b) => b.length - a.length)
+
+export function rolesForPath(pathname: string): readonly StaffRole[] | null {
+  const prefix = SORTED_ROUTE_PREFIXES.find(
+    (p) => pathname === p || pathname.startsWith(`${p}/`)
+  )
+  return prefix ? ROUTE_ROLE_ACCESS[prefix] : null
+}
+
+/** Role-appropriate default workspace after sign-in or hitting `/dashboard`. */
+export function defaultRouteForRole(role?: string | null): string {
+  switch (role) {
+    case 'ACCOUNTANT':
+      return '/billing'
+    case 'LAB_TECH':
+      return '/lab'
+    default:
+      return '/appointments/queue'
+  }
+}

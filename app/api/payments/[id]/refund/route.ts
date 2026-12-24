@@ -27,14 +27,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const body = await request.json()
 
     const { refundAmount, refundReason } = body
+    const parsedRefund = Number(refundAmount)
 
-    // Validate refund amount
-    if (!refundAmount || refundAmount <= 0) {
+    // Validate refund amount (finite positive number, rounded to integer paise)
+    const refundPaise = Math.round(parsedRefund * 100)
+    if (!Number.isFinite(parsedRefund) || refundPaise <= 0) {
       return NextResponse.json(
         { error: await translateError('Valid refund amount is required') },
         { status: 400 }
       )
     }
+    const normalizedRefundAmount = refundPaise / 100
 
     // Check if payment exists
     const existingPayment = await prisma.payment.findUnique({
@@ -59,59 +62,35 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       )
     }
 
-    // Check if already refunded
-    if (existingPayment.refundAmount && Number(existingPayment.refundAmount) > 0) {
+    const paymentAmountPaise = Math.round(Number(existingPayment.amount) * 100)
+    const prevRefundedPaise = Math.round(Number(existingPayment.refundAmount ?? 0) * 100)
+
+    if (prevRefundedPaise >= paymentAmountPaise) {
       return NextResponse.json(
         { error: await translateError('Payment has already been refunded') },
         { status: 400 }
       )
     }
 
-    // Check if refund amount exceeds payment amount
-    if (refundAmount > Number(existingPayment.amount)) {
+    // Check if refund amount (including any previous partial refunds) exceeds payment amount
+    if (prevRefundedPaise + refundPaise > paymentAmountPaise) {
       return NextResponse.json(
         {
           error: await translateError(
             'Refund amount ({refund}) exceeds payment amount ({amount})',
-            { refund: refundAmount, amount: String(existingPayment.amount) }
+            {
+              refund: normalizedRefundAmount,
+              amount: String((paymentAmountPaise - prevRefundedPaise) / 100),
+            }
           ),
         },
         { status: 400 }
       )
     }
 
-    // Online payments: refund at the gateway before touching the ledger.
-    if (existingPayment.gateway && existingPayment.gatewayPaymentId) {
-      const gw = await getGateway(hospitalId)
-      if (!gw) {
-        return NextResponse.json(
-          { error: await translateError('Payment gateway is not configured') },
-          { status: 400 }
-        )
-      }
-      try {
-        const refundResult = await gw.gateway.initiateRefund({
-          paymentId: existingPayment.gatewayPaymentId,
-          amount: refundAmount,
-          reason: refundReason || 'Clinic refund',
-        })
-        if (!refundResult.success) {
-          return NextResponse.json(
-            { error: await translateError('Gateway refund failed') },
-            { status: 502 }
-          )
-        }
-      } catch (gatewayErr) {
-        logger.error({ err: gatewayErr }, 'Gateway refund request failed')
-        return NextResponse.json(
-          { error: await translateError('Gateway refund failed') },
-          { status: 502 }
-        )
-      }
-    }
-
-    // Process refund atomically in Serializable transaction
-    await prisma.$transaction(
+    // Step 1: Reserve refund atomically BEFORE calling any external gateway
+    // so concurrent requests can never double-refund at the gateway.
+    const reservedSnapshot = await prisma.$transaction(
       async (tx) => {
         const freshPayment = await tx.payment.findUnique({
           where: { id, hospitalId },
@@ -120,47 +99,143 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         if (!freshPayment || freshPayment.status !== 'COMPLETED') {
           throw new Error('REFUND_NOT_ELIGIBLE')
         }
-        if (freshPayment.refundAmount && Number(freshPayment.refundAmount) > 0) {
+        const freshAmountPaise = Math.round(Number(freshPayment.amount) * 100)
+        const freshPrevRefundPaise = Math.round(Number(freshPayment.refundAmount ?? 0) * 100)
+        if (freshPrevRefundPaise >= freshAmountPaise) {
           throw new Error('ALREADY_REFUNDED')
         }
+        if (freshPrevRefundPaise + refundPaise > freshAmountPaise) {
+          throw new Error('REFUND_EXCEEDS_REMAINING')
+        }
+        const totalRefundPaise = freshPrevRefundPaise + refundPaise
+        const isFullRefund = totalRefundPaise >= freshAmountPaise
 
         await tx.payment.update({
           where: { id, hospitalId },
           data: {
-            status: 'REFUNDED',
-            refundAmount,
+            status: isFullRefund ? 'REFUNDED' : 'COMPLETED',
+            refundAmount: totalRefundPaise / 100,
             refundDate: new Date(),
             refundReason,
           },
         })
 
-        const newPaidAmount = Math.max(
-          0,
-          Math.round((Number(freshPayment.invoice.paidAmount) - refundAmount) * 100) / 100
-        )
-        const newBalanceAmount = Math.max(
-          0,
-          Math.round((Number(freshPayment.invoice.totalAmount) - newPaidAmount) * 100) / 100
-        )
+        // For non-gateway payments, update the invoice in the same transaction.
+        if (!freshPayment.gateway || !freshPayment.gatewayPaymentId) {
+          const invoicePaidPaise = Math.round(Number(freshPayment.invoice.paidAmount) * 100)
+          const invoiceTotalPaise = Math.round(Number(freshPayment.invoice.totalAmount) * 100)
+          const newPaidPaise = Math.max(0, invoicePaidPaise - refundPaise)
+          const newBalancePaise = Math.max(0, invoiceTotalPaise - newPaidPaise)
 
-        let newStatus = freshPayment.invoice.status
-        if (newPaidAmount <= 0) {
-          newStatus = 'REFUNDED'
-        } else if (newBalanceAmount > 0) {
-          newStatus = 'PARTIALLY_PAID'
+          let newStatus = freshPayment.invoice.status
+          if (newPaidPaise <= 0) {
+            newStatus = 'REFUNDED'
+          } else if (newBalancePaise > 0) {
+            newStatus = 'PARTIALLY_PAID'
+          }
+
+          await tx.invoice.update({
+            where: { id: freshPayment.invoiceId },
+            data: {
+              paidAmount: newPaidPaise / 100,
+              balanceAmount: newBalancePaise / 100,
+              status: newStatus,
+            },
+          })
         }
 
-        await tx.invoice.update({
-          where: { id: freshPayment.invoiceId },
-          data: {
-            paidAmount: newPaidAmount,
-            balanceAmount: newBalanceAmount,
-            status: newStatus,
-          },
-        })
+        return {
+          invoiceId: freshPayment.invoiceId,
+          gateway: freshPayment.gateway,
+          gatewayPaymentId: freshPayment.gatewayPaymentId,
+          prevRefundAmount: freshPayment.refundAmount,
+          prevRefundDate: freshPayment.refundDate,
+          prevRefundReason: freshPayment.refundReason,
+        }
       },
       { isolationLevel: 'Serializable' }
     )
+
+    // Step 2: Online payments — call the gateway with our DB reservation held.
+    // On failure, roll back the reservation so the payment can be retried cleanly.
+    if (reservedSnapshot.gateway && reservedSnapshot.gatewayPaymentId) {
+      const rollbackReservation = async () => {
+        try {
+          await prisma.payment.update({
+            where: { id, hospitalId },
+            data: {
+              status: 'COMPLETED',
+              refundAmount: reservedSnapshot.prevRefundAmount,
+              refundDate: reservedSnapshot.prevRefundDate,
+              refundReason: reservedSnapshot.prevRefundReason,
+            },
+          })
+        } catch (rollbackErr) {
+          logger.error({ err: rollbackErr, paymentId: id }, 'Failed to rollback refund reservation')
+        }
+      }
+
+      const gw = await getGateway(hospitalId)
+      if (!gw) {
+        await rollbackReservation()
+        return NextResponse.json(
+          { error: await translateError('Payment gateway is not configured') },
+          { status: 400 }
+        )
+      }
+      try {
+        const refundResult = await gw.gateway.initiateRefund({
+          paymentId: reservedSnapshot.gatewayPaymentId,
+          amount: normalizedRefundAmount,
+          reason: refundReason || 'Clinic refund',
+        })
+        if (!refundResult.success) {
+          await rollbackReservation()
+          return NextResponse.json(
+            { error: await translateError('Gateway refund failed') },
+            { status: 502 }
+          )
+        }
+      } catch (gatewayErr) {
+        await rollbackReservation()
+        logger.error({ err: gatewayErr }, 'Gateway refund request failed')
+        return NextResponse.json(
+          { error: await translateError('Gateway refund failed') },
+          { status: 502 }
+        )
+      }
+
+      // Step 3: Gateway succeeded — apply invoice ledger adjustment atomically.
+      await prisma.$transaction(
+        async (tx) => {
+          const freshInvoice = await tx.invoice.findUnique({
+            where: { id: reservedSnapshot.invoiceId },
+          })
+          if (!freshInvoice) return
+          const invoicePaidPaise = Math.round(Number(freshInvoice.paidAmount) * 100)
+          const invoiceTotalPaise = Math.round(Number(freshInvoice.totalAmount) * 100)
+          const newPaidPaise = Math.max(0, invoicePaidPaise - refundPaise)
+          const newBalancePaise = Math.max(0, invoiceTotalPaise - newPaidPaise)
+
+          let newStatus = freshInvoice.status
+          if (newPaidPaise <= 0) {
+            newStatus = 'REFUNDED'
+          } else if (newBalancePaise > 0) {
+            newStatus = 'PARTIALLY_PAID'
+          }
+
+          await tx.invoice.update({
+            where: { id: freshInvoice.id },
+            data: {
+              paidAmount: newPaidPaise / 100,
+              balanceAmount: newBalancePaise / 100,
+              status: newStatus,
+            },
+          })
+        },
+        { isolationLevel: 'Serializable' }
+      )
+    }
 
     // Return updated payment with invoice
     const updatedPayment = await prisma.payment.findUnique({
@@ -201,6 +276,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (error?.message === 'ALREADY_REFUNDED') {
       return NextResponse.json(
         { error: await translateError('Payment has already been refunded') },
+        { status: 400 }
+      )
+    }
+    if (error?.message === 'REFUND_EXCEEDS_REMAINING') {
+      return NextResponse.json(
+        { error: await translateError('Refund amount exceeds remaining refundable balance') },
         { status: 400 }
       )
     }

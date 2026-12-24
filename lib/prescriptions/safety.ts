@@ -153,12 +153,22 @@ const ALLERGY_FAMILIES: string[][] = [
   ['tetracycline', 'doxycycline', 'minocycline'],
 ]
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function matchesTerm(haystack: string, term: string): boolean {
+  if (!haystack || !term) return false
+  const re = new RegExp(`(?:^|[^a-z0-9])${escapeRegex(term)}(?:$|[^a-z0-9])`, 'i')
+  return re.test(haystack)
+}
+
 function inSameAllergyFamily(term: string, drugName: string): boolean {
   const family = ALLERGY_FAMILIES.find((group) =>
-    group.some((member) => term.includes(member) || member.includes(term))
+    group.some((member) => matchesTerm(term, member) || matchesTerm(member, term))
   )
   if (!family) return false
-  return family.some((member) => drugName.includes(member))
+  return family.some((member) => matchesTerm(drugName, member))
 }
 
 /** Split free-text allergy notes into searchable terms ("Penicillin, Sulfa"). */
@@ -198,9 +208,9 @@ export function findAllergyConflicts(
 
     for (const term of terms) {
       if (
-        name.includes(term) ||
-        term.includes(name) ||
-        (generic && (generic.includes(term) || inSameAllergyFamily(term, generic))) ||
+        matchesTerm(name, term) ||
+        (name.length >= 3 && matchesTerm(term, name)) ||
+        (generic && (matchesTerm(generic, term) || inSameAllergyFamily(term, generic))) ||
         inSameAllergyFamily(term, name)
       ) {
         conflicts.push({
@@ -213,7 +223,7 @@ export function findAllergyConflicts(
         continue
       }
 
-      if (contraindications && contraindications.includes(term)) {
+      if (contraindications && matchesTerm(contraindications, term)) {
         conflicts.push({
           row: index,
           medication: text(row.medicationName),

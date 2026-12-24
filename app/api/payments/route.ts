@@ -112,7 +112,9 @@ export async function GET(request: NextRequest) {
 
     const [totalReceived, totalRefunded] = await Promise.all([
       prisma.payment.aggregate({
-        where: { ...summaryWhere, status: 'COMPLETED' },
+        // Include REFUNDED rows for gross collected so Net = Received - Refunded
+        // does not double-subtract refunded payments.
+        where: { ...summaryWhere, status: { in: ['COMPLETED', 'REFUNDED'] } },
         _sum: { amount: true },
       }),
       prisma.payment.aggregate({

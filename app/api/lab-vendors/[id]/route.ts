@@ -42,7 +42,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching lab vendor:')
     return NextResponse.json(
-      { error: await translateError('Failed to fetch lab vendor'), details: error.message },
+      { error: await translateError('Failed to fetch lab vendor') },
       { status: 500 }
     )
   }
@@ -143,7 +143,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     logger.error({ err: error }, 'Error updating lab vendor:')
     return NextResponse.json(
-      { error: await translateError('Failed to update lab vendor'), details: error.message },
+      { error: await translateError('Failed to update lab vendor') },
       { status: 500 }
     )
   }
@@ -200,7 +200,7 @@ export async function DELETE(
   } catch (error: any) {
     logger.error({ err: error }, 'Error deleting lab vendor:')
     return NextResponse.json(
-      { error: await translateError('Failed to delete lab vendor'), details: error.message },
+      { error: await translateError('Failed to delete lab vendor') },
       { status: 500 }
     )
   }

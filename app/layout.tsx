@@ -24,45 +24,32 @@ export const metadata: Metadata = {
     template: '%s | AuraSmile OS',
   },
   description:
-    'Enterprise dental clinic and hospital operating system for India. Adult & Pediatric charting, GST billing with UPI QR, visiting specialist payouts, WhatsApp patient care, lab tracking, and inventory.',
+    'Dental clinic software for 1–3 chair clinics in India: queue, FDI dental chart, digital Rx, GST billing, and click-to-WhatsApp recalls.',
   keywords: [
     'dental software India',
     'dental clinic management software',
-    'dental hospital management system',
-    'dental ERP',
+    'AuraSmile OS',
+    'FDI dental chart',
+    'GST dental billing software',
     'dental practice management',
-    'open source dental software',
-    'free dental software India',
-    'dental billing software GST',
-    'patient management system dental',
-    'appointment scheduling dental',
-    'dental clinic software free',
-    'hospital management system India',
-    'HMS India',
-    'dental records software',
-    'AI dental software',
-    'tele-dentistry India',
-    'dental inventory management',
-    'dental insurance claims India',
-    'dental lab management',
-    'multi-branch dental software',
+    'dental appointment scheduling',
   ],
-  authors: [{ name: 'AuraSmileOS' }],
-  creator: 'AuraSmileOS',
+  authors: [{ name: 'AuraSmile OS' }],
+  creator: 'AuraSmile OS',
   manifest: '/manifest.json',
   openGraph: {
     type: 'website',
     locale: 'en_IN',
     title: 'AuraSmile OS — Dental Clinic Software for India',
     description:
-      'Enterprise dental clinic and hospital operating system for India. Adult & Pediatric charting, GST billing with UPI QR, visiting specialist payouts, WhatsApp patient care, lab tracking, and inventory.',
+      'Dental clinic software for 1–3 chair clinics in India: queue, FDI dental chart, digital Rx, GST billing, and click-to-WhatsApp recalls.',
     siteName: 'AuraSmile OS',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'AuraSmile OS — Dental Clinic Software for India',
     description:
-      'Enterprise dental clinic and hospital operating system for India. AI-powered clinical workflows, GST billing, patient portal, tele-dentistry.',
+      'Dental clinic software for 1–3 chair clinics in India: queue, FDI dental chart, digital Rx, GST billing, and click-to-WhatsApp recalls.',
   },
   robots: {
     index: true,
@@ -76,7 +63,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#0F4C81',
+  themeColor: '#0F766E',
   width: 'device-width',
   initialScale: 1,
 }

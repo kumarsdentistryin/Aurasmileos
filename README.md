@@ -12,21 +12,19 @@ Dental clinic management software for small and growing clinics in India — app
 - Prescriptions with a medication catalogue
 - GST-aware invoicing, partial payments and outstanding dues
 - Staff roles, including Doctor, Nurse, Dental Assistant, Hygienist and Receptionist
-- Lab, inventory and sterilization workflows on higher plans
+- Lab, inventory and sterilization workflows included
 - Click-to-WhatsApp from patient, queue, invoice and recall screens (opens the clinic's own WhatsApp; not automated WhatsApp Business API sending)
 - Aura assistant (Beta)
 
-## Pricing (pilot)
+## Pricing
 
-Prices exclude GST.
+Flat per-clinic pricing with **no extra per-chair costs**. We are not currently GST-registered, so no GST is charged on subscriptions.
 
-| Plan    | Monthly |  Annual | Includes                                                                |
-| ------- | ------: | ------: | ----------------------------------------------------------------------- |
-| Starter |    ₹499 |  ₹4,990 | 1 chair, 50 SMS credits/month                                           |
-| Growth  |    ₹999 |  ₹9,990 | Up to 3 chairs, 500 SMS credits/month, lab, inventory and sterilization |
-| Pro     |  ₹1,999 | ₹19,990 | Unlimited chairs (fair use), 2,000 SMS credits/month                    |
+| Plan         | Monthly | Annual | Includes                                                                                |
+| ------------ | ------: | -----: | --------------------------------------------------------------------------------------- |
+| AuraSmile OS |    ₹499 | ₹4,999 | Unlimited chairs (fair use), 50 SMS credits/month, lab, inventory and sterilization    |
 
-Extra chair above the plan limit: ₹199/month + GST. 14-day trial.
+14-day free trial, no card required.
 
 ## Tech stack
 

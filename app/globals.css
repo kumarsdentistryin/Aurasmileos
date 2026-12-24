@@ -307,24 +307,24 @@
     --popover: 0 0% 100%;
     --popover-foreground: 215 28% 9%;
     /* Deep Aegean blue — calm, clinical, and consistent with the brand system */
-    --primary: 208 79% 28%;
+    --primary: 175 77% 26%;
     --primary-foreground: 0 0% 100%;
     --secondary: 210 20% 96%;
     --secondary-foreground: 215 28% 9%;
     --muted: 210 20% 96%;
     --muted-foreground: 215 16% 47%;
-    --accent: 204 60% 94%;
-    --accent-foreground: 208 79% 24%;
+    --accent: 172 45% 94%;
+    --accent-foreground: 175 77% 22%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
     /* 1px slate borders — structural */
     --border: 214 20% 90%;
     --input: 214 20% 90%;
-    --ring: 208 79% 28%;
+    --ring: 175 77% 26%;
     /* Tight radius — professional SaaS, not bubbly */
     --radius: 0.375rem;
     /* Chart colors — muted, clinical palette */
-    --chart-1: 208 79% 28%;
+    --chart-1: 175 77% 26%;
     --chart-2: 160 60% 42%;
     --chart-3: 199 80% 45%;
     --chart-4: 35 90% 52%;

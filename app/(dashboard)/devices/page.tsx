@@ -305,9 +305,9 @@ export default function DevicesPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-2">
-              <Monitor className="h-5 w-5 text-blue-500" />
+              <Monitor className="h-5 w-5 text-primary" />
               <div>
-                <p className="text-2xl font-bold">{summary.total}</p>
+                <p className="text-2xl font-bold tabular-nums">{loading ? '—' : summary.total}</p>
                 <p className="text-xs text-muted-foreground">{t('totalDevices')}</p>
               </div>
             </div>
@@ -316,9 +316,9 @@ export default function DevicesPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-2">
-              <Wifi className="h-5 w-5 text-green-500" />
+              <Wifi className="h-5 w-5 text-green-600" />
               <div>
-                <p className="text-2xl font-bold">{summary.online}</p>
+                <p className="text-2xl font-bold tabular-nums">{loading ? '—' : summary.online}</p>
                 <p className="text-xs text-muted-foreground">{t('online')}</p>
               </div>
             </div>
@@ -329,7 +329,7 @@ export default function DevicesPage() {
             <div className="flex items-center gap-2">
               <WifiOff className="h-5 w-5 text-muted-foreground" />
               <div>
-                <p className="text-2xl font-bold">{summary.offline}</p>
+                <p className="text-2xl font-bold tabular-nums">{loading ? '—' : summary.offline}</p>
                 <p className="text-xs text-muted-foreground">{t('offline')}</p>
               </div>
             </div>
@@ -338,9 +338,9 @@ export default function DevicesPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-red-500" />
+              <AlertTriangle className="h-5 w-5 text-red-600" />
               <div>
-                <p className="text-2xl font-bold">{summary.error}</p>
+                <p className="text-2xl font-bold tabular-nums">{loading ? '—' : summary.error}</p>
                 <p className="text-xs text-muted-foreground">{t('errors')}</p>
               </div>
             </div>
@@ -349,9 +349,9 @@ export default function DevicesPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-2">
-              <Wrench className="h-5 w-5 text-amber-500" />
+              <Wrench className="h-5 w-5 text-amber-600" />
               <div>
-                <p className="text-2xl font-bold">{summary.maintenance}</p>
+                <p className="text-2xl font-bold tabular-nums">{loading ? '—' : summary.maintenance}</p>
                 <p className="text-xs text-muted-foreground">{t('maintenance')}</p>
               </div>
             </div>
@@ -399,7 +399,17 @@ export default function DevicesPage() {
           {loading ? (
             <p className="text-center py-8 text-muted-foreground">{t('loadingDevices')}</p>
           ) : devices.length === 0 ? (
-            <p className="text-center py-8 text-muted-foreground">{t('noDevices')}</p>
+            <div className="flex flex-col items-center justify-center py-10 text-center">
+              <Cpu className="h-8 w-8 text-muted-foreground mb-3" />
+              <p className="text-sm font-medium">{t('noDevices')}</p>
+              <p className="text-xs text-muted-foreground mt-1 max-w-sm">
+                Register dental chairs, autoclaves, or sensors to monitor live status and maintenance.
+              </p>
+              <Button className="mt-4" size="sm" onClick={() => setDialogOpen(true)}>
+                <Plus className="h-4 w-4 mr-1.5" />
+                {t('registerDevice')}
+              </Button>
+            </div>
           ) : (
             <Table>
               <TableHeader>
@@ -466,13 +476,19 @@ export default function DevicesPage() {
                         {lastLog ? (
                           <div className="text-xs">
                             <div className="flex items-center gap-1">
-                              <Activity className="h-3 w-3 text-blue-500" />
+                              <Activity className="h-3 w-3 text-primary" />
                               <span className="text-muted-foreground">
-                                {lastLog.eventType || 'READING'}
+                                {(lastLog.eventType || 'Reading')
+                                  .toLowerCase()
+                                  .replace(/_/g, ' ')
+                                  .replace(/^\w/, (c) => c.toUpperCase())}
                               </span>
                             </div>
-                            <p className="text-muted-foreground truncate max-w-37.5">
-                              {JSON.stringify(lastLog.data).slice(0, 50)}...
+                            <p className="text-muted-foreground truncate max-w-44">
+                              {Object.entries(lastLog.data || {})
+                                .slice(0, 2)
+                                .map(([k, v]) => `${k}: ${String(v)}`)
+                                .join(' · ') || '—'}
                             </p>
                           </div>
                         ) : (
@@ -483,7 +499,8 @@ export default function DevicesPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-red-500"
+                          aria-label={`Delete ${device.name}`}
+                          className="h-8 w-8 text-red-600"
                           onClick={() => handleDelete(device.id)}
                         >
                           <Trash2 className="h-4 w-4" />

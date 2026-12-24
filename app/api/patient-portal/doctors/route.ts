@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
       where: {
         hospitalId: patient!.hospitalId,
         isActive: true,
-        user: { role: 'DOCTOR' },
+        user: { role: { in: ['DOCTOR', 'ADMIN'] }, isActive: true },
       },
       select: {
         id: true,

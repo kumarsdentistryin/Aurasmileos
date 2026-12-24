@@ -215,25 +215,58 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (!items || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
         { error: await translateError('At least one item is required') },
         { status: 400 }
       )
     }
 
-    if (Number(discountValue) < 0) {
+    const numericDiscount = Number(discountValue)
+    const numericCgstRate = Number(cgstRate)
+    const numericSgstRate = Number(sgstRate)
+
+    if (!Number.isFinite(numericDiscount) || numericDiscount < 0) {
       return NextResponse.json(
         { error: await translateError('Discount cannot be negative') },
         { status: 400 }
       )
     }
 
-    if (discountType === 'PERCENTAGE' && Number(discountValue) > 100) {
+    if (
+      !Number.isFinite(numericCgstRate) ||
+      !Number.isFinite(numericSgstRate) ||
+      numericCgstRate < 0 ||
+      numericSgstRate < 0 ||
+      numericCgstRate > 100 ||
+      numericSgstRate > 100
+    ) {
+      return NextResponse.json(
+        { error: await translateError('Tax rates must be between 0 and 100') },
+        { status: 400 }
+      )
+    }
+
+    if (discountType === 'PERCENTAGE' && numericDiscount > 100) {
       return NextResponse.json(
         { error: await translateError('Percentage discount cannot exceed 100%') },
         { status: 400 }
       )
+    }
+
+    for (const item of items) {
+      const qty = Number(item?.quantity)
+      const price = Number(item?.unitPrice)
+      if (!item?.description || !String(item.description).trim() || !Number.isFinite(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
+        return NextResponse.json(
+          {
+            error: await translateError(
+              'Invalid item data. Description, quantity (>0), and unit price (>=0) are required'
+            ),
+          },
+          { status: 400 }
+        )
+      }
     }
 
     const rawSubtotalPaise = items.reduce(
@@ -241,24 +274,11 @@ export async function POST(request: NextRequest) {
         sum + Math.round(Number(item.quantity) * Math.round(Number(item.unitPrice) * 100)),
       0
     )
-    if (discountType === 'FIXED' && Math.round(Number(discountValue) * 100) > rawSubtotalPaise) {
+    if (discountType === 'FIXED' && Math.round(numericDiscount * 100) > rawSubtotalPaise) {
       return NextResponse.json(
         { error: await translateError('Discount cannot exceed invoice subtotal') },
         { status: 400 }
       )
-    }
-
-    for (const item of items) {
-      if (Number(item.quantity) <= 0 || Number(item.unitPrice) < 0) {
-        return NextResponse.json(
-          {
-            error: await translateError(
-              'Invoice item quantity and unit price must be valid positive numbers'
-            ),
-          },
-          { status: 400 }
-        )
-      }
     }
 
     // Check if patient exists
@@ -272,6 +292,28 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Verify every treatmentId belongs to this clinic so invoices cannot link cross-tenant records.
+    const rawTreatmentIds: unknown[] = items.map((item: any) => item.treatmentId)
+    const itemTreatmentIds = Array.from(
+      new Set(
+        rawTreatmentIds.filter(
+          (value): value is string => typeof value === 'string' && value.length > 0
+        )
+      )
+    )
+    if (itemTreatmentIds.length > 0) {
+      const owned = await prisma.treatment.findMany({
+        where: { id: { in: itemTreatmentIds }, hospitalId },
+        select: { id: true },
+      })
+      if (owned.length !== itemTreatmentIds.length) {
+        return NextResponse.json(
+          { error: await translateError('Treatment not found for this clinic') },
+          { status: 400 }
+        )
+      }
+    }
+
     // Tax provider is driven by the clinic's country; place-of-supply (the
     // patient's region vs the clinic's) decides India's intra/inter-state split.
     const hospital = await prisma.hospital.findUnique({
@@ -279,30 +321,17 @@ export async function POST(request: NextRequest) {
       select: { country: true, state: true },
     })
 
-    // Validate items
-    for (const item of items) {
-      if (!item.description || item.quantity <= 0 || item.unitPrice < 0) {
-        return NextResponse.json(
-          {
-            error:
-              'Invalid item data. Description, quantity (>0), and unit price (>=0) are required',
-          },
-          { status: 400 }
-        )
-      }
-    }
-
     // Calculate totals
     const calculatedTotals = calculateInvoiceTotals(
       items.map((item: any) => ({
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
+        quantity: Number(item.quantity),
+        unitPrice: Number(item.unitPrice),
         taxable: item.taxable !== false,
       })),
       discountType as DiscountType,
-      discountValue,
-      cgstRate,
-      sgstRate,
+      numericDiscount,
+      numericCgstRate,
+      numericSgstRate,
       {
         country: hospital?.country,
         placeOfSupply: patient.state ?? hospital?.state ?? undefined,
@@ -311,7 +340,7 @@ export async function POST(request: NextRequest) {
     )
 
     // Generate invoice number
-    const invoiceNo = await generateInvoiceNo(prisma)
+    const invoiceNo = await generateInvoiceNo(prisma, 'INV', hospitalId)
 
     // Calculate due date
     const invoiceDate = new Date()
@@ -332,12 +361,12 @@ export async function POST(request: NextRequest) {
         dueDate: calculatedDueDate,
         subtotal: calculatedTotals.subtotal,
         discountType: discountType as DiscountType,
-        discountValue,
+        discountValue: numericDiscount,
         discountAmount: calculatedTotals.discountAmount,
         taxableAmount: calculatedTotals.taxableAmount,
-        cgstRate,
+        cgstRate: numericCgstRate,
         cgstAmount: calculatedTotals.cgstAmount,
-        sgstRate,
+        sgstRate: numericSgstRate,
         sgstAmount: calculatedTotals.sgstAmount,
         taxComponents: calculatedTotals.taxComponents as unknown as Prisma.InputJsonValue,
         taxAmount: calculatedTotals.taxAmount,
@@ -348,15 +377,19 @@ export async function POST(request: NextRequest) {
         notes,
         termsAndConditions,
         items: {
-          create: items.map((item: any) => ({
-            treatmentId: item.treatmentId || null,
-            description: item.description,
-            quantity: item.quantity,
-            unitPrice: item.unitPrice,
-            amount: item.quantity * item.unitPrice,
-            taxable: item.taxable !== false,
-            sacCode: item.sacCode || null,
-          })),
+          create: items.map((item: any) => {
+            const qty = Number(item.quantity)
+            const unitPricePaise = Math.round(Number(item.unitPrice) * 100)
+            return {
+              treatmentId: item.treatmentId || null,
+              description: String(item.description).trim(),
+              quantity: qty,
+              unitPrice: unitPricePaise / 100,
+              amount: Math.round(qty * unitPricePaise) / 100,
+              taxable: item.taxable !== false,
+              sacCode: item.sacCode || null,
+            }
+          }),
         },
       },
       include: {

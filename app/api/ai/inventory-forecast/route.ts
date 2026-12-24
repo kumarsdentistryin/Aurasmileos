@@ -175,7 +175,7 @@ suggestedOrderQty covers 60 days. Return ONLY valid JSON, no markdown.`,
   } catch (error: any) {
     logger.error({ err: error }, 'Inventory forecast error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to generate forecast') },
+      { error: await translateError('Failed to generate forecast') },
       { status: error.message?.includes('Unauthorized') ? 401 : 500 }
     )
   }

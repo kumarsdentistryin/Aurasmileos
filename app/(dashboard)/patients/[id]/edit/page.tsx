@@ -153,23 +153,24 @@ export default function EditPatientPage() {
         firstName: form.firstName,
         lastName: form.lastName,
         phone: form.phone,
+        dateOfBirth: form.dateOfBirth || null,
+        gender: form.gender || null,
+        bloodGroup: form.bloodGroup || null,
+        alternatePhone: form.alternatePhone || null,
+        email: form.email || null,
+        address: form.address || null,
+        city: form.city || null,
+        state: form.state || null,
+        pincode: form.pincode || null,
+        aadharNumber: form.aadharNumber || null,
+        occupation: form.occupation || null,
+        emergencyContactName: form.emergencyContactName || null,
+        emergencyContactPhone: form.emergencyContactPhone || null,
+        emergencyContactRelation: form.emergencyContactRelation || null,
       }
-
-      if (form.dateOfBirth) payload.dateOfBirth = form.dateOfBirth
-      if (form.age) payload.age = parseInt(form.age)
-      if (form.gender) payload.gender = form.gender
-      if (form.bloodGroup) payload.bloodGroup = form.bloodGroup
-      if (form.alternatePhone) payload.alternatePhone = form.alternatePhone
-      if (form.email) payload.email = form.email
-      if (form.address) payload.address = form.address
-      if (form.city) payload.city = form.city
-      if (form.state) payload.state = form.state
-      if (form.pincode) payload.pincode = form.pincode
-      if (form.occupation) payload.occupation = form.occupation
-      if (form.emergencyContactName) payload.emergencyContactName = form.emergencyContactName
-      if (form.emergencyContactPhone) payload.emergencyContactPhone = form.emergencyContactPhone
-      if (form.emergencyContactRelation)
-        payload.emergencyContactRelation = form.emergencyContactRelation
+      if (form.age !== '' && Number.isFinite(parseInt(form.age))) {
+        payload.age = parseInt(form.age)
+      }
 
       payload.medicalHistory = medicalHistory
 

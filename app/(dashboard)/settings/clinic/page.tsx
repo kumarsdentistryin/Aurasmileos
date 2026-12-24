@@ -86,10 +86,12 @@ function parseSchedule(raw: string | null | undefined): WeekSchedule {
 }
 
 function serializeSchedule(schedule: WeekSchedule): string {
-  const obj: Record<string, { open: string | null; close: string | null }> = {}
+  const obj: Record<string, { open: string | null; close: string | null; closed: boolean; isOpen: boolean }> = {}
   for (const day of DAYS) {
     const d = schedule[day]
-    obj[day] = d.closed ? { open: null, close: null } : { open: d.open, close: d.close }
+    obj[day] = d.closed
+      ? { open: null, close: null, closed: true, isOpen: false }
+      : { open: d.open, close: d.close, closed: false, isOpen: true }
   }
   return JSON.stringify(obj)
 }
@@ -327,7 +329,7 @@ export default function ClinicSettingsPage() {
                 />
               ) : (
                 <div className="flex h-20 w-20 items-center justify-center rounded-lg bg-primary text-primary-foreground text-2xl font-bold border">
-                  {formData.name?.charAt(0) || 'D'}
+                  {formData.name?.charAt(0) || 'A'}
                 </div>
               )}
 

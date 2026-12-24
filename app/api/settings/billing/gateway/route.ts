@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
-import { encrypt, decrypt } from '@/lib/encryption'
 import { decryptSecret, maskSecret, secretForWrite } from '@/lib/settings/secrets'
 import { translateError } from '@/lib/i18n/api-messages'
 
@@ -25,21 +24,22 @@ export async function GET() {
     return NextResponse.json({ config: null })
   }
 
-  // Mask secrets — only show last 4 chars
-  const mask = (val: string | null) => (val ? `****${val.slice(-4)}` : null)
-
   return NextResponse.json({
     config: {
       provider: config.provider,
       isEnabled: config.isEnabled,
       isLiveMode: config.isLiveMode,
       razorpayKeyId: config.razorpayKeyId,
-      razorpayKeySecret: config.razorpayKeySecret ? mask(decrypt(config.razorpayKeySecret)) : null,
+      razorpayKeySecret: config.razorpayKeySecret
+        ? maskSecret(decryptSecret(config.razorpayKeySecret))
+        : null,
       phonepeMerchantId: config.phonepeMerchantId,
-      phonepeSaltKey: config.phonepeSaltKey ? mask(decrypt(config.phonepeSaltKey)) : null,
+      phonepeSaltKey: config.phonepeSaltKey ? maskSecret(decryptSecret(config.phonepeSaltKey)) : null,
       phonepeSaltIndex: config.phonepeSaltIndex,
       paytmMid: config.paytmMid,
-      paytmMerchantKey: config.paytmMerchantKey ? mask(decrypt(config.paytmMerchantKey)) : null,
+      paytmMerchantKey: config.paytmMerchantKey
+        ? maskSecret(decryptSecret(config.paytmMerchantKey))
+        : null,
       paytmWebsite: config.paytmWebsite,
       // Encrypted at rest, masked on read like the other secrets.
       webhookSecret: config.webhookSecret ? maskSecret(decryptSecret(config.webhookSecret)) : null,
@@ -98,12 +98,10 @@ export async function PUT(req: NextRequest) {
   // Razorpay fields
   if (provider === 'RAZORPAY') {
     data.razorpayKeyId = razorpayKeyId || null
-    // Only encrypt if it's a new value (not masked)
-    if (razorpayKeySecret && !razorpayKeySecret.startsWith('****')) {
-      data.razorpayKeySecret = encrypt(razorpayKeySecret)
-    } else if (existing?.provider === 'RAZORPAY') {
-      data.razorpayKeySecret = existing.razorpayKeySecret
-    }
+    data.razorpayKeySecret = secretForWrite(
+      razorpayKeySecret,
+      existing?.provider === 'RAZORPAY' ? existing.razorpayKeySecret : null
+    )
     // Clear other provider fields
     data.phonepeMerchantId = null
     data.phonepeSaltKey = null
@@ -116,11 +114,10 @@ export async function PUT(req: NextRequest) {
   // PhonePe fields
   if (provider === 'PHONEPE') {
     data.phonepeMerchantId = phonepeMerchantId || null
-    if (phonepeSaltKey && !phonepeSaltKey.startsWith('****')) {
-      data.phonepeSaltKey = encrypt(phonepeSaltKey)
-    } else if (existing?.provider === 'PHONEPE') {
-      data.phonepeSaltKey = existing.phonepeSaltKey
-    }
+    data.phonepeSaltKey = secretForWrite(
+      phonepeSaltKey,
+      existing?.provider === 'PHONEPE' ? existing.phonepeSaltKey : null
+    )
     data.phonepeSaltIndex = phonepeSaltIndex || null
     // Clear other provider fields
     data.razorpayKeyId = null
@@ -133,11 +130,10 @@ export async function PUT(req: NextRequest) {
   // Paytm fields
   if (provider === 'PAYTM') {
     data.paytmMid = paytmMid || null
-    if (paytmMerchantKey && !paytmMerchantKey.startsWith('****')) {
-      data.paytmMerchantKey = encrypt(paytmMerchantKey)
-    } else if (existing?.provider === 'PAYTM') {
-      data.paytmMerchantKey = existing.paytmMerchantKey
-    }
+    data.paytmMerchantKey = secretForWrite(
+      paytmMerchantKey,
+      existing?.provider === 'PAYTM' ? existing.paytmMerchantKey : null
+    )
     data.paytmWebsite = paytmWebsite || null
     // Clear other provider fields
     data.razorpayKeyId = null

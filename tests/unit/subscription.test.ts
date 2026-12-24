@@ -41,32 +41,32 @@ describe('Subscription & Webhook Safety', () => {
     expect(verifyRazorpayWebhookSignature(body, validSig, undefined)).toBe(false)
   })
 
-  it('applies subscription.activated idempotently and handles payment.failed dunning', async () => {
+  it('applies subscription.activated idempotently on the single unlimited-chair plan and handles payment.failed dunning', async () => {
     const first = await applySubscriptionWebhookEvent({
       hospitalId: 'hosp_1',
       eventId: 'evt_1',
       event: 'subscription.activated',
-      plan: 'GROWTH',
+      plan: 'STARTER',
       billingCycle: 'ANNUAL',
       paymentId: 'pay_1',
-      amountPaise: 999000,
+      amountPaise: 499900,
     })
 
     expect(first.applied).toBe(true)
     expect(first.duplicate).toBe(false)
-    expect(first.state.plan).toBe('GROWTH')
-    expect(first.state.chairsLimit).toBe(3)
+    expect(first.state.plan).toBe('STARTER')
+    expect(first.state.chairsLimit).toBe(-1)
     expect(first.state.status).toBe('ACTIVE')
 
     const dup = await applySubscriptionWebhookEvent({
       hospitalId: 'hosp_1',
       eventId: 'evt_1',
       event: 'subscription.activated',
-      plan: 'PRO',
+      plan: 'STARTER',
     })
     expect(dup.applied).toBe(false)
     expect(dup.duplicate).toBe(true)
-    expect(dup.state.plan).toBe('GROWTH')
+    expect(dup.state.plan).toBe('STARTER')
 
     const failed = await applySubscriptionWebhookEvent({
       hospitalId: 'hosp_1',

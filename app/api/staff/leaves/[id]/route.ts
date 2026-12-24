@@ -85,7 +85,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       )
     }
 
-    // Only admin can approve/reject, staff can only cancel their own
+    // Only admin can approve/reject; staff can only cancel their own leave.
     if (status === 'APPROVED' || status === 'REJECTED') {
       if (session.user.role !== 'ADMIN') {
         return NextResponse.json(
@@ -93,6 +93,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           { status: 403 }
         )
       }
+    } else if (session.user.role !== 'ADMIN' && session.user.staffId !== existingLeave.staffId) {
+      return NextResponse.json(
+        { error: await translateError('You can only update your own leave requests') },
+        { status: 403 }
+      )
     }
 
     const updateData: any = {}
@@ -171,8 +176,8 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { error, hospitalId } = await requireAuthAndRole()
-  if (error || !hospitalId) {
+  const { error, hospitalId, user } = await requireAuthAndRole()
+  if (error || !hospitalId || !user) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
     )
@@ -192,6 +197,13 @@ export async function DELETE(
       return NextResponse.json(
         { error: await translateError('Leave request not found') },
         { status: 404 }
+      )
+    }
+
+    if (user.role !== 'ADMIN' && user.staffId !== leave.staffId) {
+      return NextResponse.json(
+        { error: await translateError('You can only delete your own leave requests') },
+        { status: 403 }
       )
     }
 

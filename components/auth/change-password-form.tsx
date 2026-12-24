@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { PasswordRules } from '@/components/auth/password-rules'
 import { authClient } from '@/lib/auth-client'
@@ -74,9 +75,8 @@ export function ChangePasswordForm({
     <form onSubmit={submit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="current-password">{t('currentPassword')}</Label>
-        <Input
+        <PasswordInput
           id="current-password"
-          type="password"
           autoComplete="current-password"
           value={current}
           onChange={(e) => setCurrent(e.target.value)}
@@ -86,9 +86,8 @@ export function ChangePasswordForm({
       </div>
       <div className="space-y-2">
         <Label htmlFor="new-password">{t('newPassword')}</Label>
-        <Input
+        <PasswordInput
           id="new-password"
-          type="password"
           autoComplete="new-password"
           value={next}
           onChange={(e) => setNext(e.target.value)}
@@ -100,9 +99,8 @@ export function ChangePasswordForm({
       <PasswordRules id="new-password-rules" policy={policy} password={next} />
       <div className="space-y-2">
         <Label htmlFor="confirm-password">{t('confirmPassword')}</Label>
-        <Input
+        <PasswordInput
           id="confirm-password"
-          type="password"
           autoComplete="new-password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}

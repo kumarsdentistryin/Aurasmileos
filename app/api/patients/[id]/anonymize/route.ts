@@ -25,15 +25,16 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   }
 
   const patient = await prisma.patient.update({
-    where: { id },
+    where: { id: existing.id },
     data: {
       firstName: 'Erased',
       lastName: 'Patient',
-      phone: `erased-${id.slice(0, 12)}`,
+      phone: `erased-${existing.id.slice(0, 12)}`,
       alternatePhone: null,
       email: null,
       address: null,
       city: null,
+      state: null,
       pincode: null,
       aadharNumber: null,
       occupation: null,
@@ -42,7 +43,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       emergencyContactPhone: null,
       emergencyContactRelation: null,
       dateOfBirth: null,
+      age: null,
       aiSummary: Prisma.DbNull,
+      aiSummaryAt: null,
       isActive: false,
     },
   })

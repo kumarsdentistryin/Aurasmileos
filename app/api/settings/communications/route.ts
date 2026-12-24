@@ -145,10 +145,15 @@ export async function POST(request: NextRequest) {
     // Secrets are encrypted at rest. A masked value from GET means "unchanged",
     // and an empty value also keeps the stored one (the form shows the mask).
     let secret: string | null = null
+    let smsAuthKey: string | null = null
     if (type === 'sms') {
       const existing = await storedSecret(hospitalId, 'sms.apiKey', 'sms_settings', 'apiKey')
       secret = secretForWrite(settings.apiKey, existing)
       settings.apiKey = secret ?? ''
+
+      const existingAuth = await storedSecret(hospitalId, 'sms.authKey', 'sms_settings', 'authKey')
+      smsAuthKey = secretForWrite(settings.authKey, existingAuth)
+      settings.authKey = smsAuthKey ?? ''
     } else if (type === 'email') {
       const existing = await storedSecret(
         hospitalId,
@@ -188,6 +193,7 @@ export async function POST(request: NextRequest) {
       settingsArray.push(
         { key: 'sms.gateway', value: settings.gateway || '', category: 'sms' },
         { key: 'sms.apiKey', value: secret ?? '', category: 'sms' },
+        { key: 'sms.authKey', value: smsAuthKey ?? '', category: 'sms' },
         { key: 'sms.senderId', value: settings.senderId || '', category: 'sms' },
         { key: 'sms.route', value: settings.route || '4', category: 'sms' },
         { key: 'sms.enabled', value: String(settings.enabled ?? true), category: 'sms' }

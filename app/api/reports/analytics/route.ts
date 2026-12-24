@@ -74,7 +74,6 @@ async function getPatientAnalytics(dateFrom: Date, dateTo: Date, hospitalId: str
       referredBy: true,
       createdAt: true,
     },
-    take: 100,
   })
 
   // Get patients with repeat appointments
@@ -103,7 +102,6 @@ async function getPatientAnalytics(dateFrom: Date, dateTo: Date, hospitalId: str
         },
       },
     },
-    take: 100,
   })
 
   const returningPatients = patientsWithMultipleAppointments.filter(
@@ -191,7 +189,6 @@ async function getClinicalAnalytics(dateFrom: Date, dateTo: Date, hospitalId: st
       prisma.treatment.findMany({
         where: treatmentWhere,
         include: { procedure: true },
-        take: 100,
       }),
     ])
   const completionRate = totalTreatments > 0 ? (completedTreatments / totalTreatments) * 100 : 0
@@ -283,7 +280,6 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
     prisma.invoice.findMany({
       where: invoiceWhere,
       include: { payments: true },
-      take: 100,
     }),
     prisma.stockTransaction.aggregate({
       where: {
@@ -299,7 +295,6 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
         type: 'PURCHASE',
         createdAt: { gte: dateFrom, lte: dateTo },
       },
-      take: 100,
     }),
   ])
 
@@ -358,7 +353,6 @@ async function getFinancialAnalytics(dateFrom: Date, dateTo: Date, hospitalId: s
       },
       status: 'COMPLETED',
     },
-    take: 100,
   })
 
   const methodCounts = payments.reduce(
@@ -410,7 +404,6 @@ async function getOperationalAnalytics(dateFrom: Date, dateTo: Date, hospitalId:
     prisma.appointment.findMany({
       where: appointmentWhere,
       include: { doctor: { include: { user: true } } },
-      take: 100,
     }),
   ])
   const noShowRate = totalAppointments > 0 ? (noShowCount / totalAppointments) * 100 : 0
@@ -434,7 +427,7 @@ async function getOperationalAnalytics(dateFrom: Date, dateTo: Date, hospitalId:
       staffMap.set(staffId, {
         staffId,
         name: `${appointment.doctor.firstName} ${appointment.doctor.lastName}`,
-        role: appointment.doctor.user.role,
+        role: appointment.doctor.user?.role ?? 'DOCTOR',
         appointmentsHandled: 0,
         treatmentsCompleted: 0,
         revenue: 0,
@@ -453,7 +446,6 @@ async function getOperationalAnalytics(dateFrom: Date, dateTo: Date, hospitalId:
         lte: dateTo,
       },
     },
-    take: 100,
   })
 
   treatments.forEach((t) => {
@@ -477,7 +469,6 @@ async function getOperationalAnalytics(dateFrom: Date, dateTo: Date, hospitalId:
         lte: dateTo,
       },
     },
-    take: 100,
   })
 
   const totalStockUsed = stockTransactions
@@ -522,7 +513,7 @@ async function getOperationalAnalytics(dateFrom: Date, dateTo: Date, hospitalId:
 }
 
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'ACCOUNTANT', 'DOCTOR'])
 
   if (error || !hospitalId) {
     return (

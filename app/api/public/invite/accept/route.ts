@@ -4,6 +4,7 @@ import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { StaffInviteStatus, Role } from '@/lib/generated/prisma/enums'
+import { checkStaffLimit } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { syncCredentialAccount } from '@/lib/auth-credentials'
 import {
@@ -90,9 +91,24 @@ export async function POST(request: Request) {
       )
     }
 
+    // Re-check clinic staff limit at acceptance time so concurrent pending invites cannot exceed plan limits.
+    const staffLimit = await checkStaffLimit(invite.hospitalId)
+    if (!staffLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: await translateError(
+            'Your clinic has reached its staff limit. Please ask the administrator to upgrade or free a seat.'
+          ),
+        },
+        { status: 403 }
+      )
+    }
+
+    const normalizedEmail = invite.email.trim().toLowerCase()
+
     // Check if email already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email: invite.email },
+      where: { email: normalizedEmail },
     })
 
     if (existingUser) {
@@ -118,19 +134,34 @@ export async function POST(request: Request) {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10)
 
-    // Generate employee ID
-    const staffCount = await prisma.staff.count({
-      where: { hospitalId: invite.hospitalId },
-    })
-    const employeeId = `EMP${String(staffCount + 1).padStart(3, '0')}`
-
-    // Create user and staff in a transaction
+    // Create user, staff, and atomically claim the invite in a transaction
     await prisma.$transaction(async (tx) => {
+      // Atomically claim the invite so concurrent requests cannot redeem it twice.
+      const claimed = await tx.staffInvite.updateMany({
+        where: { id: invite.id, status: StaffInviteStatus.PENDING },
+        data: { status: StaffInviteStatus.ACCEPTED, acceptedAt: new Date() },
+      })
+      if (claimed.count !== 1) {
+        throw new Error('INVITE_ALREADY_USED')
+      }
+
+      // Generate collision-safe employee ID from existing records (handles deletions & races)
+      const existingStaff = await tx.staff.findMany({
+        where: { hospitalId: invite.hospitalId },
+        select: { employeeId: true },
+      })
+      let maxEmpNum = 0
+      for (const s of existingStaff) {
+        const match = /^EMP(\d+)$/.exec(s.employeeId)
+        if (match) maxEmpNum = Math.max(maxEmpNum, parseInt(match[1], 10))
+      }
+      const employeeId = `EMP${String(maxEmpNum + 1).padStart(3, '0')}`
+
       // Create the user
       const user = await tx.user.create({
         data: {
-          email: invite.email,
-          name: invite.name ?? invite.email.split('@')[0],
+          email: normalizedEmail,
+          name: invite.name ?? normalizedEmail.split('@')[0],
           password: hashedPassword,
           phone,
           role: invite.role as Role,
@@ -140,9 +171,9 @@ export async function POST(request: Request) {
           staff: {
             create: {
               employeeId,
-              firstName: (invite.name ?? invite.email.split('@')[0]).split(' ')[0],
+              firstName: (invite.name ?? normalizedEmail.split('@')[0]).split(' ')[0],
               lastName: (invite.name ?? '').split(' ').slice(1).join(' ') || '',
-              email: invite.email,
+              email: normalizedEmail,
               phone,
               hospitalId: invite.hospitalId,
             },
@@ -150,12 +181,6 @@ export async function POST(request: Request) {
         },
       })
       await syncCredentialAccount(tx, user.id, hashedPassword)
-
-      // Mark invite as accepted
-      await tx.staffInvite.update({
-        where: { id: invite.id },
-        data: { status: StaffInviteStatus.ACCEPTED },
-      })
 
       return user
     })
@@ -165,7 +190,13 @@ export async function POST(request: Request) {
       message: 'Account created successfully. You can now log in.',
       hospitalName: invite.hospital.name,
     })
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.message === 'INVITE_ALREADY_USED') {
+      return NextResponse.json(
+        { error: await translateError('This invite has already been used or cancelled') },
+        { status: 400 }
+      )
+    }
     logger.error({ err: error }, 'Accept invite error:')
     return NextResponse.json(
       { error: await translateError('An error occurred. Please try again.') },

@@ -7,11 +7,18 @@ import { translateError } from '@/lib/i18n/api-messages'
 import {
   JSON_SECRET_FIELDS,
   decryptSecret,
-  encryptSecret,
-  isMaskedValue,
   isSecretSettingKey,
   maskSecret,
+  secretForWrite,
 } from '@/lib/settings/secrets'
+
+function isServerControlledSetting(key: string, category?: string): boolean {
+  return (
+    category === 'subscription' ||
+    key.startsWith('subscription.') ||
+    key === 'state' && category === 'subscription'
+  )
+}
 
 const updateSettingSchema = z.object({
   key: z.string(),
@@ -46,15 +53,29 @@ function redactSetting(setting: SettingRow, isAdmin: boolean): SettingRow {
   return { ...setting, value: maskSecret(decryptSecret(setting.value)) ?? '' }
 }
 
-// Store a secret encrypted unless the client sent back our mask.
-function valueForWrite(key: string, value: string): string {
-  if (!isSecretSettingKey(key) || isMaskedValue(value)) return value
-  return encryptSecret(value)
+// Store a secret encrypted and preserve existing secret if client sent mask or empty.
+function valueForWrite(key: string, value: string, existingValue?: string | null): string {
+  if (!isSecretSettingKey(key)) return value
+  const nested = JSON_SECRET_FIELDS[key]
+  if (nested) {
+    try {
+      const incoming = JSON.parse(value)
+      const existing = existingValue ? JSON.parse(existingValue) : {}
+      for (const field of nested) {
+        const nextVal = secretForWrite(incoming?.[field], existing?.[field])
+        if (nextVal !== null) incoming[field] = nextVal
+      }
+      return JSON.stringify(incoming)
+    } catch {
+      return existingValue ?? value
+    }
+  }
+  return secretForWrite(value, existingValue) ?? ''
 }
 
-// GET /api/settings - Get all settings or by category
+// GET /api/settings - Get all settings or by category (ADMIN only)
 export async function GET(req: NextRequest) {
-  const { error, hospitalId, user } = await requireAuthAndRole()
+  const { error, hospitalId, user } = await requireAuthAndRole(['ADMIN'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -96,7 +117,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Get settings error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to get settings') },
+      { error: await translateError('Failed to get settings') },
       { status: 500 }
     )
   }
@@ -115,18 +136,31 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const data = updateSettingSchema.parse(body)
 
+    if (isServerControlledSetting(data.key, data.category)) {
+      return NextResponse.json(
+        { error: await translateError('Subscription settings are managed by billing and cannot be edited directly') },
+        { status: 403 }
+      )
+    }
+
+    const existing = await prisma.setting.findUnique({
+      where: { hospitalId_key: { key: data.key, hospitalId } },
+      select: { value: true },
+    })
+    const safeValue = valueForWrite(data.key, data.value, existing?.value)
+
     // Upsert setting
     const setting = await prisma.setting.upsert({
       where: { hospitalId_key: { key: data.key, hospitalId } },
       create: {
         key: data.key,
-        value: valueForWrite(data.key, data.value),
+        value: safeValue,
         category: data.category || 'general',
         description: data.description,
         hospitalId,
       },
       update: {
-        value: valueForWrite(data.key, data.value),
+        value: safeValue,
         category: data.category,
         description: data.description,
       },
@@ -134,12 +168,15 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: setting,
+      data: redactSetting(setting as SettingRow, true),
     })
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: await translateError('Invalid request body') }, { status: 400 })
+    }
     logger.error({ err: error }, 'Update setting error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to update setting') },
+      { error: await translateError('Failed to update setting') },
       { status: 500 }
     )
   }
@@ -165,36 +202,54 @@ export async function PUT(req: NextRequest) {
       )
     }
 
+    const parsedSettings = z.array(updateSettingSchema).parse(settings)
+    if (parsedSettings.some((s) => isServerControlledSetting(s.key, s.category))) {
+      return NextResponse.json(
+        { error: await translateError('Subscription settings are managed by billing and cannot be edited directly') },
+        { status: 403 }
+      )
+    }
+
+    const existingRows = await prisma.setting.findMany({
+      where: { hospitalId, key: { in: parsedSettings.map((s) => s.key) } },
+      select: { key: true, value: true },
+    })
+    const existingByKey = new Map(existingRows.map((r) => [r.key, r.value]))
+
     // Bulk upsert
     const results = await Promise.all(
-      settings.map((setting: any) =>
-        prisma.setting.upsert({
+      parsedSettings.map((setting) => {
+        const safeValue = valueForWrite(setting.key, setting.value, existingByKey.get(setting.key))
+        return prisma.setting.upsert({
           where: { hospitalId_key: { key: setting.key, hospitalId } },
           create: {
             key: setting.key,
-            value: valueForWrite(setting.key, setting.value),
+            value: safeValue,
             category: setting.category || 'general',
             description: setting.description,
             hospitalId,
           },
           update: {
-            value: valueForWrite(setting.key, setting.value),
+            value: safeValue,
             category: setting.category,
             description: setting.description,
           },
         })
-      )
+      })
     )
 
     return NextResponse.json({
       success: true,
-      data: results,
+      data: results.map((r) => redactSetting(r as SettingRow, true)),
       count: results.length,
     })
   } catch (error: any) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: await translateError('Invalid request body') }, { status: 400 })
+    }
     logger.error({ err: error }, 'Bulk update settings error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to update settings') },
+      { error: await translateError('Failed to update settings') },
       { status: 500 }
     )
   }

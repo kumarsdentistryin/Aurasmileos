@@ -8,6 +8,9 @@ import { translateError } from './i18n/api-messages'
 import { auditUserAgent, beginAuditActor } from './audit-context'
 import { clientAddress } from './trusted-proxies'
 import { cached, userFlagsKey } from './ttl-cache'
+import { CLINIC_DESK_ROLES } from './roles'
+
+export { CLINIC_DESK_ROLES }
 
 // Someone whose password was set by an admin or an import must choose their
 // own before using the app. The web app sends them to /change-password; the
@@ -87,17 +90,31 @@ export async function getAuthenticatedHospital() {
       hospitalId: string
       isHospitalAdmin: boolean
     }
-    // Read from the database, not the session: the session cookie caches the
-    // user for minutes, and this changes when they set their password.
+    // Read live flags & role from the database, not the session: the session
+    // cookie caches the user for minutes, so deactivation, demotion and
+    // forced password changes must take effect immediately.
     const flags = await cached(userFlagsKey(u.id), 20_000, () =>
       prisma.user.findUnique({
         where: { id: u.id },
-        select: { mustChangePassword: true },
+        select: {
+          mustChangePassword: true,
+          isActive: true,
+          role: true,
+          hospital: { select: { isActive: true } },
+        },
       })
     )
+    if (flags && (flags.isActive === false || flags.hospital?.isActive === false)) {
+      return {
+        error: NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 }),
+        user: null,
+        hospitalId: null,
+      }
+    }
     if (flags?.mustChangePassword) {
       return { error: await passwordChangeRequired(), user: null, hospitalId: null }
     }
+    const effectiveRole = flags?.role ?? u.role
     Object.assign(actor, { userId: u.id, hospitalId: u.hospitalId, source: 'web' })
     return {
       error: null,
@@ -106,7 +123,7 @@ export async function getAuthenticatedHospital() {
         id: u.id,
         email: u.email,
         name: u.name,
-        role: u.role,
+        role: effectiveRole,
         staffId: u.staffId,
         hospitalId: u.hospitalId,
         isHospitalAdmin: u.isHospitalAdmin,
@@ -155,16 +172,6 @@ export function requireRole(userRole: string, allowedRoles: string[]) {
  * Combined auth check: verifies authentication and role access.
  * Use in API route handlers for consistent auth + role checking.
  */
-/** Owner, doctor, and receptionist. Lab and accounts cannot run the desk. */
-export const CLINIC_DESK_ROLES = [
-  'ADMIN',
-  'DOCTOR',
-  'NURSE',
-  'DENTAL_ASSISTANT',
-  'HYGIENIST',
-  'RECEPTIONIST',
-] as const
-
 export async function requireAuthAndRole(allowedRoles?: string[]) {
   const { error, user, hospitalId } = await getAuthenticatedHospital()
 

@@ -209,6 +209,7 @@ export default function NewStaffPage() {
                   <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
+                    className="pr-10"
                     value={formData.password}
                     onChange={(e) => handleChange('password', e.target.value)}
                     placeholder={t('passwordPlaceholder')}
@@ -220,10 +221,12 @@ export default function NewStaffPage() {
                     type="button"
                     variant="ghost"
                     size="icon"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
                     className="absolute right-0 top-0 h-full px-3"
                     onClick={() => setShowPassword(!showPassword)}
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground">{t('passwordHint')}</p>

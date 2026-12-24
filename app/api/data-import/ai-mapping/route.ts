@@ -182,7 +182,7 @@ Map each source column to the most appropriate target field.`
   } catch (err: any) {
     logger.error({ err }, 'AI mapping route error:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Mapping failed') },
+      { error: await translateError('Mapping failed') },
       { status: 500 }
     )
   }

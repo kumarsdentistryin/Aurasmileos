@@ -17,12 +17,19 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const hospitalId = (session.user as { hospitalId?: string }).hospitalId
 
-  // Fetch account flags and hospital info in parallel to eliminate a sequential DB round-trip.
-  const [account, hospital] = await Promise.all([
+  // Match the exact shape read by lib/api-helpers.ts so userFlagsKey never drops
+  // isActive, role, or hospital.isActive from the shared cache entry.
+  // Fetch account flags, hospital shell, and cached subscription in parallel.
+  const [account, hospital, subscription] = await Promise.all([
     cached(userFlagsKey(session.user.id), 20_000, () =>
       prisma.user.findUnique({
         where: { id: session.user.id },
-        select: { mustChangePassword: true },
+        select: {
+          mustChangePassword: true,
+          isActive: true,
+          role: true,
+          hospital: { select: { isActive: true } },
+        },
       })
     ),
     hospitalId
@@ -39,9 +46,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
           })
         )
       : Promise.resolve(null),
+    hospitalId ? getClinicSubscription(hospitalId) : Promise.resolve(null),
   ])
 
-  if (account?.mustChangePassword) {
+  if (!account || account.isActive === false || account.hospital?.isActive === false) {
+    redirect('/login')
+  }
+
+  if (account.mustChangePassword) {
     redirect('/change-password')
   }
 
@@ -54,7 +66,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const user = {
     name: su.name || 'User',
     email: su.email || '',
-    role: su.role || 'RECEPTIONIST',
+    role: account.role || su.role || 'LAB_TECH',
   }
 
   const hospitalInfo = hospital
@@ -65,7 +77,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       }
     : undefined
 
-  const access = hospitalId ? subscriptionAccess(await getClinicSubscription(hospitalId)) : null
+  const access = subscription ? subscriptionAccess(subscription) : null
 
   return (
     <ClinicLocaleProvider
@@ -75,11 +87,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
     >
       <DashboardShell user={user} hospital={hospitalInfo}>
         {access?.message && (
-          <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-            {access.message}{' '}
-            <Link href="/settings/billing" className="font-semibold underline">
-              View plans
-            </Link>
+          <div className="mx-4 mt-4 shrink-0 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 sm:mx-6">
+            {access.message}
+            {user.role === 'ADMIN' && (
+              <>
+                {' '}
+                <Link href="/settings/billing" className="font-semibold underline">
+                  View plans
+                </Link>
+              </>
+            )}
           </div>
         )}
         {children}

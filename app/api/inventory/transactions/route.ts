@@ -36,7 +36,7 @@ function parseType(value: unknown): StockTransactionType | null {
 
 // GET - Fetch stock transactions
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
 
   if (error || !hospitalId) {
     return (
@@ -111,7 +111,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching stock transactions:')
     return NextResponse.json(
-      { error: await translateError('Failed to fetch stock transactions'), details: error.message },
+      { error: await translateError('Failed to fetch stock transactions') },
       { status: 500 }
     )
   }
@@ -119,7 +119,7 @@ export async function GET(request: NextRequest) {
 
 // POST - Create stock transaction (adjustment, usage, wastage, etc.)
 export async function POST(request: NextRequest) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole(['ADMIN'])
 
   if (error || !hospitalId) {
     return (
@@ -308,7 +308,7 @@ export async function POST(request: NextRequest) {
     }
     logger.error({ err: error }, 'Error creating stock transaction:')
     return NextResponse.json(
-      { error: await translateError('Failed to create stock transaction'), details: error.message },
+      { error: await translateError('Failed to create stock transaction') },
       { status: 500 }
     )
   }

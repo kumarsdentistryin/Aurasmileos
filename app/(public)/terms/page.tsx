@@ -19,9 +19,9 @@ export default function TermsPage() {
         </p>
       </section>
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold text-slate-900">2. Subscriptions, Trial &amp; GST</h2>
+        <h2 className="text-lg font-semibold text-slate-900">2. Subscriptions &amp; Trial</h2>
         <p>
-          New clinics receive a 14-day free trial with no card required. Paid plans (Starter ₹499/mo, Growth ₹999/mo, Pro ₹1,999/mo; Annual = 10× monthly) are billed in INR and exclude 18% GST.
+          New clinics receive a 14-day free trial with no card required. AuraSmile OS offers one flat plan at ₹499/month or ₹4,999/year per clinic in INR, with no extra per-chair charges. We are not currently GST-registered, so no GST is charged on subscription invoices.
         </p>
       </section>
       <section className="space-y-2">

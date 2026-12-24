@@ -6,6 +6,7 @@ import nodemailer from 'nodemailer'
 import type { Transporter } from 'nodemailer'
 import { enqueue } from '@/lib/queue'
 import { decryptSecret } from '@/lib/settings/secrets'
+import { escapeHtml } from '@/lib/html'
 
 export interface EmailConfig {
   host: string
@@ -306,11 +307,12 @@ class EmailService {
     let subject = template.subject || 'Notification from Your Dental Clinic'
     let body = template.content
 
-    // Replace variables in template
+    // Replace variables in template (HTML-escape values inserted into HTML body).
     for (const [key, value] of Object.entries(variables)) {
-      const regex = new RegExp(`{{${key}}}`, 'g')
-      subject = subject.replace(regex, value)
-      body = body.replace(regex, value)
+      const regex = new RegExp(`\\{\\{${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\}\\}`, 'g')
+      const strVal = String(value ?? '')
+      subject = subject.replace(regex, strVal)
+      body = body.replace(regex, escapeHtml(strVal))
     }
 
     return this.sendEmail({
@@ -374,11 +376,13 @@ class EmailService {
     })
   }
 
-  async generateEmailHTML(content: string): Promise<string> {
-    // Load email signature from settings
-    const signatureSetting = await prisma.setting.findFirst({
-      where: { key: 'email.signature' },
-    })
+  async generateEmailHTML(content: string, hospitalId?: string): Promise<string> {
+    // Load email signature scoped strictly to the clinic (never cross-tenant).
+    const signatureSetting = hospitalId
+      ? await prisma.setting.findUnique({
+          where: { hospitalId_key: { hospitalId, key: 'email.signature' } },
+        })
+      : null
 
     const signature = signatureSetting?.value || ''
 

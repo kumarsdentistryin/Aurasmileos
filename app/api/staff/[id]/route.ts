@@ -7,6 +7,7 @@ import { syncCredentialAccount } from '@/lib/auth-credentials'
 import { PasswordPolicyError, assertPasswordAllowed } from '@/lib/password-policy.server'
 import { redactStaff } from '@/lib/staff-privacy'
 import { translateError } from '@/lib/i18n/api-messages'
+import { forget, userFlagsKey } from '@/lib/ttl-cache'
 
 // GET - Get single staff member details
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -103,6 +104,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       qualification,
       specialization,
       licenseNumber,
+      registrationCouncil,
+      engagementType,
+      isPracticingDoctor,
+      patientVisibility,
+      consultationFee,
+      defaultSharePercent,
       salary,
       bankAccountNo,
       bankIfsc,
@@ -128,10 +135,26 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       }
     }
 
+    // Prevent clinic owner from locking themselves out.
+    if (
+      existingStaff.userId === session.user.id &&
+      (isActive === false || (role && role !== 'ADMIN'))
+    ) {
+      return NextResponse.json(
+        { error: await translateError('You cannot deactivate or demote your own admin account') },
+        { status: 400 }
+      )
+    }
+
     // Update in transaction
+    const VALID_ENGAGEMENTS = new Set(['FULL_TIME', 'PART_TIME', 'VISITING', 'CONSULTANT'])
+    const VALID_VISIBILITIES = new Set(['ALL', 'ASSIGNED_ONLY'])
+    const linkedUserId = existingStaff.userId
+
     const result = await prisma.$transaction(async (tx) => {
-      // Update user if role or password changed
-      if (role || newPassword || isActive !== undefined) {
+      // Update linked login account only when this staff member has one
+      // (loginless visiting specialists have userId = null).
+      if (linkedUserId && (role || newPassword || isActive !== undefined || firstName || lastName)) {
         const userUpdateData: any = {}
 
         if (role) userUpdateData.role = role
@@ -140,24 +163,22 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           userUpdateData.password = await bcrypt.hash(newPassword, 10)
           // A password an admin sets for someone else only gets them in once:
           // they're asked for their own at their next sign-in.
-          userUpdateData.mustChangePassword = existingStaff.userId !== session.user.id
+          userUpdateData.mustChangePassword = linkedUserId !== session.user.id
         }
         if (firstName || lastName) {
-          userUpdateData.name = `${firstName || existingStaff.firstName} ${lastName || existingStaff.lastName}`
+          userUpdateData.name = `${firstName || existingStaff.firstName} ${lastName || existingStaff.lastName}`.trim()
         }
 
         await tx.user.update({
-          where: { id: existingStaff.userId },
+          where: { id: linkedUserId },
           data: userUpdateData,
         })
         if (userUpdateData.password) {
-          await syncCredentialAccount(tx, existingStaff.userId, userUpdateData.password)
+          await syncCredentialAccount(tx, linkedUserId, userUpdateData.password)
         }
-        // Deactivation and an admin password reset both end the user's web
-        // sessions. Sign-in already refuses inactive users; this stops the
-        // ones that are signed in now (after the 5-minute session cookie cache).
-        if (isActive === false || userUpdateData.password) {
-          await tx.baSession.deleteMany({ where: { userId: existingStaff.userId } })
+        // Deactivation, demotion/role change, and password reset all end web sessions.
+        if (isActive === false || userUpdateData.password || (role && role !== existingStaff.user?.role)) {
+          await tx.baSession.deleteMany({ where: { userId: linkedUserId } })
         }
       }
 
@@ -180,6 +201,28 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
           ...(qualification !== undefined && { qualification }),
           ...(specialization !== undefined && { specialization }),
           ...(licenseNumber !== undefined && { licenseNumber }),
+          ...(registrationCouncil !== undefined && { registrationCouncil }),
+          ...(engagementType && VALID_ENGAGEMENTS.has(engagementType) && { engagementType }),
+          ...(typeof isPracticingDoctor === 'boolean' && { isPracticingDoctor }),
+          ...(patientVisibility && VALID_VISIBILITIES.has(patientVisibility) && { patientVisibility }),
+          ...(consultationFee !== undefined && {
+            consultationFee:
+              consultationFee === null || consultationFee === ''
+                ? null
+                : Number.isFinite(Number(consultationFee)) && Number(consultationFee) >= 0
+                  ? Number(consultationFee)
+                  : undefined,
+          }),
+          ...(defaultSharePercent !== undefined && {
+            defaultSharePercent:
+              defaultSharePercent === null || defaultSharePercent === ''
+                ? null
+                : Number.isFinite(Number(defaultSharePercent)) &&
+                    Number(defaultSharePercent) >= 0 &&
+                    Number(defaultSharePercent) <= 100
+                  ? Number(defaultSharePercent)
+                  : undefined,
+          }),
           ...(salary !== undefined && { salary: salary ? parseFloat(salary) : null }),
           ...(bankAccountNo !== undefined && { bankAccountNo }),
           ...(bankIfsc !== undefined && { bankIfsc }),
@@ -202,6 +245,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return updatedStaff
     })
 
+    if (linkedUserId) {
+      forget(userFlagsKey(linkedUserId))
+    }
     return NextResponse.json(result)
   } catch (error) {
     logger.error({ err: error }, 'Error updating staff:')
@@ -242,17 +288,33 @@ export async function DELETE(
     }
 
     // Soft delete - deactivate both user and staff
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: staff.userId },
-        data: { isActive: false },
-      }),
-      prisma.staff.update({
+    if (staff.userId === session.user.id) {
+      return NextResponse.json(
+        { error: await translateError('You cannot deactivate or demote your own admin account') },
+        { status: 400 }
+      )
+    }
+
+    const linkedUserId = staff.userId
+    if (linkedUserId) {
+      await prisma.$transaction([
+        prisma.user.update({
+          where: { id: linkedUserId },
+          data: { isActive: false },
+        }),
+        prisma.staff.update({
+          where: { id },
+          data: { isActive: false },
+        }),
+        prisma.baSession.deleteMany({ where: { userId: linkedUserId } }),
+      ])
+      forget(userFlagsKey(linkedUserId))
+    } else {
+      await prisma.staff.update({
         where: { id },
         data: { isActive: false },
-      }),
-      prisma.baSession.deleteMany({ where: { userId: staff.userId } }),
-    ])
+      })
+    }
 
     return NextResponse.json({ message: 'Staff member deactivated successfully' })
   } catch (error) {

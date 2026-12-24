@@ -98,6 +98,7 @@ export default function OnboardingPage() {
     formState: { errors },
     setValue,
     watch,
+    trigger,
   } = useForm<OnboardingFormData>({
     resolver: zodResolver(onboardingSchema),
     defaultValues: {
@@ -190,7 +191,13 @@ export default function OnboardingPage() {
     }
   }
 
-  const nextStep = () => setCurrentStep((prev) => Math.min(prev + 1, 3))
+  const nextStep = async () => {
+    if (currentStep === 1) {
+      const valid = await trigger(['address', 'city', 'state', 'pincode'])
+      if (!valid) return
+    }
+    setCurrentStep((prev) => Math.min(prev + 1, 3))
+  }
   const prevStep = () => setCurrentStep((prev) => Math.max(prev - 1, 1))
 
   return (

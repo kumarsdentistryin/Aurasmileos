@@ -12,11 +12,11 @@ export function patientSearchWhere(search: string) {
   return {
     AND: tokens.map((token) => ({
       OR: [
-        { patientId: { contains: token } },
-        { firstName: { contains: token } },
-        { lastName: { contains: token } },
+        { patientId: { contains: token, mode: 'insensitive' as const } },
+        { firstName: { contains: token, mode: 'insensitive' as const } },
+        { lastName: { contains: token, mode: 'insensitive' as const } },
         { phone: { contains: token } },
-        { email: { contains: token } },
+        { email: { contains: token, mode: 'insensitive' as const } },
       ],
     })),
   }
@@ -29,9 +29,9 @@ export function nestedPatientSearchWhere(search: string) {
   return {
     AND: tokens.map((token) => ({
       OR: [
-        { patient: { patientId: { contains: token } } },
-        { patient: { firstName: { contains: token } } },
-        { patient: { lastName: { contains: token } } },
+        { patient: { patientId: { contains: token, mode: 'insensitive' as const } } },
+        { patient: { firstName: { contains: token, mode: 'insensitive' as const } } },
+        { patient: { lastName: { contains: token, mode: 'insensitive' as const } } },
         { patient: { phone: { contains: token } } },
       ],
     })),

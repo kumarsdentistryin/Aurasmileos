@@ -12,10 +12,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
     const hospital = await prisma.hospital.findUnique({
       where: { slug },
-      select: { id: true, name: true, patientPortalEnabled: true },
+      select: { id: true, name: true, patientPortalEnabled: true, isActive: true },
     })
 
-    if (!hospital) {
+    if (!hospital || !hospital.isActive) {
       return NextResponse.json({ error: await translateError('Clinic not found') }, { status: 404 })
     }
 
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       where: {
         hospitalId: hospital.id,
         isActive: true,
-        user: { role: 'DOCTOR' },
+        user: { role: { in: ['DOCTOR', 'ADMIN'] }, isActive: true },
       },
       select: {
         id: true,

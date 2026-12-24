@@ -160,7 +160,7 @@ Return ONLY valid JSON, no markdown.`,
   } catch (error: any) {
     logger.error({ err: error }, 'Claim analysis error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to analyze claim') },
+      { error: await translateError('Failed to analyze claim') },
       { status: error.message?.includes('Unauthorized') ? 401 : 500 }
     )
   }

@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { usePathname } from 'next/navigation'
@@ -21,8 +22,12 @@ export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
   const t = useTranslations('layout')
   const tNav = useTranslations('nav')
   const pathname = usePathname()
+  const [pending, setPending] = useState<{ href: string; from: string } | null>(null)
   const navigation = getNavigationForRole(role)
   const { isCollapsed, toggleSidebar } = useSidebar()
+
+  // Optimistic active highlight cleared automatically as soon as pathname changes (no effect needed).
+  const activePath = pending && pending.from === pathname ? pending.href : pathname
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -110,7 +115,7 @@ export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
                 )}
                 <div className="flex flex-col gap-0.5">
                   {section.items.map((item) => {
-                    const isActive = isNavItemActive(pathname, item.href)
+                    const isActive = isNavItemActive(activePath, item.href)
                     const Icon = item.icon
 
                     if (isCollapsed) {
@@ -120,6 +125,7 @@ export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
                             <Link
                               href={item.href}
                               prefetch={true}
+                              onClick={() => setPending({ href: item.href, from: pathname })}
                               aria-label={tNav(item.title)}
                               className={cn(
                                 'flex h-10 w-full items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700',
@@ -142,6 +148,7 @@ export function Sidebar({ role, hospitalName, hospitalLogo }: SidebarProps) {
                         key={item.href}
                         href={item.href}
                         prefetch={true}
+                        onClick={() => setPending({ href: item.href, from: pathname })}
                         className={cn(
                           'relative flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700',
                           isActive

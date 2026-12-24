@@ -122,39 +122,6 @@ export default function SettingsPage() {
       </div>
 
       {/* Appearance */}
-      <div className="mt-8">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sun className="w-5 h-5" />
-              {t('appearance')}
-            </CardTitle>
-            <CardDescription>{t('appearanceDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex gap-3">
-              {(
-                [
-                  { value: 'light', label: t('light'), icon: Sun },
-                  { value: 'dark', label: t('dark'), icon: Moon },
-                  { value: 'system', label: t('system'), icon: Monitor },
-                ] as const
-              ).map((opt) => (
-                <Button
-                  key={opt.value}
-                  variant={theme === opt.value ? 'default' : 'outline'}
-                  className="flex items-center gap-2"
-                  onClick={() => setTheme(opt.value)}
-                >
-                  <opt.icon className="h-4 w-4" />
-                  {opt.label}
-                </Button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Quick Info */}
       <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
@@ -164,11 +131,11 @@ export default function SettingsPage() {
           <CardContent className="space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t('version')}</span>
-              <span className="font-medium">1.0.0</span>
+              <span className="font-medium tabular-nums">4.0.0</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t('database')}</span>
-              <span className="font-medium">MySQL</span>
+              <span className="font-medium">PostgreSQL</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t('environment')}</span>

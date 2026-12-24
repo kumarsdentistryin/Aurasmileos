@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Loader2, Mail, RotateCcw, Send, XCircle } from 'lucide-react'
+import { ArrowLeft, Copy, Loader2, Mail, RotateCcw, Send, XCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -39,6 +39,7 @@ export default function StaffInvitesPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [role, setRole] = useState('NURSE')
+  const [lastInviteLink, setLastInviteLink] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -73,6 +74,11 @@ export default function StaffInvitesPage() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Could not create the invite')
       toast({ title: 'Invite created', description: data.message })
+      if (data.inviteLink && typeof window !== 'undefined') {
+        setLastInviteLink(`${window.location.origin}${data.inviteLink}`)
+      } else {
+        setLastInviteLink(null)
+      }
       setName('')
       setEmail('')
       await load()
@@ -98,6 +104,9 @@ export default function StaffInvitesPage() {
         title: action === 'resend' ? 'Invite renewed' : 'Invite cancelled',
         description: data.message,
       })
+      if (action === 'resend' && data.inviteLink && typeof window !== 'undefined') {
+        setLastInviteLink(`${window.location.origin}${data.inviteLink}`)
+      }
       await load()
     } catch (error) {
       toast({
@@ -119,11 +128,37 @@ export default function StaffInvitesPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Staff invites</h1>
           <p className="text-muted-foreground">
-            Invite a doctor, nurse, assistant, hygienist or receptionist by email. They choose their
-            own password when they accept.
+            Invite a doctor, nurse, assistant, hygienist, receptionist, lab technician or accountant
+            by email. They choose their own password when they accept.
           </p>
         </div>
       </div>
+
+      {lastInviteLink && (
+        <Card className="border-amber-300 bg-amber-50">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-medium text-amber-950">
+                Email delivery is not configured — share this invite link directly:
+              </p>
+              <p className="truncate font-mono text-xs text-amber-900">{lastInviteLink}</p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              onClick={async () => {
+                await navigator.clipboard.writeText(lastInviteLink)
+                toast({ title: 'Invite link copied' })
+              }}
+            >
+              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              Copy link
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

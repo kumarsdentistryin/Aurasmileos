@@ -342,11 +342,14 @@ class SMSService {
   }
 
   private isValidIndianPhoneNumber(phone: string): boolean {
-    // Remove all non-digit characters
     const cleaned = phone.replace(/\D/g, '')
-
-    // Check if it's a valid 10-digit Indian mobile number
-    return /^[6-9]\d{9}$/.test(cleaned)
+    const tenDigit =
+      cleaned.length === 12 && cleaned.startsWith('91')
+        ? cleaned.slice(2)
+        : cleaned.length === 11 && cleaned.startsWith('0')
+          ? cleaned.slice(1)
+          : cleaned
+    return /^[6-9]\d{9}$/.test(tenDigit)
   }
 
   private normalizePhoneNumber(phone: string): string {
@@ -354,10 +357,18 @@ class SMSService {
     return phone.replace(/\D/g, '').slice(-10)
   }
 
-  async processTemplate(templateId: string, variables: Record<string, string>): Promise<string> {
-    const template = await prisma.communicationTemplate.findUnique({
-      where: { id: templateId },
-    })
+  async processTemplate(
+    templateId: string,
+    variables: Record<string, string>,
+    hospitalId?: string
+  ): Promise<string> {
+    const template = hospitalId
+      ? await prisma.communicationTemplate.findFirst({
+          where: { id: templateId, hospitalId },
+        })
+      : await prisma.communicationTemplate.findUnique({
+          where: { id: templateId },
+        })
 
     if (!template || !template.isActive) {
       throw new Error('Template not found or inactive')
@@ -373,10 +384,14 @@ class SMSService {
     return content
   }
 
-  async getDeliveryStatus(smsLogId: string): Promise<string> {
-    const smsLog = await prisma.sMSLog.findUnique({
-      where: { id: smsLogId },
-    })
+  async getDeliveryStatus(smsLogId: string, hospitalId?: string): Promise<string> {
+    const smsLog = hospitalId
+      ? await prisma.sMSLog.findFirst({
+          where: { id: smsLogId, hospitalId },
+        })
+      : await prisma.sMSLog.findUnique({
+          where: { id: smsLogId },
+        })
 
     if (!smsLog) {
       throw new Error('SMS log not found')

@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import prisma from '@/tests/__mocks__/prisma'
 
+const mockCheckStaffLimit = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/prisma', () => ({ prisma, default: prisma }))
+vi.mock('@/lib/api-helpers', () => ({
+  checkStaffLimit: mockCheckStaffLimit,
+}))
 vi.mock('bcryptjs', () => ({
   default: { hash: vi.fn().mockResolvedValue('hashed-password') },
 }))
@@ -39,6 +43,9 @@ describe('POST /api/public/invite/accept', () => {
     vi.clearAllMocks()
     // No saved password rules: the defaults apply.
     ;(prisma.setting.findMany as any).mockResolvedValue([])
+    mockCheckStaffLimit.mockResolvedValue({ allowed: true, current: 1, max: 10 })
+    ;(prisma.staff.findMany as any).mockResolvedValue([{ employeeId: 'EMP005' }])
+    ;(prisma.staffInvite.updateMany as any).mockResolvedValue({ count: 1 })
   })
 
   it('accepts invite and creates user + staff in transaction', async () => {
@@ -194,6 +201,9 @@ describe('GET /api/public/invite/accept', () => {
     vi.clearAllMocks()
     // No saved password rules: the defaults apply.
     ;(prisma.setting.findMany as any).mockResolvedValue([])
+    mockCheckStaffLimit.mockResolvedValue({ allowed: true, current: 1, max: 10 })
+    ;(prisma.staff.findMany as any).mockResolvedValue([{ employeeId: 'EMP005' }])
+    ;(prisma.staffInvite.updateMany as any).mockResolvedValue({ count: 1 })
   })
 
   it('validates a valid token and returns invite details', async () => {

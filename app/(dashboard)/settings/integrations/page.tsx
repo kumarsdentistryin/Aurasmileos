@@ -56,18 +56,18 @@ const PROVIDERS: ProviderConfig[] = [
     name: 'Google Calendar',
     base: '/api/integrations/google-calendar',
     descKey: 'gcalDesc',
-    envVars: 'GOOGLE_CALENDAR_CLIENT_ID and GOOGLE_CALENDAR_CLIENT_SECRET',
-    iconBg: 'bg-blue-50',
-    iconColor: 'text-blue-600',
+    envVars: 'your clinic administrator',
+    iconBg: 'bg-slate-100',
+    iconColor: 'text-slate-700',
   },
   {
     key: 'outlook',
     name: 'Outlook Calendar',
     base: '/api/integrations/outlook-calendar',
     descKey: 'outlookDesc',
-    envVars: 'OUTLOOK_CALENDAR_CLIENT_ID and OUTLOOK_CALENDAR_CLIENT_SECRET',
-    iconBg: 'bg-sky-50',
-    iconColor: 'text-sky-700',
+    envVars: 'your clinic administrator',
+    iconBg: 'bg-slate-100',
+    iconColor: 'text-slate-700',
   },
 ]
 
@@ -202,22 +202,17 @@ export default function IntegrationsPage() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
                 <Star className="h-6 w-6" />
               </div>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  Google My Business (GMB) 5-Star Booster
-                  <Badge
-                    variant="outline"
-                    className="text-amber-800 border-amber-300 bg-amber-50 font-mono text-[10px]"
-                  >
-                    AUTOMATED RECALL
-                  </Badge>
+                  Google Review Link
+                  <Badge variant="secondary">Manual share</Badge>
                 </CardTitle>
                 <CardDescription>
-                  Automatically dispatch 1-tap Google Maps review links to happy patients
-                  post-checkout.
+                  Prepare a 1-tap Google review link you can share manually via WhatsApp after
+                  checkout.
                 </CardDescription>
               </div>
             </div>

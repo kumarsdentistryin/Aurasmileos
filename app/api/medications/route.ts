@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
   } catch (err: any) {
     logger.error({ err }, 'Error fetching medications:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to fetch medications') },
+      { error: await translateError('Failed to fetch medications') },
       { status: 500 }
     )
   }
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     logger.error({ err }, 'Error creating medication:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to create medication') },
+      { error: await translateError('Failed to create medication') },
       { status: 500 }
     )
   }

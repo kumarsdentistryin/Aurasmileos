@@ -52,7 +52,12 @@ export async function GET(request: NextRequest) {
         const parsed = JSON.parse(hospital.workingHours)
         if (parsed && typeof parsed === 'object') {
           const dayHours = parsed[dayKey]
-          if (dayHours && dayHours.closed) {
+          const isClosed =
+            dayHours &&
+            (dayHours.closed === true ||
+              dayHours.isOpen === false ||
+              (!dayHours.open && !dayHours.close))
+          if (isClosed) {
             return NextResponse.json({
               available: false,
               reason: 'Clinic closed on this day',
@@ -95,16 +100,37 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: await translateError('Doctor not found') }, { status: 404 })
     }
 
-    // Get doctor's shift for the day of week
-    const dayOfWeek = dateObj.getDay()
-    const doctorShift = await prisma.staffShift.findUnique({
-      where: {
-        staffId_dayOfWeek: {
-          staffId: doctorId,
-          dayOfWeek,
+    // Fetch clinic timezone once before generating slots (avoids N+1 per slot).
+    const [clinicHospital, totalDoctorShifts, doctorShift] = await Promise.all([
+      prisma.hospital.findUnique({
+        where: { id: hospitalId },
+        select: { timezone: true },
+      }),
+      prisma.staffShift.count({
+        where: { staffId: doctorId },
+      }),
+      prisma.staffShift.findUnique({
+        where: {
+          staffId_dayOfWeek: {
+            staffId: doctorId,
+            dayOfWeek: dateObj.getUTCDay(),
+          },
         },
-      },
-    })
+      }),
+    ])
+    const clinicTimezone = clinicHospital?.timezone || 'Asia/Kolkata'
+
+    // If this doctor has explicit shifts configured (e.g. a visiting specialist),
+    // treat missing or inactive days as unavailable instead of falling back to clinic hours.
+    if (totalDoctorShifts > 0 && (!doctorShift || !doctorShift.isActive)) {
+      return NextResponse.json({
+        date,
+        doctorId,
+        slots: [],
+        available: false,
+        reason: 'Doctor is not available on this day',
+      })
+    }
 
     // Get existing appointments for the doctor on this date
     const existingAppointments = await prisma.appointment.findMany({
@@ -166,15 +192,7 @@ export async function GET(request: NextRequest) {
       })
 
       // Check if slot is in the past in the clinic's timezone
-      const clinicHospital = await prisma.hospital.findUnique({
-        where: { id: hospitalId },
-        select: { timezone: true },
-      })
-      const isPast = isClinicSlotInPast(
-        date,
-        timeStr,
-        clinicHospital?.timezone || 'Asia/Kolkata'
-      )
+      const isPast = isClinicSlotInPast(date, timeStr, clinicTimezone)
 
       slots.push({
         time: timeStr,

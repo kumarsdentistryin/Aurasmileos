@@ -151,14 +151,14 @@ export async function GET(req: NextRequest) {
           },
         }),
 
-        // Pending payments
+        // Pending payments (outstanding balance on issued invoices, incl. overdue)
         prisma.invoice.aggregate({
           where: {
             hospitalId,
-            status: { in: ['PENDING', 'PARTIALLY_PAID'] },
+            status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] },
           },
           _sum: {
-            totalAmount: true,
+            balanceAmount: true,
           },
         }),
 
@@ -406,7 +406,7 @@ export async function GET(req: NextRequest) {
         thisMonthRevenue: Number(thisMonthRevenue._sum.amount || 0),
         todayRevenue: Number(todayRevenue._sum.amount || 0),
         revenueGrowth: parseFloat(revenueGrowth.toFixed(1)),
-        pendingPayments: Number(pendingPayments._sum.totalAmount || 0),
+        pendingPayments: Number(pendingPayments._sum.balanceAmount || 0),
         totalRevenue: Number(totalRevenue._sum.amount || 0),
       },
       charts: {

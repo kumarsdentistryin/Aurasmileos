@@ -28,7 +28,7 @@ vi.mock('@/lib/prisma', () => {
   const prisma = {
     user: { findUnique: h.userFindUnique },
     hospital: { findUnique: h.hospitalFindUnique },
-    setting: { findMany: h.settingFindMany },
+    setting: { findMany: h.settingFindMany, findUnique: vi.fn().mockResolvedValue(null) },
     baVerification: { findFirst: h.verificationFindFirst },
   }
   return { prisma, default: prisma }
@@ -58,6 +58,7 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('@/components/layout/dashboard-shell', () => ({ DashboardShell: () => null }))
 vi.mock('@/components/i18n/clinic-locale-provider', () => ({ ClinicLocaleProvider: () => null }))
 
+import { clearCache } from '@/lib/ttl-cache'
 const { getAuthenticatedHospital } = await import('@/lib/api-helpers')
 const { POST: mobileToken } = await import('@/app/api/auth/mobile-token/route')
 const { GET: passwordPolicy } = await import('@/app/api/password-policy/route')
@@ -69,9 +70,11 @@ const webSession = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  clearCache()
   h.headers = new Headers()
   h.getSession.mockResolvedValue(null)
   h.settingFindMany.mockResolvedValue([])
+  h.hospitalFindUnique.mockResolvedValue(null)
 })
 
 describe('the API', () => {

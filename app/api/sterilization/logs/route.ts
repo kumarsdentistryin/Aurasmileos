@@ -8,7 +8,14 @@ import { translateError } from '@/lib/i18n/api-messages'
  * List sterilization logs with filters
  */
 export async function GET(req: Request) {
-  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'DOCTOR'])
+  const { error, hospitalId } = await requireAuthAndRole([
+    'ADMIN',
+    'DOCTOR',
+    'NURSE',
+    'DENTAL_ASSISTANT',
+    'HYGIENIST',
+    'LAB_TECH',
+  ])
   if (error) return error
 
   const { searchParams } = new URL(req.url)
@@ -45,7 +52,14 @@ export async function GET(req: Request) {
  * Record a sterilization cycle. Auto-updates instrument status and cycle count.
  */
 export async function POST(req: Request) {
-  const { error, hospitalId, user } = await requireAuthAndRole(['ADMIN', 'DOCTOR', 'LAB_TECH'])
+  const { error, hospitalId, user } = await requireAuthAndRole([
+    'ADMIN',
+    'DOCTOR',
+    'NURSE',
+    'DENTAL_ASSISTANT',
+    'HYGIENIST',
+    'LAB_TECH',
+  ])
   if (error) return error
 
   const body = await req.json()
@@ -71,15 +85,27 @@ export async function POST(req: Request) {
     )
   }
 
-  if (!['PASS', 'FAIL', 'INCONCLUSIVE'].includes(result)) {
+  if (!['PASS', 'FAIL', 'PENDING'].includes(result)) {
     return NextResponse.json(
       { error: await translateError('Invalid sterilization result') },
       { status: 400 }
     )
   }
 
+  const bioBool =
+    typeof biologicalIndicator === 'boolean' ? biologicalIndicator : undefined
+  const chemBool =
+    typeof chemicalIndicator === 'boolean' ? chemicalIndicator : undefined
+
+  // A failed biological or chemical indicator always fails the cycle so
+  // unsterilized instruments can never be flipped to AVAILABLE.
   const logResult =
-    biologicalIndicator === 'FAIL' || chemicalIndicator === 'FAIL' ? 'FAIL' : result
+    bioBool === false ||
+    chemBool === false ||
+    biologicalIndicator === 'FAIL' ||
+    chemicalIndicator === 'FAIL'
+      ? 'FAIL'
+      : result
 
   // Verify instrument, compute cycle number, and update atomically in a transaction
   const txResult = await prisma.$transaction(async (tx) => {
@@ -103,8 +129,8 @@ export async function POST(req: Request) {
         duration: duration ? Number(duration) : null,
         operatorId: user!.id,
         result: logResult,
-        biologicalIndicator: biologicalIndicator ?? false,
-        chemicalIndicator: chemicalIndicator ?? false,
+        biologicalIndicator: bioBool ?? false,
+        chemicalIndicator: chemBool ?? false,
         notes: notes || null,
         startedAt: new Date(startedAt),
         completedAt: completedAt ? new Date(completedAt) : null,

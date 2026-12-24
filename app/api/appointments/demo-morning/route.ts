@@ -86,6 +86,13 @@ const DEMO_SLOTS: Array<{
  * Upserts named demo patients so the floor never collapses to one repeated name.
  */
 export async function POST() {
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_DEMO_SEED !== 'true') {
+    return NextResponse.json(
+      { error: await translateError('Sample data seeding is disabled in production') },
+      { status: 403 }
+    )
+  }
+
   const { error, hospitalId, user } = await requireAuthAndRole(['ADMIN', 'DOCTOR', 'RECEPTIONIST'])
 
   if (error || !hospitalId) {

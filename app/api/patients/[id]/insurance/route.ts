@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { requireAuthAndRole } from '@/lib/api-helpers'
+import { requireAuthAndRole, CLINIC_DESK_ROLES } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([
+    'ADMIN',
+    'DOCTOR',
+    'RECEPTIONIST',
+    'ACCOUNTANT',
+  ])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -59,6 +64,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             'Provider, policy number, member ID, subscriber name, and effective date are required',
         },
         { status: 400 }
+      )
+    }
+
+    const [patient, provider] = await Promise.all([
+      prisma.patient.findFirst({ where: { id: patientId, hospitalId }, select: { id: true } }),
+      prisma.insuranceProviderMaster.findFirst({
+        where: { id: providerId, hospitalId },
+        select: { id: true },
+      }),
+    ])
+    if (!patient) {
+      return NextResponse.json(
+        { error: await translateError('Patient not found') },
+        { status: 404 }
+      )
+    }
+    if (!provider) {
+      return NextResponse.json(
+        { error: await translateError('Insurance provider not found') },
+        { status: 404 }
       )
     }
 

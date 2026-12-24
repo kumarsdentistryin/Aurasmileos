@@ -15,16 +15,23 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Check if user has permission
-    if (!['ADMIN', 'ACCOUNTANT'].includes(session.user.role)) {
+    const { searchParams } = new URL(request.url)
+    const reportType = searchParams.get('type') || 'summary'
+
+    // Receptionists see front-desk billing summary & outstanding dues (used by /billing),
+    // while detailed revenue/tax/profit reports stay restricted to ADMIN and ACCOUNTANT.
+    const allowedRoles =
+      reportType === 'summary' || reportType === 'outstanding'
+        ? ['ADMIN', 'ACCOUNTANT', 'RECEPTIONIST']
+        : ['ADMIN', 'ACCOUNTANT']
+
+    if (!allowedRoles.includes(session.user.role)) {
       return NextResponse.json(
         { error: await translateError("You don't have permission to view reports") },
         { status: 403 }
       )
     }
 
-    const { searchParams } = new URL(request.url)
-    const reportType = searchParams.get('type') || 'summary'
     const preset = searchParams.get('preset') || 'this_month'
     const dateFrom = searchParams.get('dateFrom')
     const dateTo = searchParams.get('dateTo')
@@ -69,7 +76,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         error: await translateError('Failed to generate report'),
-        details: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
     )
@@ -633,6 +639,7 @@ async function getDailyCollectionReport(startDate: Date, endDate: Date, hospital
       cheque: number
       insurance: number
       wallet: number
+      online: number
       total: number
       count: number
       payments: any[]
@@ -651,6 +658,7 @@ async function getDailyCollectionReport(startDate: Date, endDate: Date, hospital
         cheque: 0,
         insurance: 0,
         wallet: 0,
+        online: 0,
         total: 0,
         count: 0,
         payments: [],
@@ -682,6 +690,9 @@ async function getDailyCollectionReport(startDate: Date, endDate: Date, hospital
         break
       case 'WALLET':
         dailyCollection[dateKey].wallet += amount
+        break
+      case 'ONLINE':
+        dailyCollection[dateKey].online += amount
         break
     }
 

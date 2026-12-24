@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Get procedures error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to get procedures') },
+      { error: await translateError('Failed to get procedures') },
       { status: 500 }
     )
   }
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Create procedure error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to create procedure') },
+      { error: await translateError('Failed to create procedure') },
       { status: 500 }
     )
   }

@@ -14,15 +14,16 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Owner-admins often treat patients in 1–3 chair clinics; keep them bookable.
+    // Include practicing doctors (incl. loginless visiting specialists) and active owner-admins.
     const doctors = await prisma.staff.findMany({
       where: {
         hospitalId,
         isActive: true,
-        user: {
-          role: { in: ['DOCTOR', 'ADMIN'] },
-          isActive: true,
-        },
+        OR: [
+          { isPracticingDoctor: true, userId: null },
+          { isPracticingDoctor: true, user: { isActive: true } },
+          { user: { role: { in: ['DOCTOR', 'ADMIN'] }, isActive: true } },
+        ],
       },
       select: {
         id: true,
@@ -30,6 +31,8 @@ export async function GET(request: NextRequest) {
         firstName: true,
         lastName: true,
         specialization: true,
+        engagementType: true,
+        consultationFee: true,
         phone: true,
         email: true,
       },

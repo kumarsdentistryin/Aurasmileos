@@ -443,7 +443,7 @@ export default function StaffDetailPage({ params }: { params: Promise<{ id: stri
                     <p className="font-medium">{formatDate(staff.joiningDate)}</p>
                   </div>
                 </div>
-                {staff.user.role === 'DOCTOR' && (
+                {['DOCTOR', 'ADMIN'].includes(staff.user.role) && (
                   <>
                     <Separator />
                     <div className="grid grid-cols-3 gap-4">

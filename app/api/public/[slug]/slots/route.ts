@@ -73,10 +73,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     }
 
     // Doctor's shift
-    const dayOfWeek = dateObj.getDay()
-    const doctorShift = await prisma.staffShift.findUnique({
-      where: { staffId_dayOfWeek: { staffId: doctorId, dayOfWeek } },
-    })
+    const dayOfWeek = dateObj.getUTCDay()
+    const [totalDoctorShifts, doctorShift] = await Promise.all([
+      prisma.staffShift.count({ where: { staffId: doctorId } }),
+      prisma.staffShift.findUnique({
+        where: { staffId_dayOfWeek: { staffId: doctorId, dayOfWeek } },
+      }),
+    ])
+    if (totalDoctorShifts > 0 && (!doctorShift || !doctorShift.isActive)) {
+      return NextResponse.json({ slots: [] })
+    }
 
     // Existing appointments
     const existingAppointments = await prisma.appointment.findMany({
@@ -98,7 +104,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     const dayHours =
       whRecord && typeof whRecord[dayKey] === 'object' ? whRecord[dayKey] : null
 
-    if (dayHours && dayHours.isOpen === false) {
+    if (
+      dayHours &&
+      (dayHours.isOpen === false ||
+        dayHours.closed === true ||
+        (!dayHours.open && !dayHours.close && !dayHours.start && !dayHours.end))
+    ) {
       return NextResponse.json({ slots: [] })
     }
 

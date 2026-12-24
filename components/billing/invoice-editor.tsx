@@ -150,7 +150,9 @@ export function InvoiceEditor({
   useEffect(() => {
     const fetchPatients = async () => {
       try {
-        const response = await fetch(`/api/patients?search=${patientSearch}&limit=10`)
+        const response = await fetch(
+          `/api/patients?search=${encodeURIComponent(patientSearch)}&limit=10`
+        )
         if (!response.ok) throw new Error('Failed to fetch patients')
         const data = await response.json()
         setPatients(data.patients)
@@ -303,7 +305,8 @@ export function InvoiceEditor({
       description: '',
       quantity: 1,
       unitPrice: 0,
-      taxable: true,
+      // Default clinical dental care to GST-exempt (SAC 999312); clinics can toggle taxable per line.
+      taxable: false,
     }
     setItems([...items, newItem])
   }

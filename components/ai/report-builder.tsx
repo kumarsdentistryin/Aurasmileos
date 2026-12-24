@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
+import { Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface QueryResult {
@@ -74,7 +75,8 @@ export function ReportBuilder() {
       {/* header */}
       <div>
         <h3 className="text-sm font-semibold flex items-center gap-2">
-          <span>🤖</span> {t('title')}
+          <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+          {t('title')}
         </h3>
         <p className="text-xs text-muted-foreground mt-0.5">{t('subtitle')}</p>
       </div>

@@ -90,11 +90,11 @@ export async function POST(req: NextRequest) {
       throw err
     }
 
-    // Notify doctor(s) — find any active doctor for the hospital
+    // Notify active doctors (including solo owner-admins who practice)
     const doctors = await prisma.user.findMany({
       where: {
         hospitalId: patient!.hospitalId,
-        role: 'DOCTOR' as any,
+        role: { in: ['DOCTOR', 'ADMIN'] as any },
         isActive: true,
       },
       select: { id: true },
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     logger.error({ err }, 'Photo upload error:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to upload photo') },
+      { error: await translateError('Failed to upload photo') },
       { status: 500 }
     )
   }

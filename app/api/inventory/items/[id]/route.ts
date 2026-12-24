@@ -14,7 +14,7 @@ function stockStatus(currentStock: number, minimumStock: number, reorderLevel: n
 
 // GET - Fetch single inventory item
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -115,7 +115,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching inventory item:')
     return NextResponse.json(
-      { error: await translateError('Failed to fetch inventory item'), details: error.message },
+      { error: await translateError('Failed to fetch inventory item') },
       { status: 500 }
     )
   }
@@ -123,7 +123,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 // PUT - Update inventory item
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -241,7 +241,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     logger.error({ err: error }, 'Error updating inventory item:')
     return NextResponse.json(
-      { error: await translateError('Failed to update inventory item'), details: error.message },
+      { error: await translateError('Failed to update inventory item') },
       { status: 500 }
     )
   }
@@ -252,7 +252,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -293,7 +293,7 @@ export async function DELETE(
   } catch (error: any) {
     logger.error({ err: error }, 'Error deleting inventory item:')
     return NextResponse.json(
-      { error: await translateError('Failed to delete inventory item'), details: error.message },
+      { error: await translateError('Failed to delete inventory item') },
       { status: 500 }
     )
   }

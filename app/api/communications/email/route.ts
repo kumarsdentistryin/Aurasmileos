@@ -24,12 +24,13 @@ const sendEmailSchema = z.object({
   attachments: z
     .array(
       z.object({
-        filename: z.string(),
-        path: z.string().optional(),
-        content: z.string().optional(),
-        contentType: z.string().optional(),
+        filename: z.string().max(180),
+        // Never accept arbitrary server filesystem paths from clients (LFI).
+        content: z.string().max(7_000_000),
+        contentType: z.string().max(120).optional(),
       })
     )
+    .max(5)
     .optional(),
   scheduledFor: z.string().datetime().optional(),
 })
@@ -41,12 +42,12 @@ const sendWithTemplateSchema = z.object({
   attachments: z
     .array(
       z.object({
-        filename: z.string(),
-        path: z.string().optional(),
-        content: z.string().optional(),
-        contentType: z.string().optional(),
+        filename: z.string().max(180),
+        content: z.string().max(7_000_000),
+        contentType: z.string().max(120).optional(),
       })
     )
+    .max(5)
     .optional(),
   patientId: z.string().optional(),
 })
@@ -104,7 +105,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Email send error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to send email') },
+      { error: await translateError('Failed to send email') },
       { status: 500 }
     )
   }
@@ -112,7 +113,7 @@ export async function POST(req: NextRequest) {
 
 // GET /api/communications/email - Get email history
 export async function GET(req: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'RECEPTIONIST'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -146,7 +147,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Get email history error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to get email history') },
+      { error: await translateError('Failed to get email history') },
       { status: 500 }
     )
   }

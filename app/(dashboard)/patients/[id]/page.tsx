@@ -628,45 +628,45 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-9">
-          <TabsTrigger value="overview" className="gap-2">
+        <TabsList className="flex w-full justify-start gap-1 overflow-x-auto">
+          <TabsTrigger value="overview" className="shrink-0 gap-1.5 px-3">
             <User className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('tabs.overview')}</span>
+            <span>{t('tabs.overview')}</span>
           </TabsTrigger>
-          <TabsTrigger value="dental-chart" className="gap-2">
+          <TabsTrigger value="dental-chart" className="shrink-0 gap-1.5 px-3">
             <Smile className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('tabs.dentalChart')}</span>
+            <span>{t('tabs.dentalChart')}</span>
           </TabsTrigger>
-          <TabsTrigger value="timeline" className="gap-2">
+          <TabsTrigger value="timeline" className="shrink-0 gap-1.5 px-3">
             <History className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('tabs.timeline')}</span>
+            <span>{t('tabs.timeline')}</span>
           </TabsTrigger>
-          <TabsTrigger value="documents" className="gap-2">
+          <TabsTrigger value="documents" className="shrink-0 gap-1.5 px-3">
             <FolderOpen className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('tabs.documents')}</span>
+            <span>{t('tabs.documents')}</span>
             <Badge variant="secondary" className="ml-1">
               {patient._count.documents}
             </Badge>
           </TabsTrigger>
-          <TabsTrigger value="appointments" className="gap-2">
+          <TabsTrigger value="appointments" className="shrink-0 gap-1.5 px-3">
             <Calendar className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('tabs.appointments')}</span>
+            <span>{t('tabs.appointments')}</span>
           </TabsTrigger>
-          <TabsTrigger value="treatments" className="gap-2">
+          <TabsTrigger value="treatments" className="shrink-0 gap-1.5 px-3">
             <Stethoscope className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('tabs.treatments')}</span>
+            <span>{t('tabs.treatments')}</span>
           </TabsTrigger>
-          <TabsTrigger value="billing" className="gap-2">
+          <TabsTrigger value="billing" className="shrink-0 gap-1.5 px-3">
             <CreditCard className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('tabs.billing')}</span>
+            <span>{t('tabs.billing')}</span>
           </TabsTrigger>
-          <TabsTrigger value="forms" className="gap-2">
+          <TabsTrigger value="forms" className="shrink-0 gap-1.5 px-3">
             <FileCheck className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('tabs.forms')}</span>
+            <span>{t('tabs.forms')}</span>
           </TabsTrigger>
-          <TabsTrigger value="insurance" className="gap-2">
+          <TabsTrigger value="insurance" className="shrink-0 gap-1.5 px-3">
             <Shield className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('tabs.insurance')}</span>
+            <span>{t('tabs.insurance')}</span>
           </TabsTrigger>
         </TabsList>
 
@@ -1345,17 +1345,26 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {patient.appointments.map((apt) => (
+                    {patient.appointments.map((apt: any) => {
+                      const aptTypeLabel = String(apt.appointmentType || '')
+                        .toLowerCase()
+                        .replaceAll('_', ' ')
+                        .replace(/\b\w/g, (c) => c.toUpperCase())
+                      const aptStatusLabel = String(apt.status || '')
+                        .toLowerCase()
+                        .replaceAll('_', ' ')
+                        .replace(/\b\w/g, (c) => c.toUpperCase())
+                      return (
                       <TableRow key={apt.id}>
                         <TableCell>
                           <div>
-                            <p className="font-medium">{fmt.formatDate(apt.scheduledDate)}</p>
-                            <p className="text-sm text-muted-foreground">
-                              {fmt.formatTime(apt.scheduledDate)}
+                            <p className="font-medium tabular-nums">{fmt.formatDate(apt.scheduledDate)}</p>
+                            <p className="text-sm text-muted-foreground tabular-nums">
+                              {apt.scheduledTime || fmt.formatTime(apt.scheduledDate)}
                             </p>
                           </div>
                         </TableCell>
-                        <TableCell>{apt.appointmentType}</TableCell>
+                        <TableCell>{aptTypeLabel}</TableCell>
                         <TableCell>
                           {apt.doctor
                             ? t('doctorName', {
@@ -1373,11 +1382,12 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                                   : 'secondary'
                             }
                           >
-                            {apt.status}
+                            {aptStatusLabel}
                           </Badge>
                         </TableCell>
                       </TableRow>
-                    ))}
+                      )
+                    })}
                   </TableBody>
                 </Table>
               )}
@@ -1505,17 +1515,31 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {patient.invoices.map((invoice) => {
-                      const totalPaid = invoice.payments.reduce(
-                        (sum: number, p: any) => sum + Number(p.amount),
-                        0
-                      )
+                    {patient.invoices.map((invoice: any) => {
+                      const totalPaid =
+                        invoice.paidAmount != null
+                          ? Number(invoice.paidAmount)
+                          : (invoice.payments || [])
+                              .filter((p: any) => p.status === 'COMPLETED')
+                              .reduce((sum: number, p: any) => sum + Number(p.amount), 0)
+                      const statusLabel = String(invoice.status || '')
+                        .toLowerCase()
+                        .replaceAll('_', ' ')
+                        .replace(/\b\w/g, (c) => c.toUpperCase())
                       return (
                         <TableRow key={invoice.id}>
-                          <TableCell className="font-medium">{invoice.invoiceNumber}</TableCell>
-                          <TableCell>{fmt.formatDate(invoice.createdAt)}</TableCell>
-                          <TableCell>{fmt.formatCurrency(invoice.totalAmount)}</TableCell>
-                          <TableCell>{fmt.formatCurrency(totalPaid)}</TableCell>
+                          <TableCell className="font-medium tabular-nums">
+                            {invoice.invoiceNo || invoice.invoiceNumber || '—'}
+                          </TableCell>
+                          <TableCell className="tabular-nums">
+                            {fmt.formatDate(invoice.createdAt)}
+                          </TableCell>
+                          <TableCell className="tabular-nums">
+                            {fmt.formatCurrency(invoice.totalAmount)}
+                          </TableCell>
+                          <TableCell className="tabular-nums">
+                            {fmt.formatCurrency(totalPaid)}
+                          </TableCell>
                           <TableCell>
                             <Badge
                               variant={
@@ -1526,7 +1550,7 @@ export default function PatientDetailPage({ params }: { params: Promise<{ id: st
                                     : 'secondary'
                               }
                             >
-                              {invoice.status}
+                              {statusLabel}
                             </Badge>
                           </TableCell>
                         </TableRow>

@@ -380,39 +380,58 @@ enum StaffInviteStatus {
 
 // ==================== STAFF MANAGEMENT ====================
 
+enum StaffEngagementType {
+  FULL_TIME
+  PART_TIME
+  VISITING
+  CONSULTANT
+}
+
+enum PatientVisibility {
+  ALL
+  ASSIGNED_ONLY
+}
+
 model Staff {
-  id               String    @id @default(cuid())
-  hospitalId       String
-  userId           String    @unique
-  employeeId       String
-  firstName        String
-  lastName         String
-  dateOfBirth      DateTime?
-  gender           Gender?
-  phone            String
-  alternatePhone   String?
-  email            String
-  address          String?   @db.Text
-  city             String?
-  state            String?
-  pincode          String?
-  aadharNumber     String?
-  panNumber        String?
-  qualification    String?
-  specialization   String?
-  licenseNumber    String?
-  joiningDate      DateTime  @default(now())
-  salary           Decimal?  @db.Decimal(10, 2)
-  bankAccountNo    String?
-  bankIfsc         String?
-  emergencyContact String?
-  emergencyPhone   String?
-  isActive         Boolean   @default(true)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  id                  String              @id @default(cuid())
+  hospitalId          String
+  userId              String?             @unique
+  employeeId          String
+  firstName           String
+  lastName            String
+  dateOfBirth         DateTime?
+  gender              Gender?
+  phone               String
+  alternatePhone      String?
+  email               String
+  address             String?             @db.Text
+  city                String?
+  state               String?
+  pincode             String?
+  aadharNumber        String?
+  panNumber           String?
+  qualification       String?
+  specialization      String?
+  licenseNumber       String?
+  registrationCouncil String?
+  signaturePath       String?
+  engagementType      StaffEngagementType @default(FULL_TIME)
+  isPracticingDoctor  Boolean             @default(false)
+  patientVisibility   PatientVisibility   @default(ALL)
+  consultationFee     Decimal?            @db.Decimal(10, 2)
+  defaultSharePercent Decimal?            @db.Decimal(5, 2)
+  joiningDate         DateTime            @default(now())
+  salary              Decimal?            @db.Decimal(10, 2)
+  bankAccountNo       String?
+  bankIfsc            String?
+  emergencyContact    String?
+  emergencyPhone      String?
+  isActive            Boolean             @default(true)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 
   hospital           Hospital            @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
-  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user               User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
   appointments       Appointment[]       @relation("DoctorAppointments")
   treatments         Treatment[]
   prescriptions      Prescription[]

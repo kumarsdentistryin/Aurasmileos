@@ -1,15 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuthAndRole } from '@/lib/api-helpers'
+import { CLINIC_DESK_ROLES, requireAuthAndRole } from '@/lib/api-helpers'
 import prisma from '@/lib/prisma'
-import path from 'path'
 import { randomUUID } from 'crypto'
 import { buildStorageKey, getStorage } from '@/lib/storage'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'application/pdf': '.pdf',
+  'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+}
+
 // GET /api/patients/[id]/documents - Get all documents for a patient
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...CLINIC_DESK_ROLES, 'ACCOUNTANT'])
 
   if (error || !hospitalId) {
     return (
@@ -77,7 +86,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching documents:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to fetch documents') },
+      { error: await translateError('Failed to fetch documents') },
       { status: 500 }
     )
   }
@@ -85,7 +94,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // POST /api/patients/[id]/documents - Upload a document
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId, user } = await requireAuthAndRole()
+  const { error, hospitalId, user } = await requireAuthAndRole([...CLINIC_DESK_ROLES])
 
   if (error || !hospitalId) {
     return (
@@ -170,13 +179,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       }
     }
 
-    // Stored name is a UUID, so nothing attacker-controlled reaches the key.
-    // The extension is kept for content-type sniffing on the way back out and
-    // is reduced to a safe character set first.
-    const ext = path
-      .extname(file.name)
-      .toLowerCase()
-      .replace(/[^.a-z0-9]/g, '')
+    // Stored name is a UUID + extension derived strictly from validated MIME type.
+    const ext = MIME_TO_EXT[file.type] || ''
     const fileName = `${randomUUID()}${ext}`
 
     // Tenant-prefixed storage key. Whether this lands on local disk or in a
@@ -222,7 +226,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } catch (error: any) {
     logger.error({ err: error }, 'Error uploading document:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to upload document') },
+      { error: await translateError('Failed to upload document') },
       { status: 500 }
     )
   }

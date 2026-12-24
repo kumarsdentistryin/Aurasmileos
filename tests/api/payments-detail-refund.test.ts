@@ -273,7 +273,7 @@ describe('Payments Detail & Refund API', () => {
       )
     })
 
-    it('processes partial refund', async () => {
+    it('processes partial refund and keeps payment COMPLETED for remaining balance', async () => {
       ;(prisma.payment.findUnique as any)
         .mockResolvedValueOnce({
           id: 'pay-1',
@@ -293,7 +293,7 @@ describe('Payments Detail & Refund API', () => {
         })
         .mockResolvedValueOnce({
           id: 'pay-1',
-          status: 'REFUNDED',
+          status: 'COMPLETED',
           refundAmount: 500,
         })
       ;(prisma.payment.update as any).mockResolvedValue({})
@@ -301,9 +301,54 @@ describe('Payments Detail & Refund API', () => {
 
       const res = await refundModule.POST(makeRequest('POST', { refundAmount: 500 }), ctx)
       expect(res.status).toBe(200)
+      expect(prisma.payment.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'COMPLETED', refundAmount: 500 }),
+        })
+      )
       expect(prisma.invoice.update).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({ status: 'PARTIALLY_PAID' }),
+        })
+      )
+    })
+
+    it('processes second partial refund cumulatively and marks payment REFUNDED', async () => {
+      ;(prisma.payment.findUnique as any)
+        .mockResolvedValueOnce({
+          id: 'pay-1',
+          status: 'COMPLETED',
+          amount: 1000,
+          refundAmount: 500,
+          invoiceId: 'inv-1',
+          invoice: { paidAmount: 500, totalAmount: 1000, status: 'PARTIALLY_PAID' },
+        })
+        .mockResolvedValueOnce({
+          id: 'pay-1',
+          status: 'COMPLETED',
+          amount: 1000,
+          refundAmount: 500,
+          invoiceId: 'inv-1',
+          invoice: { paidAmount: 500, totalAmount: 1000, status: 'PARTIALLY_PAID' },
+        })
+        .mockResolvedValueOnce({
+          id: 'pay-1',
+          status: 'REFUNDED',
+          refundAmount: 1000,
+        })
+      ;(prisma.payment.update as any).mockResolvedValue({})
+      ;(prisma.invoice.update as any).mockResolvedValue({})
+
+      const res = await refundModule.POST(makeRequest('POST', { refundAmount: 500 }), ctx)
+      expect(res.status).toBe(200)
+      expect(prisma.payment.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'REFUNDED', refundAmount: 1000 }),
+        })
+      )
+      expect(prisma.invoice.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'REFUNDED', paidAmount: 0, balanceAmount: 1000 }),
         })
       )
     })
@@ -343,12 +388,12 @@ describe('Payments Detail & Refund API', () => {
       expect(body.error).toContain('completed')
     })
 
-    it('returns 400 for already refunded payment', async () => {
+    it('returns 400 for already fully refunded payment', async () => {
       ;(prisma.payment.findUnique as any).mockResolvedValue({
         id: 'pay-1',
         status: 'COMPLETED',
         amount: 1000,
-        refundAmount: 500,
+        refundAmount: 1000,
         invoice: {},
       })
 

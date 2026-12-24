@@ -89,7 +89,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   } catch (error: any) {
     logger.error({ err: error }, 'Error updating lab order status:')
     return NextResponse.json(
-      { error: await translateError('Failed to update lab order status'), details: error.message },
+      { error: await translateError('Failed to update lab order status') },
       { status: 500 }
     )
   }

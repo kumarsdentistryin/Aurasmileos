@@ -142,7 +142,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     logger.error({ err }, 'Validation error:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Validation failed') },
+      { error: await translateError('Validation failed') },
       { status: 500 }
     )
   }

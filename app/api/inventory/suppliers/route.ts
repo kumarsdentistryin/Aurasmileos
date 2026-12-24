@@ -15,7 +15,7 @@ function parseStatus(value: string): SupplierStatus | null {
 
 // GET - Fetch all suppliers
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
 
   if (error || !hospitalId) {
     return (
@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching suppliers:')
     return NextResponse.json(
-      { error: await translateError('Failed to fetch suppliers'), details: error.message },
+      { error: await translateError('Failed to fetch suppliers') },
       { status: 500 }
     )
   }
@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
 
 // POST - Create new supplier
 export async function POST(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
 
   if (error || !hospitalId) {
     return (
@@ -184,7 +184,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Error creating supplier:')
     return NextResponse.json(
-      { error: await translateError('Failed to create supplier'), details: error.message },
+      { error: await translateError('Failed to create supplier') },
       { status: 500 }
     )
   }

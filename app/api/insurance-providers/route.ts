@@ -5,7 +5,12 @@ import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 
 export async function GET(req: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'ACCOUNTANT'])
+  const { error, hospitalId } = await requireAuthAndRole([
+    'ADMIN',
+    'ACCOUNTANT',
+    'DOCTOR',
+    'RECEPTIONIST',
+  ])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

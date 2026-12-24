@@ -148,6 +148,7 @@ export async function POST(req: NextRequest) {
           break
       }
     } catch (batchErr: any) {
+      logger.error({ err: batchErr, jobId }, 'Data import batch failed')
       await prisma.dataImportJob.update({
         where: { id: jobId },
         data: {
@@ -165,7 +166,7 @@ export async function POST(req: NextRequest) {
           totalRows: parsed.totalRows,
           imported: successCount,
           skipped: errorCount,
-          errors: [{ row: 0, message: batchErr.message }],
+          errors: [{ row: 0, message: 'Import stopped due to an error. Check your file and try again.' }],
           ...(credentials.length > 0 && { credentials }),
         },
         { headers: { 'Cache-Control': 'no-store' } }
@@ -217,7 +218,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     logger.error({ err }, 'Data import commit error:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Import failed') },
+      { error: await translateError('Import failed. Please try again.') },
       { status: 500 }
     )
   }
@@ -769,6 +770,8 @@ async function importPayments(
     invoiceLookup.set(inv.invoiceNo.toLowerCase(), inv.id)
   })
 
+  const validStatuses = new Set(['PENDING', 'COMPLETED', 'FAILED', 'REFUNDED', 'CANCELLED'])
+
   for (const row of rows) {
     try {
       const invoiceId =
@@ -782,33 +785,101 @@ async function importPayments(
         throw new Error(`Row ${row._rowNum}: Invoice not found`)
       }
 
-      if (!row.amount || !row.paymentMethod) {
+      const numericAmount = Number(row.amount)
+      const amountPaise = Math.round(numericAmount * 100)
+      if (!Number.isFinite(numericAmount) || amountPaise <= 0 || !row.paymentMethod) {
         if (skipErrors) {
           errorCount++
-          errors.push({ row: row._rowNum, message: 'Amount and paymentMethod are required' })
+          errors.push({
+            row: row._rowNum,
+            message: 'Positive numeric amount and paymentMethod are required',
+          })
           continue
         }
-        throw new Error(`Row ${row._rowNum}: Amount and paymentMethod are required`)
+        throw new Error(`Row ${row._rowNum}: Positive amount and paymentMethod are required`)
       }
+
+      const status = validStatuses.has(String(row.status || 'COMPLETED').toUpperCase())
+        ? String(row.status || 'COMPLETED').toUpperCase()
+        : 'COMPLETED'
 
       const paymentNo =
         row.paymentNo || (await generateId(hospitalId, 'payment', 'PAY', 'paymentNo'))
 
-      await prisma.payment.create({
-        data: {
-          hospitalId,
-          paymentNo,
-          invoiceId,
-          amount: row.amount,
-          paymentMethod: row.paymentMethod,
-          paymentDate: row.paymentDate || new Date(),
-          transactionId: row.transactionId || undefined,
-          bankName: row.bankName || undefined,
-          chequeNumber: row.chequeNumber || undefined,
-          upiId: row.upiId || undefined,
-          status: row.status || 'COMPLETED',
-          notes: row.notes || undefined,
-        },
+      // Idempotency: if a payment with this paymentNo already exists in this clinic, skip it.
+      if (row.paymentNo) {
+        const existingPayment = await prisma.payment.findFirst({
+          where: { hospitalId, paymentNo },
+          select: { id: true },
+        })
+        if (existingPayment) {
+          if (skipErrors) {
+            errorCount++
+            errors.push({ row: row._rowNum, message: `Payment "${paymentNo}" already exists` })
+            continue
+          }
+          throw new Error(`Row ${row._rowNum}: Payment "${paymentNo}" already exists`)
+        }
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.payment.create({
+          data: {
+            hospitalId,
+            paymentNo,
+            invoiceId,
+            amount: amountPaise / 100,
+            paymentMethod: row.paymentMethod,
+            paymentDate: row.paymentDate || new Date(),
+            transactionId: row.transactionId || undefined,
+            bankName: row.bankName || undefined,
+            chequeNumber: row.chequeNumber || undefined,
+            upiId: row.upiId || undefined,
+            status: status as any,
+            notes: row.notes || undefined,
+          },
+        })
+
+        // Recompute invoice paidAmount, balanceAmount, and status from ledger in integer paise.
+        const invoice = await tx.invoice.findUnique({
+          where: { id: invoiceId },
+          select: { id: true, totalAmount: true, status: true },
+        })
+        if (invoice) {
+          const allPayments = await tx.payment.findMany({
+            where: {
+              invoiceId,
+              hospitalId,
+              status: { in: ['COMPLETED', 'REFUNDED'] },
+            },
+            select: { amount: true, refundAmount: true },
+          })
+          const totalPaise = Math.round(Number(invoice.totalAmount) * 100)
+          const netPaidPaise = allPayments.reduce((sum, p) => {
+            const amt = Math.round(Number(p.amount) * 100)
+            const ref = Math.round(Number(p.refundAmount ?? 0) * 100)
+            return sum + Math.max(0, amt - ref)
+          }, 0)
+          const balancePaise = Math.max(0, totalPaise - netPaidPaise)
+
+          let nextStatus = invoice.status
+          if (invoice.status !== 'CANCELLED') {
+            if (netPaidPaise >= totalPaise && totalPaise > 0) {
+              nextStatus = 'PAID'
+            } else if (netPaidPaise > 0) {
+              nextStatus = 'PARTIALLY_PAID'
+            }
+          }
+
+          await tx.invoice.update({
+            where: { id: invoiceId },
+            data: {
+              paidAmount: netPaidPaise / 100,
+              balanceAmount: balancePaise / 100,
+              status: nextStatus,
+            },
+          })
+        }
       })
       successCount++
     } catch (err: any) {

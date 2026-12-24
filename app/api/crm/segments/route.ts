@@ -34,11 +34,11 @@ export async function GET(request: NextRequest) {
         appointments: {
           select: { scheduledDate: true, status: true },
           orderBy: { scheduledDate: 'desc' },
-          take: 1,
+          take: 20,
         },
         invoices: {
           select: { totalAmount: true },
-          where: { status: { not: 'CANCELLED' } },
+          where: { status: { notIn: ['DRAFT', 'CANCELLED', 'REFUNDED'] } },
         },
       },
     })
@@ -72,6 +72,10 @@ export async function GET(request: NextRequest) {
       const lastVisit = patient.appointments[0]?.scheduledDate
         ? new Date(patient.appointments[0].scheduledDate)
         : null
+      const visitsLastYear = (patient.appointments || []).filter(
+        (a: any) =>
+          a.status === 'COMPLETED' && new Date(a.scheduledDate) >= oneYearAgo
+      ).length
 
       const patientInfo = {
         id: patient.id,
@@ -86,6 +90,11 @@ export async function GET(request: NextRequest) {
       // High value (can overlap with other segments)
       if (patient.totalSpend >= highValueThreshold && highValueThreshold > 0) {
         segments.highValue.push(patientInfo)
+      }
+
+      // Loyal: 4+ completed visits in last year AND visited in last 6 months (can overlap)
+      if (visitsLastYear >= 4 && lastVisit && lastVisit > sixMonthsAgo) {
+        segments.loyal.push(patientInfo)
       }
 
       // New patient

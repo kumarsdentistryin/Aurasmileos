@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     logger.error({ err }, 'Data import upload error:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Upload failed') },
+      { error: await translateError('Upload failed') },
       { status: 500 }
     )
   }

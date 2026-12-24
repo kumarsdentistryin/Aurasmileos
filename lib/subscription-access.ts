@@ -5,6 +5,7 @@ export interface SubscriptionAccessInput {
   trialEndsAt: string | null
   currentPeriodEnd: string | null
   dunningGraceUntil: string | null
+  cancelAtPeriodEnd?: boolean
 }
 
 export function effectiveSubscriptionStatus(
@@ -19,7 +20,7 @@ export function effectiveSubscriptionStatus(
     state.currentPeriodEnd &&
     new Date(state.currentPeriodEnd) <= now
   ) {
-    return 'PAST_DUE'
+    return state.cancelAtPeriodEnd ? 'CANCELLED' : 'PAST_DUE'
   }
   if (
     state.status === 'PAST_DUE' &&
@@ -42,8 +43,10 @@ export function subscriptionAccess(state: SubscriptionAccessInput, now = new Dat
         ? 'Your trial or subscription has ended. Your clinic data is still available to view and export. Upgrade to continue adding or editing records.'
         : status === 'CANCELLED'
           ? 'Your subscription is cancelled. Your clinic data is still available to view and export.'
-          : status === 'PAST_DUE'
-            ? 'Payment is past due. Please renew soon to avoid read-only access.'
-            : null,
+          : status === 'ACTIVE' && state.cancelAtPeriodEnd && state.currentPeriodEnd
+            ? `Your subscription is scheduled to cancel on ${new Date(state.currentPeriodEnd).toLocaleDateString('en-IN')}. You keep full access until then.`
+            : status === 'PAST_DUE'
+              ? 'Payment is past due. Please renew soon to avoid read-only access.'
+              : null,
   }
 }

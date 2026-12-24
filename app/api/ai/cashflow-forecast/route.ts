@@ -192,7 +192,7 @@ Consider weekday/weekend patterns. Flag shortfalls. Return ONLY valid JSON, no m
   } catch (error: any) {
     logger.error({ err: error }, 'Cash flow forecast error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to generate forecast') },
+      { error: await translateError('Failed to generate forecast') },
       { status: error.message?.includes('Unauthorized') ? 401 : 500 }
     )
   }

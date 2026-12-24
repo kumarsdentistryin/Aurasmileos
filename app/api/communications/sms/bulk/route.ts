@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Bulk SMS send error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to send bulk SMS') },
+      { error: await translateError('Failed to send bulk SMS') },
       { status: 500 }
     )
   }

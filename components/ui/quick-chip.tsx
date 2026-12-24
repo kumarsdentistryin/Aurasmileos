@@ -63,14 +63,13 @@ export function QuickChip({
         'inline-flex items-center gap-1.5 rounded-md border font-medium',
         'transition-all duration-150 select-none',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-        size === 'sm' ? 'min-h-[28px] px-2 py-1 text-xs'
-                      : 'min-h-[32px] px-3 py-1.5 text-sm',
+        size === 'sm' ? 'min-h-7 px-2 py-1 text-xs' : 'min-h-8 px-3 py-1.5 text-sm',
         active ? colors.active : colors.base,
         disabled && 'pointer-events-none opacity-50',
         className
       )}
     >
-      {icon && <span className="flex-shrink-0">{icon}</span>}
+      {icon && <span className="shrink-0">{icon}</span>}
       {label}
     </motion.button>
   )

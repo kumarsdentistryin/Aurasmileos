@@ -406,8 +406,12 @@ export function formatDateTime(date: Date | string | null | undefined, locale?: 
   return baseFormatDateTime(date, { locale, hour12: true })
 }
 
-// Generate Invoice Number
-export async function generateInvoiceNo(prisma: any, prefix: string = 'INV'): Promise<string> {
+// Generate Invoice Number (scoped to hospitalId when provided)
+export async function generateInvoiceNo(
+  prisma: any,
+  prefix: string = 'INV',
+  hospitalId?: string
+): Promise<string> {
   const now = new Date()
   const year = now.getFullYear()
   const month = String(now.getMonth() + 1).padStart(2, '0')
@@ -415,6 +419,7 @@ export async function generateInvoiceNo(prisma: any, prefix: string = 'INV'): Pr
 
   const lastInvoice = await prisma.invoice.findFirst({
     where: {
+      ...(hospitalId ? { hospitalId } : {}),
       invoiceNo: {
         startsWith: datePrefix,
       },
@@ -428,15 +433,19 @@ export async function generateInvoiceNo(prisma: any, prefix: string = 'INV'): Pr
   })
 
   if (lastInvoice) {
-    const lastNumber = parseInt(lastInvoice.invoiceNo.slice(-4))
+    const lastNumber = parseInt(lastInvoice.invoiceNo.slice(-4), 10)
     return `${datePrefix}${String(lastNumber + 1).padStart(4, '0')}`
   }
 
   return `${datePrefix}0001`
 }
 
-// Generate Payment Number
-export async function generatePaymentNo(prisma: any, prefix: string = 'PAY'): Promise<string> {
+// Generate Payment Number (scoped to hospitalId when provided)
+export async function generatePaymentNo(
+  prisma: any,
+  prefix: string = 'PAY',
+  hospitalId?: string
+): Promise<string> {
   const now = new Date()
   const year = now.getFullYear()
   const month = String(now.getMonth() + 1).padStart(2, '0')
@@ -444,6 +453,7 @@ export async function generatePaymentNo(prisma: any, prefix: string = 'PAY'): Pr
 
   const lastPayment = await prisma.payment.findFirst({
     where: {
+      ...(hospitalId ? { hospitalId } : {}),
       paymentNo: {
         startsWith: datePrefix,
       },
@@ -457,15 +467,19 @@ export async function generatePaymentNo(prisma: any, prefix: string = 'PAY'): Pr
   })
 
   if (lastPayment) {
-    const lastNumber = parseInt(lastPayment.paymentNo.slice(-4))
+    const lastNumber = parseInt(lastPayment.paymentNo.slice(-4), 10)
     return `${datePrefix}${String(lastNumber + 1).padStart(4, '0')}`
   }
 
   return `${datePrefix}0001`
 }
 
-// Generate Insurance Claim Number
-export async function generateClaimNo(prisma: any, prefix: string = 'CLM'): Promise<string> {
+// Generate Insurance Claim Number (scoped to hospitalId when provided)
+export async function generateClaimNo(
+  prisma: any,
+  prefix: string = 'CLM',
+  hospitalId?: string
+): Promise<string> {
   const now = new Date()
   const year = now.getFullYear()
   const month = String(now.getMonth() + 1).padStart(2, '0')
@@ -473,6 +487,7 @@ export async function generateClaimNo(prisma: any, prefix: string = 'CLM'): Prom
 
   const lastClaim = await prisma.insuranceClaim.findFirst({
     where: {
+      ...(hospitalId ? { hospitalId } : {}),
       claimNumber: {
         startsWith: datePrefix,
       },
@@ -486,7 +501,7 @@ export async function generateClaimNo(prisma: any, prefix: string = 'CLM'): Prom
   })
 
   if (lastClaim) {
-    const lastNumber = parseInt(lastClaim.claimNumber.slice(-4))
+    const lastNumber = parseInt(lastClaim.claimNumber.slice(-4), 10)
     return `${datePrefix}${String(lastNumber + 1).padStart(4, '0')}`
   }
 

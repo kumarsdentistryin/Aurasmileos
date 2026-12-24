@@ -73,15 +73,19 @@ describe('a route’s errors', () => {
     vi.doMock('@/lib/i18n/request', () => ({
       getLocaleForApiRequest: vi.fn().mockResolvedValue('de-DE'),
     }))
-    vi.doMock('@/lib/api-helpers', () => ({
-      requireAuthAndRole: vi.fn().mockResolvedValue({
-        error: null,
-        hospitalId: 'h1',
-        user: { id: 'u1', role: 'ADMIN' },
-        session: { user: { id: 'u1', role: 'ADMIN', hospitalId: 'h1' } },
-      }),
-      getAuthenticatedHospital: vi.fn(),
-    }))
+    vi.doMock('@/lib/api-helpers', async () => {
+      const { CLINIC_DESK_ROLES } = await vi.importActual<typeof import('@/lib/roles')>('@/lib/roles')
+      return {
+        CLINIC_DESK_ROLES,
+        requireAuthAndRole: vi.fn().mockResolvedValue({
+          error: null,
+          hospitalId: 'h1',
+          user: { id: 'u1', role: 'ADMIN' },
+          session: { user: { id: 'u1', role: 'ADMIN', hospitalId: 'h1' } },
+        }),
+        getAuthenticatedHospital: vi.fn(),
+      }
+    })
     vi.doMock('@/lib/prisma', () => {
       const prisma = {
         patient: {

@@ -277,7 +277,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching patient timeline:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to fetch timeline') },
+      { error: await translateError('Failed to fetch timeline') },
       { status: 500 }
     )
   }

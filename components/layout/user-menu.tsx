@@ -25,8 +25,8 @@ interface UserMenuProps {
 }
 
 const roleColors: Record<string, string> = {
-  ADMIN: 'destructive',
-  DOCTOR: 'default',
+  ADMIN: 'default',
+  DOCTOR: 'secondary',
   RECEPTIONIST: 'secondary',
   ACCOUNTANT: 'outline',
   NURSE: 'secondary',
@@ -71,14 +71,16 @@ export function UserMenu({ user }: UserMenuProps) {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push('/settings')}>
+        <DropdownMenuItem onClick={() => router.push('/settings/profile')}>
           <User className="mr-2 h-4 w-4" />
           <span>{t('profile')}</span>
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => router.push('/settings')}>
-          <Settings className="mr-2 h-4 w-4" />
-          <span>{t('settings')}</span>
-        </DropdownMenuItem>
+        {user.role === 'ADMIN' && (
+          <DropdownMenuItem onClick={() => router.push('/settings')}>
+            <Settings className="mr-2 h-4 w-4" />
+            <span>{t('settings')}</span>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="text-destructive focus:text-destructive"

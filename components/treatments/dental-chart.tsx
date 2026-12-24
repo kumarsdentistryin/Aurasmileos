@@ -36,14 +36,26 @@ interface DentalChartEntry {
   id: string
   toothNumber: number
   condition: string
-  surfaces: string | null
+  surfaces?: string | null
+  mesial?: boolean
+  distal?: boolean
+  occlusal?: boolean
+  buccal?: boolean
+  lingual?: boolean
   notes: string | null
-  recordedDate: string
-  isActive: boolean
+  recordedDate?: string
+  diagnosedDate?: string
+  resolvedDate?: string | null
+  isActive?: boolean
   recordedBy?: {
     firstName: string
     lastName: string
   }
+}
+
+function isEntryActive(entry: DentalChartEntry): boolean {
+  if (typeof entry.isActive === 'boolean') return entry.isActive
+  return !entry.resolvedDate
 }
 
 interface DentalChartProps {
@@ -122,8 +134,8 @@ export function DentalChart({
   const getToothCondition = (toothNumber: number): string => {
     const toothEntries = chartData[toothNumber]
     if (!toothEntries || toothEntries.length === 0) return 'HEALTHY'
-    // Return the most recent active entry's condition
-    const activeEntry = toothEntries.find((e) => e.isActive)
+    // Return the most recent active entry's condition (supports both isActive and resolvedDate === null shapes)
+    const activeEntry = toothEntries.find(isEntryActive)
     return activeEntry?.condition || 'HEALTHY'
   }
 

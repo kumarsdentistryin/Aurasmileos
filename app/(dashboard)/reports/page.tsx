@@ -44,17 +44,18 @@ import {
 
 import { ReportBuilder } from '@/components/ai/report-builder'
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
+import { useToast } from '@/hooks/use-toast'
 
-// Chart colors
+// Teal-anchored clinical chart palette (avoids generic rainbow defaults)
 const CHART_COLORS = [
-  '#0088FE',
-  '#00C49F',
-  '#FFBB28',
-  '#FF8042',
-  '#8884D8',
-  '#82CA9D',
-  '#FFC658',
-  '#FF6B6B',
+  '#0F766E',
+  '#0D9488',
+  '#14B8A6',
+  '#334155',
+  '#64748B',
+  '#D97706',
+  '#0369A1',
+  '#94A3B8',
 ]
 
 // Date range preset values; labels come from the catalogue (reports.preset.*).
@@ -157,6 +158,7 @@ export default function ReportsPage() {
   const tMethod = useTranslations('billing.paymentMethods')
   const tRole = useTranslations('staff.role')
   const { formatCurrency: fmtCurrency } = useClinicFormatters()
+  const { toast } = useToast()
   const [loading, setLoading] = useState(true)
   const [datePreset, setDatePreset] = useState('this_month')
   const [dateFrom, setDateFrom] = useState('')
@@ -243,7 +245,10 @@ export default function ReportsPage() {
       document.body.removeChild(a)
     } catch (error) {
       console.error('Export error:', error)
-      alert(t('exportFailed'))
+      toast({
+        variant: 'destructive',
+        title: t('exportFailed'),
+      })
     } finally {
       setExporting(false)
     }
@@ -364,7 +369,7 @@ export default function ReportsPage() {
                   <>
                     <div className="text-2xl font-bold">{patientAnalytics?.newPatients || 0}</div>
                     <p className="text-xs text-muted-foreground">
-                      {patientAnalytics
+                      {patientAnalytics && patientAnalytics.totalPatients > 0
                         ? formatPercentage(
                             (patientAnalytics.newPatients / patientAnalytics.totalPatients) * 100
                           )
@@ -390,7 +395,7 @@ export default function ReportsPage() {
                       {patientAnalytics?.returningPatients || 0}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {patientAnalytics
+                      {patientAnalytics && patientAnalytics.totalPatients > 0
                         ? formatPercentage(
                             (patientAnalytics.returningPatients / patientAnalytics.totalPatients) *
                               100

@@ -128,7 +128,7 @@ export function VoiceOrb({ state, audioLevel, size = 120, onPress, disabled }: V
           </svg>
         )}
         {state === 'listening' && (
-          <span className="flex items-center gap-[3px]">
+          <span className="flex items-center gap-0.75">
             {[0, 1, 2, 3, 4].map((i) => (
               <span
                 key={i}

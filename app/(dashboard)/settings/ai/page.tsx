@@ -45,8 +45,6 @@ export default function AISettingsPage() {
   const [apiKeyStatus, setApiKeyStatus] = useState<'unknown' | 'configured' | 'missing'>('unknown')
 
   useEffect(() => {
-    setLoading(false)
-
     // Load settings
     fetch('/api/settings')
       .then((r) => {
@@ -98,14 +96,17 @@ export default function AISettingsPage() {
         value: String(value),
         category: 'ai',
       }))
-      await fetch('/api/settings', {
+      const res = await fetch('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ settings: settingsArr }),
       })
+      if (!res.ok) {
+        throw new Error('Could not save settings. Please try again.')
+      }
       setSaved(true)
     } catch {
-      // show error
+      setSaved(false)
     } finally {
       setSaving(false)
     }

@@ -123,7 +123,7 @@ export function HomeFloorPreview() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <p className="text-[28px] font-medium tracking-tight text-slate-900">Today</p>
-              <p className="text-[13px] text-slate-500">Live Operatory Floor · 3 Chairs</p>
+              <p className="text-[13px] text-slate-500">Sample clinic · Illustrative data (3 chairs)</p>
             </div>
             <p className="mt-1 text-[13px] text-slate-500">
               5 patients today
@@ -153,7 +153,7 @@ export function HomeFloorPreview() {
           {LANES.map((lane) => (
             <section
               key={lane.title}
-              className="flex min-h-[400px] flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+              className="flex min-h-100 flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
             >
               <header className="flex items-center justify-between border-b border-slate-200/80 px-3 py-2.5">
                 <div className="flex items-center gap-2">

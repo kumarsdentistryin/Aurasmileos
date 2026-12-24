@@ -21,8 +21,8 @@ export async function POST() {
     ...current,
     plan: 'TRIAL',
     status: 'TRIALING',
-    chairsLimit: 3,
-    smsCredits: 100,
+    chairsLimit: -1,
+    smsCredits: 50,
     trialEndsAt,
   })
 

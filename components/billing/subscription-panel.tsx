@@ -75,6 +75,17 @@ export function SubscriptionPanel() {
     }
   }
 
+  const loadRazorpayScript = () =>
+    new Promise<boolean>((resolve) => {
+      if (typeof window !== 'undefined' && (window as any).Razorpay) return resolve(true)
+      const script = document.createElement('script')
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+      script.async = true
+      script.onload = () => resolve(true)
+      script.onerror = () => resolve(false)
+      document.body.appendChild(script)
+    })
+
   const handleSubscribe = async (planId: 'STARTER' | 'GROWTH' | 'PRO') => {
     setBusy(true)
     try {
@@ -85,10 +96,40 @@ export function SubscriptionPanel() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Something went wrong, please try again')
-      toast({
-        title: 'Payment order created',
-        description: `Order ${data.orderId} (₹${data.totalInr} incl. 18% GST). Complete payment to activate the plan; if the payment window does not open, contact support before paying again.`,
+
+      const loaded = await loadRazorpayScript()
+      if (!loaded || !(window as any).Razorpay) {
+        toast({
+          variant: 'destructive',
+          title: 'Could not load payment window',
+          description: `Order ${data.orderId} was created, but Razorpay Checkout could not load. Please retry in a moment.`,
+        })
+        return
+      }
+
+      const rzp = new (window as any).Razorpay({
+        key: data.keyId,
+        amount: data.amountPaise,
+        currency: data.currency || 'INR',
+        name: 'AuraSmile OS',
+        description: `AuraSmile OS (${cycle === 'ANNUAL' ? 'Annual' : 'Monthly'})`,
+        order_id: data.orderId,
+        theme: { color: '#0F766E' },
+        handler: () => {
+          toast({
+            title: 'Payment received',
+            description:
+              'Confirming your payment. Entitlements update automatically as soon as the webhook verifies it.',
+          })
+          setTimeout(load, 2500)
+        },
+        modal: {
+          ondismiss: () => {
+            setBusy(false)
+          },
+        },
       })
+      rzp.open()
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Checkout failed', description: err.message })
     } finally {
@@ -127,11 +168,23 @@ export function SubscriptionPanel() {
               <CreditCard className="h-5 w-5" />
               Subscription &amp; Entitlements
             </CardTitle>
-            <CardDescription>Plan limits and prices. Prices exclude 18% GST.</CardDescription>
+            <CardDescription>
+              One flat plan for your entire clinic — no extra per-chair fees, no GST charged.
+            </CardDescription>
           </div>
           <Badge variant={sub.status === 'ACTIVE' ? 'default' : 'secondary'}>
-            {sub.plan === 'TRIAL' ? 'Free Trial' : sub.plan} ·{' '}
-            {sub.status === 'TRIALING' ? 'Trial active' : sub.status}
+            {sub.plan === 'TRIAL' ? 'Free Trial' : 'AuraSmile OS'} ·{' '}
+            {sub.status === 'TRIALING'
+              ? 'Trial active'
+              : sub.status === 'ACTIVE'
+                ? 'Active'
+                : sub.status === 'PAST_DUE'
+                  ? 'Past due'
+                  : sub.status === 'CANCELLED'
+                    ? 'Cancelled'
+                    : sub.status === 'EXPIRED'
+                      ? 'Expired'
+                      : sub.status}
           </Badge>
         </div>
       </CardHeader>
@@ -169,7 +222,7 @@ export function SubscriptionPanel() {
           <div>
             <div className="text-xs text-muted-foreground">Current Plan</div>
             <div className="text-base font-semibold">
-              {sub.plan === 'TRIAL' ? 'Free Trial' : sub.plan}
+              {sub.plan === 'TRIAL' ? 'Free Trial' : 'AuraSmile OS'}
             </div>
           </div>
           <div>
@@ -215,7 +268,7 @@ export function SubscriptionPanel() {
               variant={cycle === 'ANNUAL' ? 'default' : 'outline'}
               onClick={() => setCycle('ANNUAL')}
             >
-              Annual (10× monthly · 2 months free)
+              Annual (₹4,999/yr · save ₹989)
             </Button>
           </div>
           {!sub.trialEndsAt && sub.status !== 'ACTIVE' && sub.status !== 'TRIALING' && (
@@ -243,10 +296,10 @@ export function SubscriptionPanel() {
                     <h4 className="font-semibold">{p.name}</h4>
                     {isCurrent && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
                   </div>
-                  <div className="mt-1 text-2xl font-bold">
+                  <div className="mt-1 text-2xl font-bold tabular-nums">
                     ₹{price.toLocaleString('en-IN')}
                     <span className="text-xs font-normal text-muted-foreground">
-                      /{cycle === 'ANNUAL' ? 'yr' : 'mo'} + 18% GST
+                      /{cycle === 'ANNUAL' ? 'yr' : 'mo'} flat · no GST
                     </span>
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">{p.description}</p>
@@ -259,7 +312,7 @@ export function SubscriptionPanel() {
                   variant={isCurrent ? 'outline' : 'default'}
                   onClick={() => handleSubscribe(p.id)}
                 >
-                  {isCurrent ? 'Renew Plan' : `Upgrade to ${p.name}`}
+                  {isCurrent ? 'Renew Plan' : 'Subscribe to AuraSmile OS'}
                 </Button>
               </div>
             )
@@ -273,12 +326,12 @@ export function SubscriptionPanel() {
               <a href="/api/subscription/invoice" target="_blank" rel="noreferrer">
                 <Button type="button" variant="outline" size="sm">
                   <Download className="mr-2 h-4 w-4" />
-                  Download GST Invoice
+                  Download Subscription Invoice
                 </Button>
               </a>
             ) : (
               <span className="self-center text-xs text-muted-foreground">
-                GST invoice appears after your first paid subscription.
+                Subscription invoice appears after your first paid period.
               </span>
             )}
             <a href="/api/settings/backup" target="_blank" rel="noreferrer">

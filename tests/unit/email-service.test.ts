@@ -16,6 +16,7 @@ vi.mock('@/lib/prisma', () => {
     setting: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
     },
     emailLog: {
       create: vi.fn(),
@@ -272,9 +273,9 @@ describe('EmailService - generateEmailHTML', () => {
   it('wraps content in HTML template', async () => {
     const { emailService } = emailServiceModule
 
-    vi.mocked(prisma.setting.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.setting.findUnique).mockResolvedValue(null)
 
-    const html = await emailService.generateEmailHTML('<p>Hello World</p>')
+    const html = await emailService.generateEmailHTML('<p>Hello World</p>', 'h1')
 
     expect(html).toContain('<!DOCTYPE html>')
     expect(html).toContain('<p>Hello World</p>')
@@ -282,24 +283,36 @@ describe('EmailService - generateEmailHTML', () => {
     expect(html).toContain('automated email')
   })
 
-  it('includes email signature from settings', async () => {
+  it('includes email signature from settings scoped to the clinic', async () => {
     const { emailService } = emailServiceModule
 
-    vi.mocked(prisma.setting.findFirst).mockResolvedValue({
+    vi.mocked(prisma.setting.findUnique).mockResolvedValue({
       value: '<p>Best regards, The Team</p>',
     } as any)
 
+    const html = await emailService.generateEmailHTML('<p>Content</p>', 'h1')
+
+    expect(prisma.setting.findUnique).toHaveBeenCalledWith({
+      where: { hospitalId_key: { hospitalId: 'h1', key: 'email.signature' } },
+    })
+    expect(html).toContain('Best regards, The Team')
+  })
+
+  it('skips signature lookup when hospitalId is omitted', async () => {
+    const { emailService } = emailServiceModule
+
     const html = await emailService.generateEmailHTML('<p>Content</p>')
 
-    expect(html).toContain('Best regards, The Team')
+    expect(prisma.setting.findUnique).not.toHaveBeenCalled()
+    expect(html).toContain('<p>Content</p>')
   })
 
   it('handles empty content', async () => {
     const { emailService } = emailServiceModule
 
-    vi.mocked(prisma.setting.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.setting.findUnique).mockResolvedValue(null)
 
-    const html = await emailService.generateEmailHTML('')
+    const html = await emailService.generateEmailHTML('', 'h1')
 
     expect(html).toContain('<!DOCTYPE html>')
     expect(html).toContain('class="content"')

@@ -140,7 +140,10 @@ describe('Staff Invites API', () => {
     })
 
     it('returns 409 when user already exists', async () => {
-      ;(prisma.user.findFirst as any).mockResolvedValue({ id: 'existing-user' })
+      ;(prisma.user.findUnique as any).mockResolvedValue({
+        id: 'existing-user',
+        hospitalId: 'hospital-1',
+      })
 
       const res = await invitesListModule.POST(
         makeListRequest('POST', { email: 'existing@clinic.com', name: 'Existing', role: 'DOCTOR' })
@@ -149,7 +152,7 @@ describe('Staff Invites API', () => {
     })
 
     it('returns 409 when pending invite exists', async () => {
-      ;(prisma.user.findFirst as any).mockResolvedValue(null)
+      ;(prisma.user.findUnique as any).mockResolvedValue(null)
       ;(prisma.staffInvite.findFirst as any).mockResolvedValue({ id: 'inv-pending' })
 
       const res = await invitesListModule.POST(

@@ -60,15 +60,38 @@ function VerifyEmailContent() {
 
   const resendVerification = async () => {
     if (!email) return
-
-    toast({
-      title: t('resendToastTitle'),
-      description: t('resendToastDesc'),
-    })
+    try {
+      const res = await fetch('/api/public/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast({
+          variant: 'destructive',
+          title: 'Could not resend verification email',
+          description:
+            data.error || 'Email delivery is not configured yet. You can still sign in.',
+        })
+        return
+      }
+      toast({
+        title: t('resendToastTitle'),
+        description: data.message || t('resendToastDesc'),
+      })
+    } catch {
+      toast({
+        variant: 'destructive',
+        title: 'Could not resend verification email',
+        description: 'Please try again in a moment.',
+      })
+    }
   }
 
   return (
-    <Card className="shadow-lg">
+    <div className="mx-auto flex min-h-screen w-full max-w-md items-center px-4 py-10">
+      <Card className="w-full shadow-lg">
       <CardHeader className="space-y-1 text-center">
         <div className="flex justify-center mb-4">
           {status === 'loading' && (
@@ -134,22 +157,25 @@ function VerifyEmailContent() {
         )}
       </CardContent>
     </Card>
+    </div>
   )
 }
 
 function VerifyEmailFallback() {
   const t = useTranslations('auth.verifyEmail')
   return (
-    <Card className="shadow-lg">
-      <CardHeader className="space-y-1 text-center">
-        <div className="flex justify-center mb-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+    <div className="mx-auto flex min-h-screen w-full max-w-md items-center px-4 py-10">
+      <Card className="w-full shadow-lg">
+        <CardHeader className="space-y-1 text-center">
+          <div className="flex justify-center mb-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
           </div>
-        </div>
-        <CardTitle className="text-2xl font-bold">{t('loading')}</CardTitle>
-      </CardHeader>
-    </Card>
+          <CardTitle className="text-2xl font-bold">{t('loading')}</CardTitle>
+        </CardHeader>
+      </Card>
+    </div>
   )
 }
 

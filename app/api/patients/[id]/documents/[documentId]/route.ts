@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { requireAuthAndRole } from '@/lib/api-helpers'
+import { requireAuthAndRole, CLINIC_DESK_ROLES } from '@/lib/api-helpers'
 import prisma from '@/lib/prisma'
 import { getStorage, StorageNotFoundError, toStorageKey } from '@/lib/storage'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+
+function safeFilename(name: string): string {
+  return name.replace(/[\r\n"\\]/g, '_').slice(0, 180) || 'document'
+}
 
 // GET /api/patients/[id]/documents/[documentId] - Get/download a specific document
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string; documentId: string }> }
 ) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...CLINIC_DESK_ROLES])
 
   if (error || !hospitalId) {
     return (
@@ -67,10 +71,13 @@ export async function GET(
       throw err
     }
 
+    const filename = safeFilename(document.originalName)
     return new NextResponse(new Uint8Array(object.body), {
       headers: {
-        'Content-Type': document.fileType,
-        'Content-Disposition': `attachment; filename="${document.originalName}"`,
+        'Content-Type': object.contentType || 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
         // The stored size, not the recorded one — they disagree if a file was
         // ever replaced out of band, and a wrong Content-Length truncates.
         'Content-Length': object.size.toString(),
@@ -79,7 +86,7 @@ export async function GET(
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching document:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to fetch document') },
+      { error: await translateError('Failed to fetch document') },
       { status: 500 }
     )
   }
@@ -90,7 +97,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string; documentId: string }> }
 ) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...CLINIC_DESK_ROLES])
 
   if (error || !hospitalId) {
     return (
@@ -130,6 +137,18 @@ export async function PATCH(
     }
 
     if (treatmentId !== undefined) {
+      if (treatmentId) {
+        const treatment = await prisma.treatment.findFirst({
+          where: { id: treatmentId, hospitalId, patientId: id },
+          select: { id: true },
+        })
+        if (!treatment) {
+          return NextResponse.json(
+            { error: await translateError('Treatment not found for this patient') },
+            { status: 404 }
+          )
+        }
+      }
       updateData.treatmentId = treatmentId || null
     }
 
@@ -145,7 +164,7 @@ export async function PATCH(
   } catch (error: any) {
     logger.error({ err: error }, 'Error updating document:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to update document') },
+      { error: await translateError('Failed to update document') },
       { status: 500 }
     )
   }
@@ -156,7 +175,7 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string; documentId: string }> }
 ) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'DOCTOR'])
 
   if (error || !hospitalId) {
     return (
@@ -217,7 +236,7 @@ export async function DELETE(
   } catch (error: any) {
     logger.error({ err: error }, 'Error deleting document:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to delete document') },
+      { error: await translateError('Failed to delete document') },
       { status: 500 }
     )
   }

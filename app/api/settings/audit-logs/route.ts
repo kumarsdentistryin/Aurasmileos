@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Get audit logs error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to get audit logs') },
+      { error: await translateError('Failed to get audit logs') },
       { status: 500 }
     )
   }

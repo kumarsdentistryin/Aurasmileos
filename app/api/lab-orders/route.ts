@@ -142,7 +142,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching lab orders:')
     return NextResponse.json(
-      { error: await translateError('Failed to fetch lab orders'), details: error.message },
+      { error: await translateError('Failed to fetch lab orders') },
       { status: 500 }
     )
   }
@@ -274,7 +274,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Error creating lab order:')
     return NextResponse.json(
-      { error: await translateError('Failed to create lab order'), details: error.message },
+      { error: await translateError('Failed to create lab order') },
       { status: 500 }
     )
   }

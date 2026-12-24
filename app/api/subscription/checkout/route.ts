@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuthAndRole } from '@/lib/api-helpers'
-import { SUBSCRIPTION_PLANS, type BillingCycle, type SubscriptionPlanId } from '@/lib/subscription'
+import {
+  GST_RATE_PERCENT,
+  SUBSCRIPTION_PLANS,
+  type BillingCycle,
+  type SubscriptionPlanId,
+} from '@/lib/subscription'
 
 export async function POST(req: NextRequest) {
   const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
@@ -32,9 +37,10 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const plan = SUBSCRIPTION_PLANS[planId]
+  const plan = SUBSCRIPTION_PLANS[planId as 'STARTER']
   const baseInr = billingCycle === 'ANNUAL' ? plan.annualInr : plan.monthlyInr
-  const gstInr = Math.round(baseInr * 0.18)
+  // Owner is not currently GST-registered; GST_RATE_PERCENT is 0 until registered.
+  const gstInr = Math.round((baseInr * GST_RATE_PERCENT) / 100)
   const totalInr = baseInr + gstInr
 
   // Create a Razorpay order/subscription intent in test/live mode

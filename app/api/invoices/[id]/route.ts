@@ -180,86 +180,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       updateData.dueDate = dueDate ? new Date(dueDate) : null
     }
 
-    // Recalculate totals if items are being updated
-    if (items && items.length > 0) {
-      const calculatedTotals = calculateInvoiceTotals(
-        items.map((item: any) => ({
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          taxable: item.taxable !== false,
-        })),
-        (discountType || existingInvoice.discountType) as DiscountType,
-        discountValue !== undefined ? discountValue : Number(existingInvoice.discountValue),
-        cgstRate,
-        sgstRate,
-        {
-          country: hospital?.country,
-          placeOfSupply: existingInvoice.patient?.state ?? undefined,
-          clinicRegion: hospital?.state ?? undefined,
-        }
-      )
-
-      updateData = {
-        ...updateData,
-        subtotal: calculatedTotals.subtotal,
-        discountType: discountType || existingInvoice.discountType,
-        discountValue: discountValue !== undefined ? discountValue : existingInvoice.discountValue,
-        discountAmount: calculatedTotals.discountAmount,
-        taxableAmount: calculatedTotals.taxableAmount,
-        cgstRate,
-        cgstAmount: calculatedTotals.cgstAmount,
-        sgstRate,
-        sgstAmount: calculatedTotals.sgstAmount,
-        taxComponents: calculatedTotals.taxComponents,
-        taxAmount: calculatedTotals.taxAmount,
-        totalAmount: calculatedTotals.totalAmount,
-        balanceAmount: calculatedTotals.totalAmount - Number(existingInvoice.paidAmount),
-      }
-
-      // Every treatment id on an item must belong to this clinic. Otherwise a
-      // caller could link their invoice to another hospital's treatment.
-      const rawTreatmentIds: unknown[] = items.map((item: any) => item.treatmentId)
-      const itemTreatmentIds = Array.from(
-        new Set(
-          rawTreatmentIds.filter(
-            (value): value is string => typeof value === 'string' && value.length > 0
-          )
-        )
-      )
-      if (itemTreatmentIds.length > 0) {
-        const owned = await prisma.treatment.findMany({
-          where: { id: { in: itemTreatmentIds }, hospitalId },
-          select: { id: true },
-        })
-        if (owned.length !== itemTreatmentIds.length) {
-          return NextResponse.json(
-            { error: await translateError('Treatment not found for this clinic') },
-            { status: 400 }
-          )
-        }
-      }
-
-      // Delete existing items and create new ones
-      await prisma.invoiceItem.deleteMany({
-        where: { invoiceId: id },
-      })
-
-      await prisma.invoiceItem.createMany({
-        data: items.map((item: any) => ({
-          invoiceId: id,
-          treatmentId: item.treatmentId || null,
-          description: item.description,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          amount: item.quantity * item.unitPrice,
-          taxable: item.taxable !== false,
-        })),
-      })
-    }
-
-    // Update status if provided and valid
+    // Validate status transition BEFORE mutating items so an invalid transition
+    // never leaves the invoice with wiped line items.
     if (status) {
-      // Validate status transition
       const validTransitions: Record<InvoiceStatus, InvoiceStatus[]> = {
         DRAFT: ['PENDING', 'CANCELLED'],
         PENDING: ['PARTIALLY_PAID', 'PAID', 'OVERDUE', 'CANCELLED'],
@@ -286,42 +209,206 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       }
     }
 
-    const invoice = await prisma.invoice.update({
-      where: clinicIdWhere(id, hospitalId),
-      data: updateData,
-      include: {
-        patient: {
-          select: {
-            id: true,
-            patientId: true,
-            firstName: true,
-            lastName: true,
-            phone: true,
-            email: true,
+    // Recalculate totals if items are being updated
+    let validatedItems: any[] | null = null
+    if (items !== undefined) {
+      if (!Array.isArray(items) || items.length === 0) {
+        return NextResponse.json(
+          { error: await translateError('At least one item is required') },
+          { status: 400 }
+        )
+      }
+
+      const numericDiscount = Number(
+        discountValue !== undefined ? discountValue : existingInvoice.discountValue
+      )
+      const numericCgstRate = Number(cgstRate)
+      const numericSgstRate = Number(sgstRate)
+      const effectiveDiscountType = (discountType || existingInvoice.discountType) as DiscountType
+
+      if (!Number.isFinite(numericDiscount) || numericDiscount < 0) {
+        return NextResponse.json(
+          { error: await translateError('Discount cannot be negative') },
+          { status: 400 }
+        )
+      }
+      if (effectiveDiscountType === 'PERCENTAGE' && numericDiscount > 100) {
+        return NextResponse.json(
+          { error: await translateError('Percentage discount cannot exceed 100%') },
+          { status: 400 }
+        )
+      }
+      if (
+        !Number.isFinite(numericCgstRate) ||
+        !Number.isFinite(numericSgstRate) ||
+        numericCgstRate < 0 ||
+        numericSgstRate < 0 ||
+        numericCgstRate > 100 ||
+        numericSgstRate > 100
+      ) {
+        return NextResponse.json(
+          { error: await translateError('Tax rates must be between 0 and 100') },
+          { status: 400 }
+        )
+      }
+
+      for (const item of items) {
+        const qty = Number(item?.quantity)
+        const price = Number(item?.unitPrice)
+        if (
+          !item?.description ||
+          !String(item.description).trim() ||
+          !Number.isFinite(qty) ||
+          qty <= 0 ||
+          !Number.isFinite(price) ||
+          price < 0
+        ) {
+          return NextResponse.json(
+            {
+              error: await translateError(
+                'Invalid item data. Description, quantity (>0), and unit price (>=0) are required'
+              ),
+            },
+            { status: 400 }
+          )
+        }
+      }
+
+      const rawSubtotalPaise = items.reduce(
+        (sum: number, item: { quantity: number; unitPrice: number }) =>
+          sum + Math.round(Number(item.quantity) * Math.round(Number(item.unitPrice) * 100)),
+        0
+      )
+      if (effectiveDiscountType === 'FIXED' && Math.round(numericDiscount * 100) > rawSubtotalPaise) {
+        return NextResponse.json(
+          { error: await translateError('Discount cannot exceed invoice subtotal') },
+          { status: 400 }
+        )
+      }
+
+      // Every treatment id on an item must belong to this clinic. Otherwise a
+      // caller could link their invoice to another hospital's treatment.
+      const rawTreatmentIds: unknown[] = items.map((item: any) => item.treatmentId)
+      const itemTreatmentIds = Array.from(
+        new Set(
+          rawTreatmentIds.filter(
+            (value): value is string => typeof value === 'string' && value.length > 0
+          )
+        )
+      )
+      if (itemTreatmentIds.length > 0) {
+        const owned = await prisma.treatment.findMany({
+          where: { id: { in: itemTreatmentIds }, hospitalId },
+          select: { id: true },
+        })
+        if (owned.length !== itemTreatmentIds.length) {
+          return NextResponse.json(
+            { error: await translateError('Treatment not found for this clinic') },
+            { status: 400 }
+          )
+        }
+      }
+
+      const calculatedTotals = calculateInvoiceTotals(
+        items.map((item: any) => ({
+          quantity: Number(item.quantity),
+          unitPrice: Number(item.unitPrice),
+          taxable: item.taxable !== false,
+        })),
+        effectiveDiscountType,
+        numericDiscount,
+        numericCgstRate,
+        numericSgstRate,
+        {
+          country: hospital?.country,
+          placeOfSupply: existingInvoice.patient?.state ?? hospital?.state ?? undefined,
+          clinicRegion: hospital?.state ?? undefined,
+        }
+      )
+
+      const newTotalPaise = Math.round(calculatedTotals.totalAmount * 100)
+      const paidPaise = Math.round(Number(existingInvoice.paidAmount) * 100)
+
+      updateData = {
+        ...updateData,
+        subtotal: calculatedTotals.subtotal,
+        discountType: effectiveDiscountType,
+        discountValue: numericDiscount,
+        discountAmount: calculatedTotals.discountAmount,
+        taxableAmount: calculatedTotals.taxableAmount,
+        cgstRate: numericCgstRate,
+        cgstAmount: calculatedTotals.cgstAmount,
+        sgstRate: numericSgstRate,
+        sgstAmount: calculatedTotals.sgstAmount,
+        taxComponents: calculatedTotals.taxComponents,
+        taxAmount: calculatedTotals.taxAmount,
+        totalAmount: calculatedTotals.totalAmount,
+        balanceAmount: Math.max(0, newTotalPaise - paidPaise) / 100,
+      }
+
+      validatedItems = items.map((item: any) => {
+        const qty = Number(item.quantity)
+        const unitPricePaise = Math.round(Number(item.unitPrice) * 100)
+        return {
+          invoiceId: id,
+          treatmentId: item.treatmentId || null,
+          description: String(item.description).trim(),
+          quantity: qty,
+          unitPrice: unitPricePaise / 100,
+          amount: Math.round(qty * unitPricePaise) / 100,
+          taxable: item.taxable !== false,
+          sacCode: item.sacCode || null,
+        }
+      })
+    }
+
+    const invoice = await prisma.$transaction(async (tx) => {
+      if (validatedItems) {
+        await tx.invoiceItem.deleteMany({
+          where: { invoiceId: id },
+        })
+        await tx.invoiceItem.createMany({
+          data: validatedItems,
+        })
+      }
+
+      return tx.invoice.update({
+        where: clinicIdWhere(id, hospitalId),
+        data: updateData,
+        include: {
+          patient: {
+            select: {
+              id: true,
+              patientId: true,
+              firstName: true,
+              lastName: true,
+              phone: true,
+              email: true,
+            },
           },
-        },
-        items: {
-          include: {
-            treatment: {
-              select: {
-                id: true,
-                treatmentNo: true,
-                procedure: {
-                  select: {
-                    name: true,
-                    code: true,
+          items: {
+            include: {
+              treatment: {
+                select: {
+                  id: true,
+                  treatmentNo: true,
+                  procedure: {
+                    select: {
+                      name: true,
+                      code: true,
+                    },
                   },
                 },
               },
             },
           },
-        },
-        payments: {
-          orderBy: {
-            paymentDate: 'desc',
+          payments: {
+            orderBy: {
+              paymentDate: 'desc',
+            },
           },
         },
-      },
+      })
     })
 
     return NextResponse.json(invoice)
@@ -372,10 +459,12 @@ export async function DELETE(
       )
     }
 
-    // If there are any completed payments, don't delete - just cancel
-    const completedPayments = existingInvoice.payments.filter((p) => p.status === 'COMPLETED')
+    // If there are any completed or refunded payments, don't delete - just cancel
+    const historicalPayments = existingInvoice.payments.filter(
+      (p) => p.status === 'COMPLETED' || p.status === 'REFUNDED'
+    )
 
-    if (completedPayments.length > 0) {
+    if (historicalPayments.length > 0) {
       // Cancel instead of delete
       const invoice = await prisma.invoice.update({
         where: clinicIdWhere(id, hospitalId),
@@ -387,19 +476,19 @@ export async function DELETE(
       })
     }
 
-    // If no payments, we can delete the invoice
-    // First delete related records
-    await prisma.invoiceItem.deleteMany({
-      where: { invoiceId: id },
-    })
+    // If no payments, delete related rows and the invoice atomically scoped to the clinic.
+    await prisma.$transaction(async (tx) => {
+      await tx.invoiceItem.deleteMany({
+        where: { invoiceId: id },
+      })
 
-    await prisma.payment.deleteMany({
-      where: { invoiceId: id },
-    })
+      await tx.payment.deleteMany({
+        where: { invoiceId: id, hospitalId },
+      })
 
-    // Delete the invoice
-    await prisma.invoice.delete({
-      where: { id },
+      await tx.invoice.delete({
+        where: clinicIdWhere(id, hospitalId),
+      })
     })
 
     return NextResponse.json({ message: 'Invoice deleted successfully' })

@@ -139,9 +139,13 @@ export async function POST(req: Request) {
     )
     spec = JSON.parse(extractJSON(content))
   } catch (err) {
+    console.error('[AI Query] Parse error:', err)
     const msg = err instanceof Error ? err.message : ''
-    if (msg.includes('OpenRouter')) {
-      return NextResponse.json({ error: `AI service error: ${msg}` }, { status: 502 })
+    if (msg.includes('OpenRouter') || msg.includes('API') || msg.includes('key')) {
+      return NextResponse.json(
+        { error: await translateError('Something went wrong, please try again') },
+        { status: 502 }
+      )
     }
     return NextResponse.json(
       { error: await translateError('Could not parse your query. Try rephrasing.') },

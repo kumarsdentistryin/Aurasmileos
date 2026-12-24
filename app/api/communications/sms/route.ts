@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'SMS send error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to send SMS') },
+      { error: await translateError('Failed to send SMS') },
       { status: 500 }
     )
   }
@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Get SMS history error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to get SMS history') },
+      { error: await translateError('Failed to get SMS history') },
       { status: 500 }
     )
   }

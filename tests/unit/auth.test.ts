@@ -26,8 +26,8 @@ vi.mock('@/lib/auth.config', () => ({
 import { hasRole, hasMinimumRole, roleHierarchy } from '@/lib/auth'
 
 describe('roleHierarchy', () => {
-  it('defines 5 roles', () => {
-    expect(Object.keys(roleHierarchy)).toHaveLength(5)
+  it('defines 8 roles', () => {
+    expect(Object.keys(roleHierarchy)).toHaveLength(8)
   })
 
   it('ADMIN has highest level (5)', () => {

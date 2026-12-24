@@ -35,7 +35,11 @@ function LoginForm() {
   const tCommon = useTranslations('common')
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const callbackUrl = searchParams.get('callbackUrl') || '/appointments/queue'
+  const rawCallback = searchParams.get('callbackUrl') || '/appointments/queue'
+  const callbackUrl =
+    rawCallback.startsWith('/') && !rawCallback.startsWith('//')
+      ? rawCallback
+      : '/appointments/queue'
 
   const {
     register,
@@ -47,6 +51,7 @@ function LoginForm() {
 
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true)
+    let succeeded = false
     try {
       const { error } = await signIn.email({
         email: data.email,
@@ -59,6 +64,7 @@ function LoginForm() {
           description: t('invalidCredentials'),
         })
       } else {
+        succeeded = true
         router.push(callbackUrl)
         router.refresh()
       }
@@ -69,14 +75,14 @@ function LoginForm() {
         description: tCommon('states.error'),
       })
     } finally {
-      setIsLoading(false)
+      if (!succeeded) setIsLoading(false)
     }
   }
 
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] font-sans">
       {/* Left product preview */}
-      <div className="hidden lg:flex lg:w-[480px] xl:w-[520px] shrink-0 flex-col justify-between border-r border-slate-200 bg-slate-50 px-8 py-8 text-slate-950">
+      <div className="hidden lg:flex lg:w-120 xl:w-130 shrink-0 flex-col justify-between border-r border-slate-200 bg-slate-50 px-8 py-8 text-slate-950">
         <div className="flex items-center gap-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-800 text-white">
             <Activity className="h-4 w-4" aria-hidden="true" />

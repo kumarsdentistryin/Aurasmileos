@@ -4,7 +4,7 @@ import Link from 'next/link'
 export const metadata: Metadata = {
   title: 'AuraSmile OS — Dental Clinic Software for 1–3 Chair Clinics in India',
   description:
-    'Queue, FDI dental chart, digital Rx, GST billing, and WhatsApp recalls for 1–3 chair Indian dental clinics. Plans from ₹499/mo + 18% GST. 14-day free trial, no card required.',
+    'Queue, FDI dental chart, digital Rx, clinic billing, and WhatsApp recalls for Indian dental clinics. Flat ₹499/mo or ₹4,999/yr (no extra chair fees, no GST charged). 14-day free trial, no card required.',
 }
 import {
   Activity,
@@ -27,7 +27,7 @@ import {
 import { getServerSession } from '@/lib/auth'
 import { redirect } from 'next/navigation'
 import { HomeFloorPreview } from '@/components/marketing/home-floor-preview'
-import { EXTRA_CHAIR_MONTHLY_INR, SUBSCRIPTION_PLANS } from '@/lib/subscription-plans'
+import { SUBSCRIPTION_PLANS } from '@/lib/subscription-plans'
 
 const VISIT_FLOW = [
   {
@@ -414,28 +414,33 @@ export default async function HomePage() {
                 </p>
                 <div className="mt-4 flex items-baseline gap-2">
                   <span className="font-mono text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">
-                    ₹499
+                    ₹{SUBSCRIPTION_PLANS.STARTER.monthlyInr}
                   </span>
-                  <span className="text-sm text-slate-400">/ month · per clinic</span>
+                  <span className="text-sm text-slate-400">/ month · flat per clinic</span>
                 </div>
                 <p className="mt-2 font-mono text-sm text-teal-300">
-                  or ₹{SUBSCRIPTION_PLANS.STARTER.annualInr.toLocaleString('en-IN')} / year · two
-                  months free
+                  or ₹{SUBSCRIPTION_PLANS.STARTER.annualInr.toLocaleString('en-IN')} / year · save
+                  ₹
+                  {(
+                    SUBSCRIPTION_PLANS.STARTER.monthlyInr * 12 -
+                    SUBSCRIPTION_PLANS.STARTER.annualInr
+                  ).toLocaleString('en-IN')}{' '}
+                  vs monthly
                 </p>
                 <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-300">
-                  Starter includes 1 chair and {SUBSCRIPTION_PLANS.STARTER.smsCreditsMonthly} SMS
-                  credits a month. Extra chairs are ₹{EXTRA_CHAIR_MONTHLY_INR}/month + GST. Lab,
-                  inventory and sterilization are included in Growth. WhatsApp from the desk opens
-                  in your own WhatsApp.
+                  One simple plan with no extra per-chair fees and no GST charged (not currently
+                  GST-registered). Includes {SUBSCRIPTION_PLANS.STARTER.smsCreditsMonthly} SMS
+                  credits a month, lab, inventory and sterilization. WhatsApp from the desk opens
+                  in your own WhatsApp at ₹0 from AuraSmile OS.
                 </p>
 
                 <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
                   {[
                     'Unlimited patients & appointments',
-                    '1 chair included · extra chairs ₹199/month + GST',
-                    'GST invoices & dynamic UPI QR',
-                    'WhatsApp recall queue & CSV export',
-                    'Lab, inventory & sterilization in Growth',
+                    'Unlimited chairs · zero extra chair fees',
+                    'Clinic invoicing & UPI QR support',
+                    'Click-to-WhatsApp recalls & CSV export',
+                    'Lab, inventory & sterilization included',
                     '14-day free trial · no card needed',
                   ].map((feat) => (
                     <div key={feat} className="flex items-center gap-2 text-xs text-slate-200">
@@ -477,11 +482,14 @@ export default async function HomePage() {
                     <div className="rounded-lg border border-teal-200 bg-teal-50/50 p-4">
                       <div className="flex items-center justify-between text-xs font-bold">
                         <span className="text-teal-800">AuraSmile OS</span>
-                        <span className="font-mono text-teal-800">₹499/mo</span>
+                        <span className="font-mono tabular-nums text-teal-800">
+                          ₹{SUBSCRIPTION_PLANS.STARTER.monthlyInr}/mo flat
+                        </span>
                       </div>
                       <p className="mt-1.5 text-xs text-slate-700">
-                        All clinical, billing, lab, sterilization, and WhatsApp growth tools in one
-                        fast mobile-ready workspace.
+                        Queue, FDI chart, digital Rx, invoicing/UPI, click-to-WhatsApp recalls, lab,
+                        inventory &amp; sterilization — all included with no per-chair fee and no
+                        GST charged.
                       </p>
                     </div>
                   </div>
@@ -511,7 +519,7 @@ export default async function HomePage() {
               {[
                 {
                   q: 'Are there extra fees per chair, doctor, or WhatsApp message?',
-                  a: 'Starter is ₹499/mo (₹4,990/yr, 1 chair, 50 SMS/mo). Growth is ₹999/mo (₹9,990/yr, up to 3 chairs, 500 SMS/mo, includes Lab, Inventory, Sterilization & Portal). Pro is ₹1,999/mo (₹19,990/yr, unlimited chairs within fair use, 2,000 SMS/mo). Extra chairs are ₹199/mo + 18% GST. Manual WhatsApp messages open in your clinic\'s own WhatsApp, so AuraSmileOS charges no per-message fee for them. All prices exclude 18% GST.',
+                  a: 'No. AuraSmile OS is one flat plan at ₹499/month or ₹4,999/year per clinic with zero extra per-chair fees. We are not currently GST-registered, so no GST is charged on your subscription. Manual WhatsApp messages open in your clinic\'s own WhatsApp, so AuraSmile OS charges no per-message fee for them.',
                 },
                 {
                   q: 'Is my patient data safe and can I export it anytime?',

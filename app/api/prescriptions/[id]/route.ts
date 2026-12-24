@@ -81,7 +81,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   } catch (err: any) {
     logger.error({ err }, 'Error fetching prescription:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to fetch prescription') },
+      { error: await translateError('Failed to fetch prescription') },
       { status: 500 }
     )
   }
@@ -121,7 +121,7 @@ export async function DELETE(
   } catch (err: any) {
     logger.error({ err }, 'Error checking prescription immutability:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to delete prescription') },
+      { error: await translateError('Failed to delete prescription') },
       { status: 500 }
     )
   }

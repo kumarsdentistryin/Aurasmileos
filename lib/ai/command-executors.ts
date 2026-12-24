@@ -1205,7 +1205,7 @@ export async function execShowStaff(hospitalId: string) {
     staff: staff.map((s) => ({
       employeeId: s.employeeId,
       name: `${s.firstName} ${s.lastName}`,
-      role: s.user.role,
+      role: s.user?.role ?? 'DOCTOR',
       phone: s.phone,
       specialization: s.specialization,
     })),

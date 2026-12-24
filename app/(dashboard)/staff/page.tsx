@@ -418,7 +418,7 @@ export default function StaffPage() {
                             <Edit className="h-4 w-4 mr-2" />
                             {t('edit')}
                           </DropdownMenuItem>
-                          {member.user.role === 'DOCTOR' && (
+                          {['DOCTOR', 'ADMIN'].includes(member.user.role) && (
                             <DropdownMenuItem
                               onClick={() => router.push(`/staff/${member.id}/performance`)}
                             >

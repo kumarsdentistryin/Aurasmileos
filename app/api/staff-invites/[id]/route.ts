@@ -114,6 +114,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         : `Invite renewed for ${invite.email} (email delivery pending)`,
       expiresAt: newExpiresAt,
       emailSent,
+      ...((process.env.NODE_ENV === 'development' || !emailSent) && {
+        inviteLink: `/invite/accept?token=${invite.token}`,
+      }),
     })
   } catch (error) {
     logger.error({ err: error }, 'Resend invite error:')

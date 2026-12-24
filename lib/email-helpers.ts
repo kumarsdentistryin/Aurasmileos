@@ -6,6 +6,8 @@
 
 import { emailService } from '@/lib/services/email.service'
 import { logger } from '@/lib/logger'
+import { escapeHtml } from '@/lib/html'
+import { roleLabel as formatRoleLabel } from '@/lib/roles'
 
 const APP_NAME = 'AuraSmileOS'
 
@@ -69,21 +71,25 @@ export async function sendInviteEmail(params: {
   token: string
 }): Promise<boolean> {
   const { hospitalId, to, inviteeName, hospitalName, role, inviterName, token } = params
-  const link = `${baseUrl()}/invite/accept?token=${token}`
-  const roleLabel = role.charAt(0) + role.slice(1).toLowerCase().replace('_', ' ')
+  const link = `${baseUrl()}/invite/accept?token=${encodeURIComponent(token)}`
+  const safeInvitee = escapeHtml(inviteeName)
+  const safeHospital = escapeHtml(hospitalName)
+  const safeInviter = escapeHtml(inviterName)
+  const safeRole = escapeHtml(formatRoleLabel(role))
+  const safeLink = escapeHtml(link)
 
   const html = wrapHTML(`
     <div class="logo">${APP_NAME}</div>
-    <h1>You're invited to join ${hospitalName}</h1>
-    <p>Hi ${inviteeName},</p>
-    <p><strong>${inviterName}</strong> has invited you to join <strong>${hospitalName}</strong> as a <strong>${roleLabel}</strong>.</p>
+    <h1>You're invited to join ${safeHospital}</h1>
+    <p>Hi ${safeInvitee},</p>
+    <p><strong>${safeInviter}</strong> has invited you to join <strong>${safeHospital}</strong> as a <strong>${safeRole}</strong>.</p>
     <p>Click the button below to accept the invitation and create your account:</p>
     <p style="text-align:center; margin: 28px 0;">
-      <a href="${link}" class="btn">Accept Invitation</a>
+      <a href="${safeLink}" class="btn">Accept Invitation</a>
     </p>
     <hr class="divider">
     <p class="muted">This invitation expires in 7 days. If you did not expect this email, you can safely ignore it.</p>
-    <p class="muted">Or copy this link: ${link}</p>
+    <p class="muted">Or copy this link: ${safeLink}</p>
   `)
 
   try {
@@ -113,19 +119,22 @@ export async function sendVerificationEmail(params: {
   token: string
 }): Promise<boolean> {
   const { hospitalId, to, userName, hospitalName, token } = params
-  const link = `${baseUrl()}/verify-email?token=${token}`
+  const link = `${baseUrl()}/verify-email?token=${encodeURIComponent(token)}`
+  const safeUser = escapeHtml(userName)
+  const safeHospital = escapeHtml(hospitalName)
+  const safeLink = escapeHtml(link)
 
   const html = wrapHTML(`
     <div class="logo">${APP_NAME}</div>
     <h1>Verify your email address</h1>
-    <p>Hi ${userName},</p>
-    <p>Thank you for registering <strong>${hospitalName}</strong> on ${APP_NAME}. Please verify your email to activate your account:</p>
+    <p>Hi ${safeUser},</p>
+    <p>Thank you for registering <strong>${safeHospital}</strong> on ${APP_NAME}. Please verify your email to activate your account:</p>
     <p style="text-align:center; margin: 28px 0;">
-      <a href="${link}" class="btn">Verify Email</a>
+      <a href="${safeLink}" class="btn">Verify Email</a>
     </p>
     <hr class="divider">
     <p class="muted">This link expires in 24 hours. If you did not create this account, you can safely ignore this email.</p>
-    <p class="muted">Or copy this link: ${link}</p>
+    <p class="muted">Or copy this link: ${safeLink}</p>
   `)
 
   try {
@@ -155,18 +164,20 @@ export async function sendPasswordResetEmail(params: {
   token: string
 }): Promise<boolean> {
   const { hospitalId, to, userName, url, token } = params
+  const safeUser = escapeHtml(userName)
+  const safeUrl = escapeHtml(url)
 
   const html = wrapHTML(`
     <div class="logo">${APP_NAME}</div>
     <h1>Reset your password</h1>
-    <p>Hi ${userName},</p>
+    <p>Hi ${safeUser},</p>
     <p>Someone asked to reset the password for your ${APP_NAME} account. If it was you, choose a new password here:</p>
     <p style="text-align:center; margin: 28px 0;">
-      <a href="${url}" class="btn">Choose a New Password</a>
+      <a href="${safeUrl}" class="btn">Choose a New Password</a>
     </p>
     <hr class="divider">
     <p class="muted">This link works once and expires in 1 hour. If you didn't ask for it, ignore this email: your password stays the same.</p>
-    <p class="muted">Or copy this link: ${url}</p>
+    <p class="muted">Or copy this link: ${safeUrl}</p>
   `)
 
   try {

@@ -63,7 +63,7 @@ export function isSecretSettingKey(key: string): boolean {
 
 /** Secret fields inside the JSON setting blobs. */
 export const JSON_SECRET_FIELDS: Record<string, string[]> = {
-  sms_settings: ['apiKey'],
+  sms_settings: ['apiKey', 'authKey'],
   email_settings: ['smtp_password'],
 }
 

@@ -201,10 +201,11 @@ describe('POST /api/data-import/commit', () => {
         { Name: 'A One', Email: 'a@clinic.test', Phone: '9876500011', Role: 'Lab Tech' },
         { Name: 'B Two', Email: 'b@clinic.test', Phone: '9876500012', Role: 'accountant' },
         { Name: 'C Three', Email: 'c@clinic.test', Phone: '9876500013', Role: 'Nurse' },
+        { Name: 'D Four', Email: 'd@clinic.test', Phone: '9876500014', Role: 'Coordinator' },
       ])
 
       const roles = (prisma.user.create as any).mock.calls.map((c: any) => c[0].data.role)
-      expect(roles).toEqual(['LAB_TECH', 'ACCOUNTANT', 'RECEPTIONIST'])
+      expect(roles).toEqual(['LAB_TECH', 'ACCOUNTANT', 'NURSE', 'RECEPTIONIST'])
     })
 
     it('does not return credentials for non-staff imports', async () => {

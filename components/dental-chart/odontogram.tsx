@@ -186,16 +186,23 @@ export function Odontogram({
   const showAdult = mode === 'adult' || mode === 'both'
   const showPedo  = mode === 'pedo'  || mode === 'both'
 
-  // Counts
-  const present  = entries.filter((e) => e.condition !== 'MISSING' && e.condition !== 'EXTRACTION').length
-  const caries   = entries.filter((e) => e.condition === 'CARIES').length
-  const treated  = entries.filter((e) => ['COMPOSITE','AMALGAM','CROWN','ROOT_CANAL'].includes(e.condition)).length
-  const missing  = entries.filter((e) => e.condition === 'MISSING' || e.condition === 'EXTRACTION').length
+  // Counts derived from active dentition (32 permanent, 20 primary) rather than recorded rows.
+  const totalTeeth = mode === 'pedo' ? 20 : mode === 'both' ? 52 : 32
+  const validRange = (n: number) =>
+    mode === 'pedo' ? n >= 51 && n <= 85 : mode === 'both' ? true : n >= 11 && n <= 48
+  const scoped = entries.filter((e) => validRange(e.toothNumber))
+  const uniqueByTooth = new Map<number, string>()
+  for (const e of scoped) uniqueByTooth.set(e.toothNumber, e.condition)
+  const conditions = Array.from(uniqueByTooth.values())
+  const missing  = conditions.filter((c) => c === 'MISSING' || c === 'EXTRACTION').length
+  const present  = Math.max(0, totalTeeth - missing)
+  const caries   = conditions.filter((c) => c === 'CARIES').length
+  const treated  = conditions.filter((c) => ['FILLED', 'COMPOSITE', 'AMALGAM', 'CROWN', 'ROOT_CANAL', 'BRIDGE', 'IMPLANT'].includes(c)).length
 
   return (
     <div className="space-y-4">
       {/* Chart canvas */}
-      <div className="relative overflow-x-auto rounded-xl border border-border bg-gradient-to-b from-pink-50/60 to-pink-100/40 p-5">
+      <div className="relative overflow-x-auto rounded-xl border border-border bg-linear-to-b from-pink-50/60 to-pink-100/40 p-5">
         {/* Quadrant labels */}
         <span className="absolute left-3 top-3 ui-eyebrow text-[9px]">Q1</span>
         <span className="absolute right-3 top-3 ui-eyebrow text-[9px]">Q2</span>
@@ -264,7 +271,7 @@ export function Odontogram({
         {CONDITIONS.map((c) => (
           <div key={c.value} className="flex items-center gap-1.5">
             <span
-              className="h-3 w-3 flex-shrink-0 rounded-sm border"
+              className="h-3 w-3 shrink-0 rounded-sm border"
               style={{ backgroundColor: c.color, borderColor: c.color + '80' }}
             />
             <span className="text-xs text-muted-foreground">{c.label}</span>
@@ -357,7 +364,7 @@ export function ToothDetailPanel({
                 }
               >
                 <span
-                  className="h-2.5 w-2.5 rounded-sm flex-shrink-0"
+                  className="h-2.5 w-2.5 rounded-sm shrink-0"
                   style={{ backgroundColor: c.color }}
                 />
                 {c.label}

@@ -4,8 +4,10 @@ import { prisma } from '@/lib/prisma'
 import { buildStorageKey, getStorage } from '@/lib/storage'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { forget } from '@/lib/ttl-cache'
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml']
+// SVG intentionally disallowed to prevent stored XSS on the app origin.
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const MAX_SIZE = 2 * 1024 * 1024 // 2 MB
 
 // A logo lives at `{hospitalId}/logo{ext}`, and the extension is derived from
@@ -58,7 +60,7 @@ export async function POST(req: NextRequest) {
 
     if (!ALLOWED_TYPES.includes(file.type)) {
       return NextResponse.json(
-        { error: await translateError('Only JPEG, PNG, WebP, GIF and SVG images are allowed') },
+        { error: await translateError('Only JPEG, PNG, WebP and GIF images are allowed') },
         { status: 400 }
       )
     }
@@ -87,12 +89,13 @@ export async function POST(req: NextRequest) {
       where: { id: hospitalId },
       data: { logo: logoPath },
     })
+    forget(`hospital-shell:${hospitalId}`)
 
     return NextResponse.json({ success: true, logo: logoPath })
   } catch (err: any) {
     logger.error({ err }, 'Logo upload error:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to upload logo') },
+      { error: await translateError('Failed to upload logo') },
       { status: 500 }
     )
   }
@@ -120,7 +123,7 @@ export async function DELETE() {
   } catch (err: any) {
     logger.error({ err }, 'Logo delete error:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to delete logo') },
+      { error: await translateError('Failed to delete logo') },
       { status: 500 }
     )
   }

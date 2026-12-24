@@ -142,10 +142,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           }
         }
 
-        if (freshInvoice.status === 'CANCELLED' || freshInvoice.status === 'REFUNDED') {
+        if (
+          freshInvoice.status === 'DRAFT' ||
+          freshInvoice.status === 'CANCELLED' ||
+          freshInvoice.status === 'REFUNDED'
+        ) {
           return {
             status: 400 as const,
-            error: await translateError('Cannot add payment to a cancelled or refunded invoice'),
+            error: await translateError(
+              freshInvoice.status === 'DRAFT'
+                ? 'Issue the draft invoice before recording a payment'
+                : 'Cannot add payment to a cancelled or refunded invoice'
+            ),
           }
         }
 
@@ -156,13 +164,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           }
         }
 
-        const freshBalance = Number(freshInvoice.balanceAmount)
-        if (amount > freshBalance) {
+        const numericAmount = Number(amount)
+        if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+          return {
+            status: 400 as const,
+            error: await translateError('Payment amount must be a positive number'),
+          }
+        }
+        const amountPaise = Math.round(numericAmount * 100)
+        const freshBalancePaise = Math.round(Number(freshInvoice.balanceAmount) * 100)
+        if (amountPaise > freshBalancePaise) {
           return {
             status: 400 as const,
             error: await translateError('Payment amount ({amount}) exceeds balance ({balance})', {
-              amount,
-              balance: freshBalance,
+              amount: numericAmount,
+              balance: Number(freshInvoice.balanceAmount),
             }),
           }
         }
@@ -187,9 +203,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           },
         })
 
-        const newPaidAmount = Math.round((Number(freshInvoice.paidAmount) + amount) * 100) / 100
-        const newBalanceAmount =
-          Math.max(0, Math.round((Number(freshInvoice.totalAmount) - newPaidAmount) * 100) / 100)
+        const paidPaise = Math.round(Number(freshInvoice.paidAmount) * 100) + amountPaise
+        const totalPaise = Math.round(Number(freshInvoice.totalAmount) * 100)
+        const newPaidAmount = paidPaise / 100
+        const newBalanceAmount = Math.max(0, totalPaise - paidPaise) / 100
 
         let newStatus:
           | 'DRAFT'
@@ -203,24 +220,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           newStatus = 'PAID'
         } else if (newPaidAmount > 0) {
           newStatus = 'PARTIALLY_PAID'
-        }
-        if (freshInvoice.status === 'DRAFT') {
-          newStatus = newBalanceAmount <= 0 ? 'PAID' : 'PARTIALLY_PAID'
-        }
-
-        if (newStatus === 'PAID') {
-          await tx.appointment.updateMany({
-            where: {
-              hospitalId,
-              patientId: freshInvoice.patientId,
-              scheduledDate: toDateColumn(),
-              status: { in: ['CHECKED_IN', 'IN_PROGRESS'] },
-            },
-            data: {
-              status: 'COMPLETED',
-              checkedOutAt: new Date(),
-            },
-          })
         }
 
         const updatedInv = await tx.invoice.update({

@@ -48,8 +48,8 @@ export default function ForgotPasswordPage() {
 
   if (sentTo) {
     return (
-      <div className="mx-auto w-full max-w-md">
-        <Card className="shadow-lg">
+      <div className="mx-auto flex min-h-screen w-full max-w-md items-center px-4 py-10">
+        <Card className="w-full shadow-lg">
           <CardHeader className="space-y-1 text-center">
             <div className="mb-4 flex justify-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100">

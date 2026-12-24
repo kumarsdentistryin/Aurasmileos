@@ -4,14 +4,22 @@ import { getStorage, keyBelongsToHospital, StorageNotFoundError, toStorageKey } 
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 
+const INLINE_SAFE_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+])
+
 // GET /api/uploads/[...path] - Serve uploaded files
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
-  const { error, hospitalId } = await requireAuthAndRole();
+  const { error, hospitalId, user } = await requireAuthAndRole();
 
-  if (error || !hospitalId) {
+  if (error || !hospitalId || !user) {
     return error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 });
   }
 
@@ -19,17 +27,8 @@ export async function GET(
     const { path: pathSegments } = await params;
     const requested = pathSegments.join('/');
 
-    // Multi-tenant isolation: a storage key's first segment is the hospital
-    // that owns the file, so this comparison is what keeps one clinic out of
-    // another clinic's patient records.
-    //
-    // It runs before storage is touched and before the 404 below, deliberately.
-    // Answering 404 for "exists but is not yours" and 403 for "not yours" in
-    // the other order would turn this endpoint into an oracle for whether a
-    // given file exists in some other clinic.
-    //
-    // keyBelongsToHospital also answers false for a malformed or traversing
-    // key, so those land here as 403 rather than reaching the driver.
+    // Multi-tenant isolation: runs before storage lookup to prevent cross-clinic
+    // existence oracles and path traversal.
     if (!keyBelongsToHospital(requested, hospitalId)) {
       return NextResponse.json(
         { error: await translateError('Access denied') },
@@ -37,13 +36,36 @@ export async function GET(
       );
     }
 
+    // Prefix-level RBAC: staff HR files are admin-only (or self); patient docs
+    // are restricted to clinic desk/clinical roles.
+    const section = pathSegments[1];
+    if (section === 'staff' && user.role !== 'ADMIN' && pathSegments[2] !== user.staffId) {
+      return NextResponse.json(
+        { error: await translateError('Access denied') },
+        { status: 403 }
+      );
+    }
+    if (
+      (section === 'documents' || section === 'patients') &&
+      !['ADMIN', 'DOCTOR', 'NURSE', 'DENTAL_ASSISTANT', 'HYGIENIST', 'RECEPTIONIST'].includes(user.role)
+    ) {
+      return NextResponse.json(
+        { error: await translateError('Access denied') },
+        { status: 403 }
+      );
+    }
+
     const object = await getStorage().get(toStorageKey(requested));
+    const safeInline = INLINE_SAFE_TYPES.has(object.contentType);
 
     return new NextResponse(new Uint8Array(object.body), {
       headers: {
-        'Content-Type': object.contentType,
+        'Content-Type': safeInline ? object.contentType : 'application/octet-stream',
         'Content-Length': String(object.size),
         'Cache-Control': 'private, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+        'Content-Disposition': safeInline ? 'inline' : 'attachment',
       },
     });
   } catch (error: any) {
@@ -55,7 +77,7 @@ export async function GET(
     }
     logger.error({ err: error }, 'Error serving file:');
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to serve file') },
+      { error: await translateError('Failed to serve file') },
       { status: 500 }
     );
   }

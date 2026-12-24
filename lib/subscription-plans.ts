@@ -12,48 +12,28 @@ export type BillingCycle = 'MONTHLY' | 'ANNUAL'
 export type SubscriptionStatus = 'TRIALING' | 'ACTIVE' | 'PAST_DUE' | 'CANCELLED' | 'EXPIRED'
 
 export interface PlanDefinition {
-  id: Exclude<SubscriptionPlanId, 'TRIAL'>
+  id: 'STARTER'
   name: string
   monthlyInr: number
-  annualInr: number // 10x monthly
-  chairsLimit: number // -1 = unlimited
+  annualInr: number
+  chairsLimit: number // -1 = unlimited (no extra per-chair fee)
   smsCreditsMonthly: number
   description: string
 }
 
-export const EXTRA_CHAIR_MONTHLY_INR = 199
-export const GST_RATE_PERCENT = 18
+export const EXTRA_CHAIR_MONTHLY_INR = 0
+export const GST_RATE_PERCENT = 0
 export const TRIAL_DAYS = 14
 
-export const SUBSCRIPTION_PLANS: Record<Exclude<SubscriptionPlanId, 'TRIAL'>, PlanDefinition> = {
+export const SUBSCRIPTION_PLANS: Record<'STARTER', PlanDefinition> = {
   STARTER: {
     id: 'STARTER',
-    name: 'Starter',
+    name: 'AuraSmile OS',
     monthlyInr: 499,
-    annualInr: 4990,
-    chairsLimit: 1,
+    annualInr: 4999,
+    chairsLimit: -1,
     smsCreditsMonthly: 50,
     description:
-      '1 chair · Appointments, patients, dental chart, treatments, Rx, GST billing & recalls',
-  },
-  GROWTH: {
-    id: 'GROWTH',
-    name: 'Growth',
-    monthlyInr: 999,
-    annualInr: 9990,
-    chairsLimit: 3,
-    smsCreditsMonthly: 500,
-    description:
-      'Up to 3 chairs · Everything in Starter + Lab, Inventory, Sterilization, Portal & Reports',
-  },
-  PRO: {
-    id: 'PRO',
-    name: 'Pro',
-    monthlyInr: 1999,
-    annualInr: 19990,
-    chairsLimit: -1,
-    smsCreditsMonthly: 2000,
-    description:
-      'Unlimited chairs (fair use) · Multi-branch, advanced roles/audit, integrations & priority support',
+      'Unlimited chairs (no extra per-chair fee) · Appointments, queue, patients, FDI chart, treatments, Rx, lab, inventory, sterilization, billing & click-to-WhatsApp recalls',
   },
 }

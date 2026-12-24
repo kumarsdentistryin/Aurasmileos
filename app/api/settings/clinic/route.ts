@@ -5,6 +5,18 @@ import { z } from 'zod'
 import { isSupportedLocale } from '@/lib/i18n/config'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { forget } from '@/lib/ttl-cache'
+
+function isSafeLogoUrl(url?: string): boolean {
+  if (!url) return true
+  if (url.startsWith('/') && !url.startsWith('//')) return true
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
 
 const optionalString = z.preprocess(
   (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
@@ -24,7 +36,9 @@ function isValidTimeZone(tz: string): boolean {
 const clinicInfoSchema = z.object({
   name: z.string().min(1),
   tagline: optionalString,
-  logo: optionalString,
+  logo: optionalString.refine((v) => isSafeLogoUrl(v), {
+    message: 'Logo must be a relative path or http(s) URL',
+  }),
   phone: z.string().min(10),
   alternatePhone: optionalString,
   email: z.preprocess(
@@ -66,7 +80,7 @@ const clinicInfoSchema = z.object({
 
 // GET /api/settings/clinic - Get clinic information
 export async function GET(req: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId, user } = await requireAuthAndRole()
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -74,6 +88,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const canSeeFinance = user?.role === 'ADMIN' || user?.role === 'ACCOUNTANT'
     const clinicInfo = await prisma.hospital.findUnique({
       where: { id: hospitalId },
       select: {
@@ -91,11 +106,11 @@ export async function GET(req: NextRequest) {
         pincode: true,
         registrationNo: true,
         gstNumber: true,
-        panNumber: true,
+        panNumber: canSeeFinance,
         workingHours: true,
-        bankName: true,
-        bankAccountNo: true,
-        bankIfsc: true,
+        bankName: canSeeFinance,
+        bankAccountNo: canSeeFinance,
+        bankIfsc: canSeeFinance,
         upiId: true,
         slug: true,
         patientPortalEnabled: true,
@@ -122,7 +137,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Get clinic info error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to get clinic information') },
+      { error: await translateError('Failed to get clinic information') },
       { status: 500 }
     )
   }
@@ -146,15 +161,23 @@ export async function POST(req: NextRequest) {
       data,
     })
 
+    forget(`hospital-shell:${hospitalId}`)
+
     return NextResponse.json({
       success: true,
       data: clinicInfo,
       message: 'Clinic information saved successfully',
     })
   } catch (error: any) {
+    if (error?.name === 'ZodError') {
+      return NextResponse.json(
+        { error: await translateError('Validation failed'), details: error.flatten?.() },
+        { status: 400 }
+      )
+    }
     logger.error({ err: error }, 'Update clinic info error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to update clinic information') },
+      { error: await translateError('Failed to update clinic information') },
       { status: 500 }
     )
   }

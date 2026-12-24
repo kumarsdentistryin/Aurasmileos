@@ -101,7 +101,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching lab order:')
     return NextResponse.json(
-      { error: await translateError('Failed to fetch lab order'), details: error.message },
+      { error: await translateError('Failed to fetch lab order') },
       { status: 500 }
     )
   }
@@ -251,7 +251,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   } catch (error: any) {
     logger.error({ err: error }, 'Error updating lab order:')
     return NextResponse.json(
-      { error: await translateError('Failed to update lab order'), details: error.message },
+      { error: await translateError('Failed to update lab order') },
       { status: 500 }
     )
   }
@@ -305,7 +305,7 @@ export async function DELETE(
   } catch (error: any) {
     logger.error({ err: error }, 'Error deleting lab order:')
     return NextResponse.json(
-      { error: await translateError('Failed to delete lab order'), details: error.message },
+      { error: await translateError('Failed to delete lab order') },
       { status: 500 }
     )
   }

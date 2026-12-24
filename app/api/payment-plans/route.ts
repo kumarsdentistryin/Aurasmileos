@@ -255,7 +255,7 @@ export async function POST(req: NextRequest) {
 
       if (dpAmount > 0) {
         const { generatePaymentNo } = await import('@/lib/billing-utils')
-        const dpPaymentNo = await generatePaymentNo(tx)
+        const dpPaymentNo = await generatePaymentNo(tx, 'PAY', hospitalId)
         await tx.payment.create({
           data: {
             hospitalId,

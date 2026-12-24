@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { Loader2, Activity, ArrowLeft, Shield, CheckCircle2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 
@@ -107,7 +108,7 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen flex bg-white">
       {/* ── Left brand panel ── */}
-      <div className="hidden lg:flex lg:w-[460px] xl:w-[500px] shrink-0 flex-col border-r border-slate-200 bg-slate-50 p-10">
+      <div className="hidden lg:flex lg:w-115 xl:w-125 shrink-0 flex-col border-r border-slate-200 bg-slate-50 p-10">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-800 text-white">
             <Activity className="h-4 w-4" />
@@ -249,10 +250,10 @@ export default function SignupPage() {
                 <Label htmlFor="password" className="text-[12px] font-medium text-slate-700">
                   {t('passwordLabel')}
                 </Label>
-                <Input
+                <PasswordInput
                   id="password"
-                  type="password"
                   placeholder={t('passwordPlaceholder')}
+                  autoComplete="new-password"
                   className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
                   {...register('password')}
                   disabled={isLoading}
@@ -266,10 +267,10 @@ export default function SignupPage() {
                 <Label htmlFor="confirmPassword" className="text-[12px] font-medium text-slate-700">
                   {t('confirmPasswordLabel')}
                 </Label>
-                <Input
+                <PasswordInput
                   id="confirmPassword"
-                  type="password"
                   placeholder={t('confirmPasswordPlaceholder')}
+                  autoComplete="new-password"
                   className="h-10 rounded-lg border-slate-200 bg-white text-sm focus-visible:ring-teal-500"
                   {...register('confirmPassword')}
                   disabled={isLoading}

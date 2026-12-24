@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import prisma from '@/lib/prisma'
 import { format } from 'date-fns'
+import { isSecretSettingKey } from '@/lib/settings/secrets'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 
@@ -200,7 +201,8 @@ export async function GET(req: NextRequest) {
 
     if (Array.isArray(data.settings)) {
       data.settings = data.settings.map((setting: any) =>
-        /secret|token|password|api[_-]?key|credential/i.test(setting.key)
+        isSecretSettingKey(setting.key) ||
+        /secret|token|password|api[_-]?key|auth[_-]?key|credential/i.test(setting.key)
           ? { ...setting, value: '[REDACTED]' }
           : setting
       )
@@ -237,7 +239,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Backup export error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to export backup') },
+      { error: await translateError('Failed to export backup') },
       { status: 500 }
     )
   }
@@ -273,7 +275,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Backup stats error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to get backup statistics') },
+      { error: await translateError('Failed to get backup statistics') },
       { status: 500 }
     )
   }

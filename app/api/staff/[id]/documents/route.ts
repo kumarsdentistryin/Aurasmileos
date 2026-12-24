@@ -1,31 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import prisma from '@/lib/prisma'
-import path from 'path'
 import { randomUUID } from 'crypto'
 import { buildStorageKey, getStorage } from '@/lib/storage'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 
-const ALLOWED_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/gif',
-  'image/webp',
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-]
+const MIME_TO_EXT: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'application/pdf': '.pdf',
+  'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+}
+const ALLOWED_TYPES = Object.keys(MIME_TO_EXT)
 const MAX_SIZE = 10 * 1024 * 1024 // 10MB
 
 async function verifyStaff(id: string, hospitalId: string) {
   return prisma.staff.findFirst({ where: { id, hospitalId }, select: { id: true } })
 }
 
-// GET /api/staff/[id]/documents — list a staff member's documents
+// GET /api/staff/[id]/documents — list a staff member's documents (ADMIN or self)
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
-  if (error || !hospitalId) {
+  const { error, hospitalId, user } = await requireAuthAndRole()
+  if (error || !hospitalId || !user) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
     )
@@ -33,6 +33,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   try {
     const { id } = await params
+    if (user.role !== 'ADMIN' && user.staffId !== id) {
+      return NextResponse.json({ error: await translateError('Forbidden') }, { status: 403 })
+    }
     if (!(await verifyStaff(id, hospitalId))) {
       return NextResponse.json(
         { error: await translateError('Staff member not found') },
@@ -49,7 +52,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   } catch (err: any) {
     logger.error({ err }, 'Error fetching staff documents:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to fetch documents') },
+      { error: await translateError('Failed to fetch documents') },
       { status: 500 }
     )
   }
@@ -99,12 +102,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       )
     }
 
-    // Stored name is a UUID so nothing attacker-controlled reaches the key; the
-    // extension is kept (reduced to a safe charset) for content-type on the way out.
-    const ext = path
-      .extname(file.name)
-      .toLowerCase()
-      .replace(/[^.a-z0-9]/g, '')
+    // Stored name is a UUID + extension derived strictly from validated MIME type.
+    const ext = MIME_TO_EXT[file.type] || ''
     const fileName = `${randomUUID()}${ext}`
     const key = buildStorageKey(hospitalId, 'staff', id, fileName)
 
@@ -140,7 +139,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } catch (err: any) {
     logger.error({ err }, 'Error uploading staff document:')
     return NextResponse.json(
-      { error: await translateError(err.message || 'Failed to upload document') },
+      { error: await translateError('Failed to upload document') },
       { status: 500 }
     )
   }

@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Communication triggers error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to run communication triggers') },
+      { error: await translateError('Failed to run communication triggers') },
       { status: 500 }
     )
   }
@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Communication triggers error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to run communication triggers') },
+      { error: await translateError('Failed to run communication triggers') },
       { status: 500 }
     )
   }

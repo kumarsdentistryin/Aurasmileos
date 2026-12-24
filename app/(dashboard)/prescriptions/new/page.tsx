@@ -194,13 +194,15 @@ export default function NewPrescriptionPage() {
   }, [medSearch])
 
   const selectMedication = (med: MedicationOption, rowIndex: number) => {
+    const hasStrength =
+      med.strength && med.name.toLowerCase().includes(med.strength.toLowerCase())
     setMedications((prev) =>
       prev.map((r, i) =>
         i === rowIndex
           ? {
               ...r,
               medicationId: med.id,
-              medicationName: `${med.name}${med.strength ? ` ${med.strength}` : ''}${med.form ? ` (${med.form})` : ''}`,
+              medicationName: `${med.name}${med.strength && !hasStrength ? ` ${med.strength}` : ''}${med.form ? ` (${med.form})` : ''}`,
               dosage: r.dosage || med.defaultDosage || '',
               frequency: r.frequency || med.defaultFrequency || '',
               duration: r.duration || med.defaultDuration || '',

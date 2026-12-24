@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useTranslations } from 'next-intl'
-import { useConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Card, CardContent } from '@/components/ui/card'
@@ -18,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { ClipboardList, Plus, Search, Eye, Trash2, Loader2 } from 'lucide-react'
+import { ClipboardList, Plus, Search, Eye, Loader2 } from 'lucide-react'
 import { ExportMenu } from '@/components/ui/export-menu'
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
 
@@ -44,7 +43,6 @@ export default function PrescriptionsPage() {
   const { formatDate } = useClinicFormatters()
   const router = useRouter()
   const { toast } = useToast()
-  const { confirm, ConfirmDialogComponent } = useConfirmDialog()
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -76,27 +74,6 @@ export default function PrescriptionsPage() {
   useEffect(() => {
     fetchPrescriptions()
   }, [fetchPrescriptions])
-
-  const handleDelete = async (rx: Prescription) => {
-    const ok = await confirm({
-      title: t('deleteTitle'),
-      description: t('deleteDesc', { no: rx.prescriptionNo }),
-      confirmLabel: t('deleteConfirm'),
-    })
-    if (!ok) return
-    try {
-      const res = await fetch(`/api/prescriptions/${rx.id}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error('Failed')
-      toast({ title: t('deletedTitle'), description: t('deletedDesc', { no: rx.prescriptionNo }) })
-      fetchPrescriptions()
-    } catch {
-      toast({
-        variant: 'destructive',
-        title: t('errorTitle'),
-        description: t('deleteFailed'),
-      })
-    }
-  }
 
   return (
     <div className="page-container">
@@ -232,15 +209,6 @@ export default function PrescriptionsPage() {
                         >
                           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive"
-                          aria-label={`Delete prescription ${rx.prescriptionNo}`}
-                          onClick={() => handleDelete(rx)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -274,7 +242,6 @@ export default function PrescriptionsPage() {
           </Button>
         </div>
       )}
-      {ConfirmDialogComponent}
     </div>
   )
 }

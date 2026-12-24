@@ -36,34 +36,36 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <Card className="shadow-lg">
-      <CardHeader className="space-y-1 text-center">
-        <div className="mb-4 flex justify-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <KeyRound className="h-6 w-6" />
+    <div className="mx-auto flex min-h-screen w-full max-w-md items-center px-4 py-10">
+      <Card className="w-full shadow-lg">
+        <CardHeader className="space-y-1 text-center">
+          <div className="mb-4 flex justify-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <KeyRound className="h-6 w-6" />
+            </div>
           </div>
-        </div>
-        <CardTitle className="text-2xl font-bold">
-          {mustChangePassword ? t('requiredHeading') : t('heading')}
-        </CardTitle>
-        <CardDescription>
-          {mustChangePassword ? t('requiredBody') : t('subheading')}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {status === 'loading' ? (
-          <div className="flex justify-center py-6" aria-label={t('loading')}>
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-          </div>
-        ) : (
-          <>
-            <ChangePasswordForm policy={policy} onDone={done} />
-            <Button type="button" variant="ghost" className="mt-2 w-full" onClick={leave}>
-              {mustChangePassword ? t('signOut') : t('back')}
-            </Button>
-          </>
-        )}
-      </CardContent>
-    </Card>
+          <CardTitle className="text-2xl font-bold">
+            {mustChangePassword ? t('requiredHeading') : t('heading')}
+          </CardTitle>
+          <CardDescription>
+            {mustChangePassword ? t('requiredBody') : t('subheading')}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {status === 'loading' ? (
+            <div className="flex justify-center py-6" aria-label={t('loading')}>
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            </div>
+          ) : (
+            <>
+              <ChangePasswordForm policy={policy} onDone={done} />
+              <Button type="button" variant="ghost" className="mt-2 w-full" onClick={leave}>
+                {mustChangePassword ? t('signOut') : t('back')}
+              </Button>
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   )
 }

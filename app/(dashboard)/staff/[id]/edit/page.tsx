@@ -345,6 +345,7 @@ export default function EditStaffPage({ params }: { params: Promise<{ id: string
                   <Input
                     id="newPassword"
                     type={showPassword ? 'text' : 'password'}
+                    className="pr-10"
                     value={formData.newPassword}
                     onChange={(e) => handleChange('newPassword', e.target.value)}
                     placeholder={t('newPasswordPlaceholder')}
@@ -354,10 +355,12 @@ export default function EditStaffPage({ params }: { params: Promise<{ id: string
                     type="button"
                     variant="ghost"
                     size="icon"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-pressed={showPassword}
                     className="absolute right-0 top-0 h-full px-3"
                     onClick={() => setShowPassword(!showPassword)}
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                   </Button>
                 </div>
                 {formData.newPassword && (

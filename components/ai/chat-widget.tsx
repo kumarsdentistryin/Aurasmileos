@@ -64,7 +64,7 @@ function SpeakerIcon({ active }: { active: boolean }) {
 
 function TypingDots() {
   return (
-    <span className="inline-flex items-center gap-[3px] py-1">
+    <span className="inline-flex items-center gap-0.75 py-1">
       {[0, 1, 2].map((i) => (
         <span
           key={i}
@@ -198,7 +198,7 @@ export function ChatWidget() {
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed bottom-6 right-6 z-40 flex items-center justify-center w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-shadow"
+          className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-center justify-center w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-shadow"
           aria-label={t('openChat')}
         >
           <svg

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { getDoctorName } from '@/lib/appointment-utils'
 
 // GET - Get unbilled treatments for a patient
 export async function GET(request: NextRequest) {
@@ -83,14 +84,13 @@ export async function GET(request: NextRequest) {
         ? `${treatment.procedure.name} (${treatment.procedure.code})`
         : 'Treatment',
       procedure: treatment.procedure,
-      doctor: treatment.doctor
-        ? `Dr. ${treatment.doctor.firstName} ${treatment.doctor.lastName}`
-        : null,
+      doctor: treatment.doctor ? getDoctorName(treatment.doctor) : null,
       toothNumbers: treatment.toothNumbers,
       completedAt: treatment.endTime,
       quantity: 1,
       unitPrice: Number(treatment.cost || treatment.procedure?.basePrice || 0),
-      taxable: true,
+      // Clinical dental procedures default to GST-exempt (SAC 999312); clinics can toggle taxable.
+      taxable: false,
     }))
 
     // Calculate total unbilled amount

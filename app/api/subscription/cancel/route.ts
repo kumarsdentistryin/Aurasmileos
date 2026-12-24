@@ -9,9 +9,18 @@ export async function POST() {
   }
 
   const current = await getClinicSubscription(hospitalId)
+  const now = new Date()
+  const hasPaidPeriodLeft =
+    current.status === 'ACTIVE' &&
+    current.currentPeriodEnd &&
+    new Date(current.currentPeriodEnd) > now
+
   const updated = await saveClinicSubscription(hospitalId, {
     ...current,
-    status: 'CANCELLED',
+    cancelAtPeriodEnd: Boolean(hasPaidPeriodLeft),
+    cancelledAt: now.toISOString(),
+    // Preserve paid access through the end of the current billing period.
+    status: hasPaidPeriodLeft ? 'ACTIVE' : 'CANCELLED',
   })
 
   return NextResponse.json({

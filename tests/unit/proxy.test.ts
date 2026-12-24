@@ -178,20 +178,20 @@ describe('proxy', () => {
 describe('middleware config', () => {
   // Fail closed: a session cookie without a readable session/role must not
   // reach a role-gated area.
-  it('redirects to /dashboard when the session cannot be read (stale cookie)', async () => {
+  it('redirects to /appointments/queue when the session cannot be read (stale cookie)', async () => {
     const req = makeRequest('/settings', { loggedIn: true })
     mockGetSession.mockResolvedValue(null)
     await middleware(req)
     expect(mockRedirect).toHaveBeenCalled()
-    expect(mockRedirect.mock.calls[0][0].pathname).toBe('/dashboard')
+    expect(mockRedirect.mock.calls[0][0].pathname).toBe('/appointments/queue')
     expect(mockNext).not.toHaveBeenCalled()
   })
 
-  it('redirects to /dashboard when reading the session throws', async () => {
+  it('redirects to /appointments/queue when reading the session throws', async () => {
     const req = makeRequest('/staff', { loggedIn: true })
     mockGetSession.mockRejectedValue(new Error('db down'))
     await middleware(req)
-    expect(mockRedirect.mock.calls[0][0].pathname).toBe('/dashboard')
+    expect(mockRedirect.mock.calls[0][0].pathname).toBe('/appointments/queue')
     expect(mockNext).not.toHaveBeenCalled()
   })
 

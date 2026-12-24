@@ -220,7 +220,7 @@ Return ONLY valid JSON, no markdown.`,
   } catch (error: any) {
     logger.error({ err: error }, 'Patient segmentation error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to generate segments') },
+      { error: await translateError('Failed to generate segments') },
       { status: error.message?.includes('Unauthorized') ? 401 : 500 }
     )
   }

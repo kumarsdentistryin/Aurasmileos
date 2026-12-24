@@ -7,7 +7,7 @@ import { translateError } from '@/lib/i18n/api-messages'
 
 // GET - Fetch all inventory items with filters
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -128,7 +128,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Error fetching inventory items:')
     return NextResponse.json(
-      { error: await translateError('Failed to fetch inventory items'), details: error.message },
+      { error: await translateError('Failed to fetch inventory items') },
       { status: 500 }
     )
   }
@@ -136,7 +136,7 @@ export async function GET(request: NextRequest) {
 
 // POST - Create new inventory item
 export async function POST(request: NextRequest) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole(['ADMIN'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -254,7 +254,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     logger.error({ err: error }, 'Error creating inventory item:')
     return NextResponse.json(
-      { error: await translateError('Failed to create inventory item'), details: error.message },
+      { error: await translateError('Failed to create inventory item') },
       { status: 500 }
     )
   }

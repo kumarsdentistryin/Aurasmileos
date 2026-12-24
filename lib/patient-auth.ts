@@ -104,12 +104,13 @@ export async function getAuthenticatedPatient(req?: NextRequest) {
   const payload = await verifyPatientToken(token)
   if (!payload) return null
 
-  // Verify patient still exists and is active
+  // Verify patient still exists, is active, and clinic portal is enabled.
   const patient = await prisma.patient.findFirst({
     where: {
       id: payload.patientId,
       hospitalId: payload.hospitalId,
       isActive: true,
+      hospital: { patientPortalEnabled: true, isActive: true },
     },
     select: {
       id: true,

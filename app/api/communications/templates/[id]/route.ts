@@ -43,7 +43,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (error: any) {
     logger.error({ err: error }, 'Get template error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to get template') },
+      { error: await translateError('Failed to get template') },
       { status: 500 }
     )
   }
@@ -94,7 +94,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   } catch (error: any) {
     logger.error({ err: error }, 'Update template error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to update template') },
+      { error: await translateError('Failed to update template') },
       { status: 500 }
     )
   }
@@ -126,7 +126,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   } catch (error: any) {
     logger.error({ err: error }, 'Delete template error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to delete template') },
+      { error: await translateError('Failed to delete template') },
       { status: 500 }
     )
   }

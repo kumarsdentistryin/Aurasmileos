@@ -3,7 +3,16 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Users, CalendarCheck, CalendarPlus, Receipt } from 'lucide-react'
+import {
+  Users,
+  CalendarCheck,
+  CalendarPlus,
+  Receipt,
+  ClipboardList,
+  FlaskConical,
+  ShieldCheck,
+  BarChart3,
+} from 'lucide-react'
 import { isNavItemActive } from '@/config/nav'
 import { Sidebar } from './sidebar'
 import { MobileSidebar } from './mobile-sidebar'
@@ -33,12 +42,40 @@ interface DashboardShellProps {
 
 export function DashboardShell({ children, user, hospital }: DashboardShellProps) {
   const pathname = usePathname()
-  const mobileNav = [
-    { href: '/appointments/queue', label: 'Today', icon: CalendarCheck },
-    { href: '/appointments', label: 'Book', icon: CalendarPlus },
-    { href: '/patients', label: 'Patients', icon: Users },
-    { href: '/billing', label: 'Billing', icon: Receipt },
-  ]
+  const mobileNav =
+    user.role === 'LAB_TECH'
+      ? [
+          { href: '/lab', label: 'Lab', icon: FlaskConical },
+          { href: '/appointments/queue', label: 'Today', icon: CalendarCheck },
+          { href: '/patients', label: 'Patients', icon: Users },
+        ]
+      : user.role === 'ACCOUNTANT'
+        ? [
+            { href: '/billing', label: 'Billing', icon: Receipt },
+            { href: '/reports', label: 'Reports', icon: BarChart3 },
+            { href: '/patients', label: 'Patients', icon: Users },
+            { href: '/appointments/queue', label: 'Today', icon: CalendarCheck },
+          ]
+        : ['NURSE', 'DENTAL_ASSISTANT', 'HYGIENIST'].includes(user.role)
+          ? [
+              { href: '/appointments/queue', label: 'Today', icon: CalendarCheck },
+              { href: '/appointments', label: 'Book', icon: CalendarPlus },
+              { href: '/patients', label: 'Patients', icon: Users },
+              { href: '/sterilization', label: 'Sterile', icon: ShieldCheck },
+            ]
+          : user.role === 'DOCTOR'
+            ? [
+                { href: '/appointments/queue', label: 'Today', icon: CalendarCheck },
+                { href: '/appointments', label: 'Book', icon: CalendarPlus },
+                { href: '/patients', label: 'Patients', icon: Users },
+                { href: '/prescriptions', label: 'Rx', icon: ClipboardList },
+              ]
+            : [
+                { href: '/appointments/queue', label: 'Today', icon: CalendarCheck },
+                { href: '/appointments', label: 'Book', icon: CalendarPlus },
+                { href: '/patients', label: 'Patients', icon: Users },
+                { href: '/billing', label: 'Billing', icon: Receipt },
+              ]
 
   const hideFloatingChat = pathname.startsWith('/appointments/queue')
   const isTodayFloor = pathname.startsWith('/appointments/queue')

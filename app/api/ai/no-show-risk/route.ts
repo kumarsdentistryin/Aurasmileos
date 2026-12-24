@@ -189,7 +189,7 @@ Use patient history as primary factor. Return ONLY valid JSON array, no markdown
   } catch (error: any) {
     logger.error({ err: error }, 'No-show risk error:')
     return NextResponse.json(
-      { error: await translateError(error.message || 'Failed to generate predictions') },
+      { error: await translateError('Failed to generate predictions') },
       { status: error.message?.includes('Unauthorized') ? 401 : 500 }
     )
   }

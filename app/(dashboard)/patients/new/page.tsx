@@ -329,6 +329,9 @@ export default function NewPatientPage() {
           </CardContent>
         </Card>
 
+        {/* Medical history & allergy alerts must stay visible by default for patient safety. */}
+        <MedicalHistoryFields value={medicalHistory} onChange={setMedicalHistory} />
+
         <details className="space-y-6">
           <summary className="cursor-pointer text-sm text-slate-600">Optional details</summary>
           {/* Additional Details */}
@@ -376,8 +379,6 @@ export default function NewPatientPage() {
               </div>
             </CardContent>
           </Card>
-
-          <MedicalHistoryFields value={medicalHistory} onChange={setMedicalHistory} />
 
           {/* Emergency Contact */}
           <Card>
