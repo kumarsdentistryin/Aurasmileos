@@ -6,7 +6,7 @@ import { translateError } from '@/lib/i18n/api-messages'
 
 // GET — distinct medication categories for this hospital
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'DOCTOR', 'NURSE', 'HYGIENIST'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

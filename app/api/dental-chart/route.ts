@@ -12,7 +12,14 @@ import {
 
 // GET - Get dental chart entries for a patient
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([
+    'ADMIN',
+    'DOCTOR',
+    'NURSE',
+    'DENTAL_ASSISTANT',
+    'HYGIENIST',
+    'RECEPTIONIST',
+  ])
 
   if (error || !hospitalId) {
     return (

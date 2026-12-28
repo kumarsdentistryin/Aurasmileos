@@ -4,10 +4,11 @@ import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 import { getDoctorName } from '@/lib/appointment-utils'
+import { MONEY_ROLES } from '@/lib/roles'
 
 // GET - Get unbilled treatments for a patient
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...MONEY_ROLES])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

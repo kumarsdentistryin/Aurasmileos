@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildPostOpWhatsAppMessage,
+  complaintWithoutTooth,
   extractToothFromComplaint,
   patientGreetingName,
   suggestFeeInrForAppointmentType,
@@ -16,6 +17,13 @@ describe('floor-board helpers', () => {
   it('extracts FDI tooth markers from complaints', () => {
     expect(extractToothFromComplaint('Deep caries #16 RCT')).toBe('#16')
     expect(extractToothFromComplaint('sensitivity')).toBeNull()
+  })
+
+  it('strips the tooth token without leaving broken punctuation', () => {
+    expect(complaintWithoutTooth('Pain on #16, sensitivity')).toBe('Pain on, sensitivity')
+    expect(complaintWithoutTooth('Deep caries #16 RCT')).toBe('Deep caries RCT')
+    expect(complaintWithoutTooth('#16')).toBe('Visit')
+    expect(complaintWithoutTooth(null, 'Check up')).toBe('Check up')
   })
 
   it('greets without honorifics', () => {

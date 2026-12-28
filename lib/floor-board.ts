@@ -18,6 +18,20 @@ export function extractToothFromComplaint(complaint: string | null | undefined):
   return match ? `#${match[1]}` : null
 }
 
+/** Complaint text with the FDI tooth token removed and leftover punctuation cleaned. */
+export function complaintWithoutTooth(complaint: string | null | undefined, fallback = 'Visit'): string {
+  const raw = (complaint || '').trim()
+  if (!raw) return fallback
+  const cleaned = raw
+    .replace(/#\s*\d{1,2}\b/g, ' ')
+    .replace(/\s+,/g, ',')
+    .replace(/,{2,}/g, ',')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,.\-—]+|[\s,.\-—]+$/g, '')
+    .trim()
+  return cleaned || fallback
+}
+
 export function patientGreetingName(fullName: string): string {
   const parts = fullName.trim().split(/\s+/)
   const honorifics = new Set(['Master', 'Mr', 'Mrs', 'Ms', 'Dr', 'Baby', 'Miss', 'Smt', 'Shri'])

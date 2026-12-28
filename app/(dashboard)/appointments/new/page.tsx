@@ -146,13 +146,17 @@ export default function NewAppointmentPage() {
   }, [selectedDoctor, selectedDate, duration, t])
 
   // Filter patients based on search
-  const filteredPatients = patients.filter(
-    (p) =>
-      p.firstName.toLowerCase().includes(patientSearch.toLowerCase()) ||
-      p.lastName.toLowerCase().includes(patientSearch.toLowerCase()) ||
-      p.phone.includes(patientSearch) ||
-      p.patientId.toLowerCase().includes(patientSearch.toLowerCase())
-  )
+  const patientQuery = patientSearch.trim().toLowerCase()
+  const filteredPatients = patients.filter((p) => {
+    const fullName = `${p.firstName} ${p.lastName}`.toLowerCase()
+    return (
+      fullName.includes(patientQuery) ||
+      p.firstName.toLowerCase().includes(patientQuery) ||
+      p.lastName.toLowerCase().includes(patientQuery) ||
+      p.phone.includes(patientSearch.trim()) ||
+      p.patientId.toLowerCase().includes(patientQuery)
+    )
+  })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
