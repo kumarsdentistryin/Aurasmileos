@@ -87,6 +87,27 @@ export const ROUTE_ROLE_ACCESS: Record<string, readonly StaffRole[]> = {
   '/chat': ['ADMIN', 'DOCTOR'],
 }
 
+/** Lab bench: orders, vendors, and status updates. */
+export const LAB_ROLES = ROUTE_ROLE_ACCESS['/lab']
+
+/** Recalls, loyalty, memberships, and referrals. */
+export const CRM_ROLES = ROUTE_ROLE_ACCESS['/crm']
+
+/** Patient segments expose spend and visit history. */
+export const CRM_SEGMENT_ROLES = ROUTE_ROLE_ACCESS['/crm/segments']
+
+/** SMS, templates, and survey history. */
+export const COMMUNICATION_ROLES = ROUTE_ROLE_ACCESS['/communications']
+
+/** Video consult list and join. */
+export const VIDEO_ROLES = ROUTE_ROLE_ACCESS['/video']
+
+/** Treatment records and treatment plans. */
+export const TREATMENT_ROLES = ROUTE_ROLE_ACCESS['/treatments']
+
+/** Front-desk waitlist. */
+export const WAITLIST_ROLES = ROUTE_ROLE_ACCESS['/appointments/waitlist']
+
 const SORTED_ROUTE_PREFIXES = Object.keys(ROUTE_ROLE_ACCESS).sort((a, b) => b.length - a.length)
 
 export function rolesForPath(pathname: string): readonly StaffRole[] | null {

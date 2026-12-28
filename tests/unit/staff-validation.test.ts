@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { createStaffSchema } from '@/lib/staff-validation'
-import { CLINIC_DESK_ROLES, MONEY_ROLES, ROLE_LABELS } from '@/lib/roles'
+import {
+  CLINIC_DESK_ROLES,
+  COMMUNICATION_ROLES,
+  CRM_SEGMENT_ROLES,
+  LAB_ROLES,
+  MONEY_ROLES,
+  ROLE_LABELS,
+  WAITLIST_ROLES,
+} from '@/lib/roles'
 
 const base = {
   firstName: 'Meera',
@@ -38,5 +46,14 @@ describe('staff creation validation', () => {
     expect(MONEY_ROLES).not.toContain('NURSE')
     expect(MONEY_ROLES).not.toContain('DENTAL_ASSISTANT')
     expect(MONEY_ROLES).not.toContain('HYGIENIST')
+  })
+
+  it('keeps page-gated API role groups aligned with clinic desks', () => {
+    expect(LAB_ROLES).toContain('LAB_TECH')
+    expect(LAB_ROLES).not.toContain('RECEPTIONIST')
+    expect(CRM_SEGMENT_ROLES).toEqual(['ADMIN'])
+    expect(COMMUNICATION_ROLES).toEqual(['ADMIN', 'RECEPTIONIST'])
+    expect(WAITLIST_ROLES).toEqual(['ADMIN', 'RECEPTIONIST'])
+    expect(WAITLIST_ROLES).not.toContain('DOCTOR')
   })
 })

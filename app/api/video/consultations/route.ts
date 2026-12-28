@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { createRoom } from '@/lib/services/video.service'
 import { translateError } from '@/lib/i18n/api-messages'
+import { VIDEO_ROLES } from '@/lib/roles'
 
 /**
  * GET /api/video/consultations
@@ -10,7 +11,7 @@ import { translateError } from '@/lib/i18n/api-messages'
  * Filters: status, doctorId, patientId, date range
  */
 export async function GET(req: Request) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...VIDEO_ROLES])
   if (error) return error
 
   const { searchParams } = new URL(req.url)
