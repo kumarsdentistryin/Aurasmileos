@@ -552,7 +552,7 @@ export default function QueueManagementPage() {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto pb-2">
+          <div className="pb-2">
             {syncError && (
               <div
                 role="alert"
@@ -572,7 +572,7 @@ export default function QueueManagementPage() {
                 </Button>
               </div>
             )}
-            <div className="grid min-w-270 grid-cols-4 items-start gap-3">
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
               {LANE_ORDER.map((laneId) => {
                 const meta = LANE_META[laneId]
                 const items = lanes[laneId]
