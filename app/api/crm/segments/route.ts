@@ -3,10 +3,11 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { CRM_SEGMENT_ROLES } from '@/lib/roles'
 
 // GET - Get patient segments based on criteria
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...CRM_SEGMENT_ROLES])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

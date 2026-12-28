@@ -3,10 +3,11 @@ import { requireAuthAndRole } from '@/lib/api-helpers'
 import { prisma } from '@/lib/prisma'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { LAB_ROLES } from '@/lib/roles'
 
 // GET - Fetch all lab vendors
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...LAB_ROLES])
 
   if (error || !hospitalId) {
     return (
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
 
 // POST - Create new lab vendor
 export async function POST(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...LAB_ROLES])
 
   if (error || !hospitalId) {
     return (

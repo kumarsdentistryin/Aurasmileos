@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma'
 import { z } from 'zod'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { COMMUNICATION_ROLES } from '@/lib/roles'
 
 const updateSurveySchema = z.object({
   title: z.string().optional(),
@@ -14,7 +15,7 @@ const updateSurveySchema = z.object({
 
 // GET /api/communications/surveys/[id] - Get survey by ID
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...COMMUNICATION_ROLES])
 
   if (error || !hospitalId) {
     return (

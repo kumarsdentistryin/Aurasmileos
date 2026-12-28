@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { requireAuthAndRole } from '@/lib/api-helpers'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { TREATMENT_ROLES } from '@/lib/roles'
 
 // Generate unique plan number for a hospital
 async function generatePlanNumber(hospitalId: string): Promise<string> {
@@ -31,7 +32,7 @@ async function generatePlanNumber(hospitalId: string): Promise<string> {
 
 // GET - List treatment plans with filters
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...TREATMENT_ROLES])
 
   if (error || !hospitalId) {
     return (

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { LabOrderStatus, Prisma } from '@/lib/generated/prisma/client'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { LAB_ROLES } from '@/lib/roles'
 
 const LAB_ORDER_STATUSES = Object.values(LabOrderStatus) as string[]
 
@@ -16,7 +17,7 @@ function parseStatus(value: unknown): LabOrderStatus | null {
 
 // PATCH - Update lab order status
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole([...LAB_ROLES])
 
   if (error || !hospitalId) {
     return (

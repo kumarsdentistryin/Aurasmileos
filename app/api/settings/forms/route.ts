@@ -47,7 +47,7 @@ const createTemplateSchema = z.object({
 
 // GET: List form templates
 export async function GET() {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole(['ADMIN'])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

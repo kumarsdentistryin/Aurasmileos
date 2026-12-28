@@ -4,6 +4,7 @@ import { smsService } from '@/lib/services/sms.service'
 import { z } from 'zod'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { COMMUNICATION_ROLES } from '@/lib/roles'
 
 const sendSMSSchema = z.object({
   phone: z.string().min(10),
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest) {
 
 // GET /api/communications/sms - Get SMS history
 export async function GET(req: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...COMMUNICATION_ROLES])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

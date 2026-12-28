@@ -4,6 +4,7 @@ import { templateService } from '@/lib/services/template.service'
 import { z } from 'zod'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { COMMUNICATION_ROLES } from '@/lib/roles'
 
 const createTemplateSchema = z.object({
   name: z.string().min(1),
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
 
 // GET /api/communications/templates - Get templates
 export async function GET(req: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...COMMUNICATION_ROLES])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

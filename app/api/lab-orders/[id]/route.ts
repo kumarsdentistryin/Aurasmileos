@@ -5,13 +5,14 @@ import { LabOrderStatus, QualityCheckStatus } from '@/lib/generated/prisma/enums
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 import { clinicIdWhere } from '@/lib/tenant-queries'
+import { LAB_ROLES } from '@/lib/roles'
 
 // Only orders that have not been sent anywhere yet may be removed.
 const DELETABLE_STATUSES: LabOrderStatus[] = [LabOrderStatus.CREATED, LabOrderStatus.CANCELLED]
 
 // GET - Fetch single lab order by ID
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...LAB_ROLES])
 
   if (error || !hospitalId) {
     return (
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 // PUT - Update lab order
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole([...LAB_ROLES])
 
   if (error || !hospitalId) {
     return (
@@ -262,7 +263,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...LAB_ROLES])
 
   if (error || !hospitalId) {
     return (
