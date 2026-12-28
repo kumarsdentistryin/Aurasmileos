@@ -7,7 +7,11 @@ import { CRM_ROLES } from '@/lib/roles'
 
 // POST - Enroll patient in membership plan
 export async function POST(request: NextRequest) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole([
+    'ADMIN',
+    'RECEPTIONIST',
+    'ACCOUNTANT',
+  ])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

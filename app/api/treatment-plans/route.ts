@@ -139,7 +139,7 @@ export async function GET(request: NextRequest) {
 
 // POST - Create new treatment plan
 export async function POST(request: NextRequest) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole(['ADMIN', 'DOCTOR'])
 
   if (error || !hospitalId) {
     return (

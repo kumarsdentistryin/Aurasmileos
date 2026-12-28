@@ -152,13 +152,13 @@ describe('PUT /api/communications/templates/[id]', () => {
     expect(res.status).toBe(401)
   })
 
-  it('returns 401 for non-ADMIN/DOCTOR roles', async () => {
-    mockAuth({ session: { user: { id: 'u1', role: 'STAFF' } } })
+  it('returns 403 for roles outside communications', async () => {
+    mockAuth({ session: { user: { id: 'u1', role: 'NURSE' } } })
     const res = await templateDetailPUT(
       makeReq('/api/communications/templates/t1', 'PUT', { name: 'X' }),
       makeParams('t1') as any
     )
-    expect(res.status).toBe(401)
+    expect(res.status).toBe(403)
   })
 
   it('validates template content before update', async () => {
@@ -360,8 +360,8 @@ describe('POST /api/communications/surveys', () => {
     expect(res.status).toBe(401)
   })
 
-  it('returns 401 for non-ADMIN/DOCTOR roles', async () => {
-    mockAuth({ session: { user: { id: 'u1', role: 'STAFF' } } })
+  it('returns 403 for roles outside communications', async () => {
+    mockAuth({ session: { user: { id: 'u1', role: 'NURSE' } } })
     const res = await surveysPOST(
       makeReq('/api/communications/surveys', 'POST', {
         title: 'Test',
@@ -369,7 +369,7 @@ describe('POST /api/communications/surveys', () => {
         questions: [{ question: 'Q1', type: 'rating' }],
       })
     )
-    expect(res.status).toBe(401)
+    expect(res.status).toBe(403)
   })
 
   it('creates survey with questions', async () => {

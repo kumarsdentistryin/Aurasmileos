@@ -26,7 +26,7 @@ const createSurveySchema = z.object({
 
 // POST /api/communications/surveys - Create survey
 export async function POST(req: NextRequest) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole([...COMMUNICATION_ROLES])
 
   if (error || !hospitalId) {
     return (
@@ -35,8 +35,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    if (!['ADMIN', 'DOCTOR'].includes(session?.user?.role || '')) {
-      return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
+    if (!(COMMUNICATION_ROLES as readonly string[]).includes(session?.user?.role || '')) {
+      return NextResponse.json({ error: await translateError('Forbidden') }, { status: 403 })
     }
 
     const body = await req.json()

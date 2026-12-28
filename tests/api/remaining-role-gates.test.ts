@@ -39,7 +39,11 @@ import { GET as smsGET } from '@/app/api/communications/sms/route'
 import { GET as templatesGET } from '@/app/api/communications/templates/route'
 import { GET as surveysGET } from '@/app/api/communications/surveys/route'
 import { GET as waitlistGET, DELETE as waitlistDELETE } from '@/app/api/appointments/waitlist/route'
-import { GET as staffGET } from '@/app/api/staff/route'
+import { GET as staffGET, POST as staffPOST } from '@/app/api/staff/route'
+import { POST as waitlistPOST } from '@/app/api/appointments/waitlist/route'
+import { POST as loyaltyPOST } from '@/app/api/loyalty/route'
+import { POST as treatmentPlansPOST } from '@/app/api/treatment-plans/route'
+import { GET as billingReportsGET } from '@/app/api/billing/reports/route'
 import { GET as settingsProceduresGET } from '@/app/api/settings/procedures/route'
 import { GET as settingsHolidaysGET } from '@/app/api/settings/holidays/route'
 import { requireAuthAndRole } from '@/lib/api-helpers'
@@ -162,6 +166,23 @@ describe('remaining API role gates', () => {
 
     await staffGET(makeReq('/api/staff?role=DOCTOR'))
     expect(requireAuthAndRole).toHaveBeenCalledWith()
+  })
+
+  it('locks remaining writes and billing reports at the gate', async () => {
+    await staffPOST(makeReq('/api/staff', 'POST'))
+    expect(requireAuthAndRole).toHaveBeenCalledWith(['ADMIN'])
+
+    await waitlistPOST(makeReq('/api/appointments/waitlist', 'POST'))
+    expect(requireAuthAndRole).toHaveBeenCalledWith(['ADMIN', 'RECEPTIONIST', 'DOCTOR'])
+
+    await loyaltyPOST(makeReq('/api/loyalty', 'POST'))
+    expect(requireAuthAndRole).toHaveBeenCalledWith(['ADMIN', 'RECEPTIONIST', 'ACCOUNTANT'])
+
+    await treatmentPlansPOST(makeReq('/api/treatment-plans', 'POST'))
+    expect(requireAuthAndRole).toHaveBeenCalledWith(['ADMIN', 'DOCTOR'])
+
+    await billingReportsGET(makeReq('/api/billing/reports'))
+    expect(requireAuthAndRole).toHaveBeenCalledWith(['ADMIN', 'ACCOUNTANT', 'RECEPTIONIST'])
   })
 
   it('returns 403 when the role gate rejects the caller', async () => {
