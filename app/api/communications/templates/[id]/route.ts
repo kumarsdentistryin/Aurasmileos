@@ -52,7 +52,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // PUT /api/communications/templates/[id] - Update template
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole([...COMMUNICATION_ROLES])
 
   if (error || !hospitalId) {
     return (
@@ -63,8 +63,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   try {
     const { id } = await params
 
-    if (!['ADMIN', 'DOCTOR'].includes(session?.user?.role || '')) {
-      return NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
+    if (!(COMMUNICATION_ROLES as readonly string[]).includes(session?.user?.role || '')) {
+      return NextResponse.json({ error: await translateError('Forbidden') }, { status: 403 })
     }
 
     const body = await req.json()
@@ -103,7 +103,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
 // DELETE /api/communications/templates/[id] - Delete template
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole(['ADMIN'])
 
   if (error || !hospitalId) {
     return (

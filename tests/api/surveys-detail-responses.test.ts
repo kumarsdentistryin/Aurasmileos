@@ -102,15 +102,15 @@ describe('Surveys Detail & Responses API', () => {
       expect(res.status).toBe(404)
     })
 
-    it('returns 401 for non-ADMIN/DOCTOR roles', async () => {
+    it('returns 403 for roles outside communications', async () => {
       mockAuth.requireAuthAndRole.mockResolvedValue({
         error: null,
         hospitalId: 'hospital-1',
-        session: { user: { id: 'user-1', role: 'RECEPTIONIST' } },
+        session: { user: { id: 'user-1', role: 'NURSE' } },
       })
 
       const res = await surveyDetailModule.PUT(makeDetailRequest('PUT', { title: 'Test' }), ctx)
-      expect(res.status).toBe(401)
+      expect(res.status).toBe(403)
     })
   })
 

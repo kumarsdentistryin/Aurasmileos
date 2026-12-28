@@ -27,7 +27,7 @@ const createTemplateSchema = z.object({
 
 // POST /api/communications/templates - Create template
 export async function POST(req: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole(['ADMIN', 'DOCTOR'])
+  const { error, hospitalId } = await requireAuthAndRole([...COMMUNICATION_ROLES])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
