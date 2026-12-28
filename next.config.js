@@ -82,11 +82,17 @@ const nextConfig = {
   },
   async headers() {
     return [
-      {
-        // CORS for the API (mobile app / known web origins only).
-        source: '/api/:path*',
-        headers: corsHeaders,
-      },
+      // Next.js rejects an empty headers array. CI builds without
+      // APP_ALLOWED_ORIGINS / NEXTAUTH_URL, so omit CORS until an origin exists.
+      ...(corsHeaders.length > 0
+        ? [
+            {
+              // CORS for the API (mobile app / known web origins only).
+              source: '/api/:path*',
+              headers: corsHeaders,
+            },
+          ]
+        : []),
       {
         // Security headers for all routes
         source: '/(.*)',

@@ -77,21 +77,14 @@ describe('GET/POST /api/invoices/[id]/payments', () => {
   it('POST records a payment and updates invoice', async () => {
     const { POST } = await import('@/app/api/invoices/[id]/payments/route')
 
-    vi.mocked(prisma.invoice.findUnique)
-      .mockResolvedValueOnce({
-        id: 'inv1',
-        hospitalId: 'h1',
-        status: 'PENDING',
-        totalAmount: 10000,
-        paidAmount: 0,
-        balanceAmount: 10000,
-      } as any)
-      .mockResolvedValueOnce({
-        id: 'inv1',
-        status: 'PAID',
-        patient: {},
-        payments: [],
-      } as any)
+    vi.mocked(prisma.invoice.findUnique).mockResolvedValue({
+      id: 'inv1',
+      hospitalId: 'h1',
+      status: 'PENDING',
+      totalAmount: 10000,
+      paidAmount: 0,
+      balanceAmount: 10000,
+    } as any)
 
     mockGeneratePaymentNo.mockResolvedValue('PAY001')
     vi.mocked(prisma.payment.create).mockResolvedValue({
@@ -99,7 +92,12 @@ describe('GET/POST /api/invoices/[id]/payments', () => {
       paymentNo: 'PAY001',
       amount: 10000,
     } as any)
-    vi.mocked(prisma.invoice.update).mockResolvedValue({} as any)
+    vi.mocked(prisma.invoice.update).mockResolvedValue({
+      id: 'inv1',
+      status: 'PAID',
+      patient: {},
+      payments: [],
+    } as any)
 
     const req = makeRequest('http://localhost/api/invoices/inv1/payments', {
       method: 'POST',
@@ -120,20 +118,18 @@ describe('GET/POST /api/invoices/[id]/payments', () => {
   it('POST sets PARTIALLY_PAID when partial payment', async () => {
     const { POST } = await import('@/app/api/invoices/[id]/payments/route')
 
-    vi.mocked(prisma.invoice.findUnique)
-      .mockResolvedValueOnce({
-        id: 'inv2',
-        hospitalId: 'h1',
-        status: 'PENDING',
-        totalAmount: 10000,
-        paidAmount: 0,
-        balanceAmount: 10000,
-      } as any)
-      .mockResolvedValueOnce({ id: 'inv2' } as any)
+    vi.mocked(prisma.invoice.findUnique).mockResolvedValue({
+      id: 'inv2',
+      hospitalId: 'h1',
+      status: 'PENDING',
+      totalAmount: 10000,
+      paidAmount: 0,
+      balanceAmount: 10000,
+    } as any)
 
     mockGeneratePaymentNo.mockResolvedValue('PAY002')
     vi.mocked(prisma.payment.create).mockResolvedValue({ id: 'pay2' } as any)
-    vi.mocked(prisma.invoice.update).mockResolvedValue({} as any)
+    vi.mocked(prisma.invoice.update).mockResolvedValue({ id: 'inv2' } as any)
 
     const req = makeRequest('http://localhost/api/invoices/inv2/payments', {
       method: 'POST',
@@ -241,9 +237,9 @@ describe('GET/POST /api/invoices/[id]/payments', () => {
     const { POST } = await import('@/app/api/invoices/[id]/payments/route')
 
     mockAuth.requireAuthAndRole.mockResolvedValue({
-      error: null,
-      hospitalId: 'h1',
-      session: { user: { role: 'DOCTOR' } },
+      error: Response.json({ error: 'Forbidden' }, { status: 403 }),
+      hospitalId: null,
+      session: null,
     })
 
     const req = makeRequest('http://localhost/api/invoices/inv1/payments', {
@@ -253,6 +249,51 @@ describe('GET/POST /api/invoices/[id]/payments', () => {
     const res = await POST(req, { params: Promise.resolve({ id: 'inv1' }) })
 
     expect(res.status).toBe(403)
+    expect(mockAuth.requireAuthAndRole).toHaveBeenCalledWith(['ADMIN', 'ACCOUNTANT', 'RECEPTIONIST'])
+  })
+
+  it('POST completes today chair visit when the invoice is fully paid', async () => {
+    const { POST } = await import('@/app/api/invoices/[id]/payments/route')
+
+    vi.mocked(prisma.invoice.findUnique).mockResolvedValue({
+      id: 'inv1',
+      hospitalId: 'h1',
+      status: 'PENDING',
+      totalAmount: 10000,
+      paidAmount: 0,
+      balanceAmount: 10000,
+    } as any)
+    mockGeneratePaymentNo.mockResolvedValue('PAY001')
+    vi.mocked(prisma.payment.create).mockResolvedValue({
+      id: 'pay1',
+      paymentNo: 'PAY001',
+      amount: 10000,
+    } as any)
+    vi.mocked(prisma.invoice.update).mockResolvedValue({
+      id: 'inv1',
+      status: 'PAID',
+      patient: { id: 'p1', patientId: 'PID1', firstName: 'Asha', lastName: 'Rao' },
+      payments: [],
+    } as any)
+    vi.mocked(prisma.appointment.updateMany).mockResolvedValue({ count: 1 } as any)
+
+    const req = makeRequest('http://localhost/api/invoices/inv1/payments', {
+      method: 'POST',
+      body: { amount: 10000, paymentMethod: 'CASH' },
+    })
+    const res = await POST(req, { params: Promise.resolve({ id: 'inv1' }) })
+
+    expect(res.status).toBe(201)
+    expect(prisma.appointment.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          hospitalId: 'h1',
+          patientId: 'p1',
+          status: { in: ['CHECKED_IN', 'IN_PROGRESS'] },
+        }),
+        data: expect.objectContaining({ status: 'COMPLETED' }),
+      })
+    )
   })
 })
 

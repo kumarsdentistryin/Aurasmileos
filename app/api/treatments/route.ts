@@ -31,7 +31,13 @@ async function generateTreatmentNo(hospitalId: string): Promise<string> {
 
 // GET - List treatments with filters
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([
+    'ADMIN',
+    'DOCTOR',
+    'NURSE',
+    'DENTAL_ASSISTANT',
+    'HYGIENIST',
+  ])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })

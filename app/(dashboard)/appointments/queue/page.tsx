@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { CalendarPlus, MessageCircle, RefreshCw } from 'lucide-react'
 import { useClinicFormatters } from '@/components/i18n/clinic-locale-provider'
+import { useSession } from '@/lib/auth-client'
+import { MONEY_ROLES } from '@/lib/roles'
 import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import {
@@ -23,6 +25,7 @@ import {
 import {
   buildArrivalWhatsAppMessage,
   buildVisitWhatsAppMessage,
+  complaintWithoutTooth,
   extractToothFromComplaint,
   suggestFeeInrForAppointmentType,
 } from '@/lib/floor-board'
@@ -98,10 +101,8 @@ const LANE_META: Record<
 }
 
 function complaintLabel(appointment: Appointment) {
-  const raw =
-    appointment.chiefComplaint ||
-    appointment.appointmentType.replace(/_/g, ' ').toLowerCase()
-  return raw.replace(/#\s*\d{1,2}\b\s*[—-]?\s*/g, '').trim() || 'Visit'
+  const fallback = appointment.appointmentType.replace(/_/g, ' ').toLowerCase()
+  return complaintWithoutTooth(appointment.chiefComplaint, fallback || 'Visit')
 }
 
 export default function QueueManagementPage() {
@@ -109,6 +110,9 @@ export default function QueueManagementPage() {
   const t = useTranslations('appointments.queue')
   const fmt = useClinicFormatters()
   const { toast } = useToast()
+  const { data: session } = useSession()
+  const role = (session?.user as { role?: string } | undefined)?.role
+  const canBill = !!role && (MONEY_ROLES as readonly string[]).includes(role)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -292,9 +296,17 @@ export default function QueueManagementPage() {
       primaryLabel = 'Start'
       onPrimary = () => handleStart(appointment.id)
     } else if (lane === 'inChair') {
-      primaryLabel = 'Bill'
-      onPrimary = () =>
-        router.push(`/billing/invoices/new?patientId=${appointment.patient.id}`)
+      if (canBill) {
+        primaryLabel = 'Bill'
+        onPrimary = () => {
+          const suggested = suggestFeeInrForAppointmentType(appointment.appointmentType)
+          setBillAmount(suggested != null ? String(suggested) : '')
+          setOpenVisit({ appointment, lane })
+        }
+      } else {
+        primaryLabel = 'Done'
+        onPrimary = () => handleCheckout(appointment.id)
+      }
     } else if (lane === 'checkout') {
       primaryLabel = 'WhatsApp'
       onPrimary = () => openWhatsApp(appointment, 'visit')
@@ -353,7 +365,7 @@ export default function QueueManagementPage() {
                 {primaryLabel}
               </Button>
 
-              {lane === 'inChair' && (
+              {lane === 'inChair' && canBill && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -379,18 +391,20 @@ export default function QueueManagementPage() {
 
               {lane === 'checkout' && (
                 <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 rounded-md border-slate-200 px-2.5 text-[12px]"
-                    onClick={() =>
-                      router.push(
-                        `/billing/invoices/new?patientId=${appointment.patient.id}`
-                      )
-                    }
-                  >
-                    Bill
-                  </Button>
+                  {canBill && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8 rounded-md border-slate-200 px-2.5 text-[12px]"
+                      onClick={() =>
+                        router.push(
+                          `/billing/invoices/new?patientId=${appointment.patient.id}`
+                        )
+                      }
+                    >
+                      Bill
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="ghost"
@@ -652,62 +666,66 @@ export default function QueueManagementPage() {
                   Rx
                 </Link>
               </Button>
-              <input
-                inputMode="decimal"
-                aria-label="Bill amount"
-                value={billAmount}
-                onChange={(e) => setBillAmount(e.target.value)}
-                placeholder="Amount"
-                className="h-8 w-24 rounded-md border border-slate-200 px-2 text-[13px]"
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8"
-                disabled={billing || !billAmount}
-                onClick={async () => {
-                  const amount = Number(billAmount)
-                  if (!amount || amount <= 0) return
-                  setBilling(true)
-                  try {
-                    const res = await fetch('/api/invoices', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        patientId: openVisit.appointment.patient.id,
-                        status: 'PENDING',
-                        items: [
-                          {
-                            description: complaintLabel(openVisit.appointment),
-                            quantity: 1,
-                            unitPrice: amount,
-                          },
-                        ],
-                      }),
-                    })
-                    const data = await res.json().catch(() => ({}))
-                    if (res.ok && data.id) {
-                      router.push(`/billing/invoices/${data.id}`)
-                    } else {
-                      toast({
-                        variant: 'destructive',
-                        title: 'Could not create bill',
-                        description: data.error || 'Please try again from Billing → New Invoice.',
-                      })
-                    }
-                  } catch {
-                    toast({
-                      variant: 'destructive',
-                      title: 'Could not create bill',
-                      description: 'Please check your connection and try again.',
-                    })
-                  } finally {
-                    setBilling(false)
-                  }
-                }}
-              >
-                {billing ? 'Billing…' : 'Create bill'}
-              </Button>
+              {canBill && (
+                <>
+                  <input
+                    inputMode="decimal"
+                    aria-label="Bill amount"
+                    value={billAmount}
+                    onChange={(e) => setBillAmount(e.target.value)}
+                    placeholder="Amount"
+                    className="h-8 w-24 rounded-md border border-slate-200 px-2 text-[13px]"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8"
+                    disabled={billing || !billAmount}
+                    onClick={async () => {
+                      const amount = Number(billAmount)
+                      if (!amount || amount <= 0) return
+                      setBilling(true)
+                      try {
+                        const res = await fetch('/api/invoices', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            patientId: openVisit.appointment.patient.id,
+                            status: 'PENDING',
+                            items: [
+                              {
+                                description: complaintLabel(openVisit.appointment),
+                                quantity: 1,
+                                unitPrice: amount,
+                              },
+                            ],
+                          }),
+                        })
+                        const data = await res.json().catch(() => ({}))
+                        if (res.ok && data.id) {
+                          router.push(`/billing/invoices/${data.id}`)
+                        } else {
+                          toast({
+                            variant: 'destructive',
+                            title: 'Could not create bill',
+                            description: data.error || 'Please try again from Billing → New Invoice.',
+                          })
+                        }
+                      } catch {
+                        toast({
+                          variant: 'destructive',
+                          title: 'Could not create bill',
+                          description: 'Please check your connection and try again.',
+                        })
+                      } finally {
+                        setBilling(false)
+                      }
+                    }}
+                  >
+                    {billing ? 'Billing…' : 'Create bill'}
+                  </Button>
+                </>
+              )}
               <Button
                 size="sm"
                 className="h-8 bg-slate-900 hover:bg-slate-800"

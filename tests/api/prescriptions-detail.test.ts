@@ -126,10 +126,9 @@ describe('DELETE /api/prescriptions/[id]', () => {
     expect(res.status).toBe(404)
   })
 
-  it('deletes prescription (hard delete)', async () => {
+  it('refuses to delete an issued prescription', async () => {
     mockAuth()
     vi.mocked(prisma.prescription.findFirst).mockResolvedValue({ id: 'p1' } as any)
-    vi.mocked(prisma.prescription.delete).mockResolvedValue({ id: 'p1' } as any)
 
     const res = await prescriptionDELETE(
       makeReq('/api/prescriptions/p1', 'DELETE'),
@@ -137,8 +136,9 @@ describe('DELETE /api/prescriptions/[id]', () => {
     )
     const body = await res.json()
 
-    expect(body.success).toBe(true)
-    expect(prisma.prescription.delete).toHaveBeenCalledWith({ where: { id: 'p1' } })
+    expect(res.status).toBe(405)
+    expect(body.code).toBe('PRESCRIPTION_IMMUTABLE')
+    expect(prisma.prescription.delete).not.toHaveBeenCalled()
   })
 
   it('restricts to ADMIN and DOCTOR roles', async () => {

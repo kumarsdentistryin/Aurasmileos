@@ -137,7 +137,7 @@ describe('Dental Chart API', () => {
       })
 
       const res = await listModule.POST(
-        makePostRequest({ patientId: 'p1', toothNumber: 16, condition: 'CAVITY' })
+        makePostRequest({ patientId: 'p1', toothNumber: 16, condition: 'CARIES' })
       )
       expect(res.status).toBe(201)
       const body = await res.json()
@@ -151,7 +151,7 @@ describe('Dental Chart API', () => {
 
     it('rejects invalid FDI tooth number', async () => {
       const res = await listModule.POST(
-        makePostRequest({ patientId: 'p1', toothNumber: 99, condition: 'CAVITY' })
+        makePostRequest({ patientId: 'p1', toothNumber: 99, condition: 'CARIES' })
       )
       expect(res.status).toBe(400)
       const body = await res.json()
@@ -162,7 +162,7 @@ describe('Dental Chart API', () => {
       ;(prisma.patient.findFirst as any).mockResolvedValue(null)
 
       const res = await listModule.POST(
-        makePostRequest({ patientId: 'missing', toothNumber: 16, condition: 'CAVITY' })
+        makePostRequest({ patientId: 'missing', toothNumber: 16, condition: 'CARIES' })
       )
       expect(res.status).toBe(404)
     })
@@ -293,15 +293,23 @@ describe('Dental Chart API', () => {
 
   // ─── DELETE /api/dental-chart/[id] ────────────────────
   describe('DELETE /api/dental-chart/[id]', () => {
-    it('hard deletes entry', async () => {
-      ;(prisma.dentalChartEntry.findFirst as any).mockResolvedValue({ id: 'entry-1' })
-      ;(prisma.dentalChartEntry.delete as any).mockResolvedValue({})
+    it('archives entry instead of hard deleting clinical history', async () => {
+      ;(prisma.dentalChartEntry.findFirst as any).mockResolvedValue({
+        id: 'entry-1',
+        toothNumber: 16,
+        condition: 'CARIES',
+        notes: null,
+        resolvedDate: null,
+      })
+      ;(prisma.dentalChartEntry.update as any).mockResolvedValue({})
+      ;(prisma.auditLog.create as any).mockResolvedValue({})
 
       const res = await detailModule.DELETE(makeDetailRequest('DELETE'), detailCtx)
       expect(res.status).toBe(200)
       const body = await res.json()
-      expect(body.message).toContain('deleted')
-      expect(prisma.dentalChartEntry.delete).toHaveBeenCalledWith({ where: { id: 'entry-1' } })
+      expect(body.message).toContain('archived')
+      expect(prisma.dentalChartEntry.delete).not.toHaveBeenCalled()
+      expect(prisma.dentalChartEntry.update).toHaveBeenCalled()
     })
 
     it('returns 404 when entry not found', async () => {

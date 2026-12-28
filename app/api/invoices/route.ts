@@ -5,10 +5,11 @@ import { generateInvoiceNo, calculateInvoiceTotals, gstConfig } from '@/lib/bill
 import { DiscountType, InvoiceStatus, Prisma } from '@/lib/generated/prisma/client'
 import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
+import { MONEY_ROLES } from '@/lib/roles'
 
 // GET - List invoices with filters
 export async function GET(request: NextRequest) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...MONEY_ROLES])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -165,7 +166,7 @@ export async function GET(request: NextRequest) {
 
 // POST - Create new invoice
 export async function POST(request: NextRequest) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole([...MONEY_ROLES])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -173,8 +174,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // Check if user has permission
-    if (!['ADMIN', 'DOCTOR', 'ACCOUNTANT', 'RECEPTIONIST'].includes(session.user.role)) {
+    if (!session?.user?.role || !(MONEY_ROLES as readonly string[]).includes(session.user.role)) {
       return NextResponse.json(
         { error: await translateError("You don't have permission to create invoices") },
         { status: 403 }

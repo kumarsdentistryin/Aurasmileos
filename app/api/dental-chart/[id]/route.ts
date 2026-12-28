@@ -6,7 +6,14 @@ import { translateError } from '@/lib/i18n/api-messages'
 
 // GET - Get single dental chart entry
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([
+    'ADMIN',
+    'DOCTOR',
+    'NURSE',
+    'DENTAL_ASSISTANT',
+    'HYGIENIST',
+    'RECEPTIONIST',
+  ])
 
   if (error || !hospitalId) {
     return (

@@ -7,10 +7,11 @@ import { logger } from '@/lib/logger'
 import { translateError } from '@/lib/i18n/api-messages'
 import { clinicIdWhere } from '@/lib/tenant-queries'
 import { toDateColumn } from '@/lib/date-column'
+import { MONEY_ROLES } from '@/lib/roles'
 
 // GET - Get payments for an invoice
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId } = await requireAuthAndRole()
+  const { error, hospitalId } = await requireAuthAndRole([...MONEY_ROLES])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 // POST - Record a payment for an invoice
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { error, hospitalId, session } = await requireAuthAndRole()
+  const { error, hospitalId, session } = await requireAuthAndRole([...MONEY_ROLES])
   if (error || !hospitalId) {
     return (
       error || NextResponse.json({ error: await translateError('Unauthorized') }, { status: 401 })
@@ -69,8 +70,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   try {
-    // Check if user has permission
-    if (!['ADMIN', 'DOCTOR', 'ACCOUNTANT', 'RECEPTIONIST'].includes(session.user.role)) {
+    if (!session?.user?.role || !(MONEY_ROLES as readonly string[]).includes(session.user.role)) {
       return NextResponse.json(
         { error: await translateError("You don't have permission to record payments") },
         { status: 403 }
@@ -245,6 +245,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             },
           },
         })
+
+        // A settled bill ends today's chair visit so the next patient can sit.
+        if (newStatus === 'PAID' && updatedInv.patient?.id) {
+          await tx.appointment.updateMany({
+            where: {
+              hospitalId,
+              patientId: updatedInv.patient.id,
+              scheduledDate: toDateColumn(),
+              status: { in: ['CHECKED_IN', 'IN_PROGRESS'] },
+            },
+            data: {
+              status: 'COMPLETED',
+              checkedOutAt: new Date(),
+            },
+          })
+        }
 
         return { status: 201 as const, payment: createdPayment, invoice: updatedInv }
       },

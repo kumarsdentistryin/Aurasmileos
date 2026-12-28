@@ -4,7 +4,7 @@ import { vi } from 'vitest'
 const mockPrismaClient = {
   $connect: vi.fn(),
   $disconnect: vi.fn(),
-  $transaction: vi.fn((fn) => fn(mockPrismaClient)),
+  $transaction: vi.fn((arg) => (Array.isArray(arg) ? Promise.all(arg) : arg(mockPrismaClient))),
   $queryRaw: vi.fn(),
   $queryRawUnsafe: vi.fn(),
   $executeRaw: vi.fn(),
@@ -65,6 +65,7 @@ const mockPrismaClient = {
     findMany: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
     count: vi.fn(),
     groupBy: vi.fn(),

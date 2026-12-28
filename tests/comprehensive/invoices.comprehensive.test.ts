@@ -468,6 +468,7 @@ describe('Invoices API - Comprehensive Tests', () => {
 
     it('should create invoice items with treatment links', async () => {
       const mockTreatmentId = 'treatment-123'
+      mockPrisma.treatment.findMany.mockResolvedValue([{ id: mockTreatmentId }])
       mockPrisma.invoice.create.mockResolvedValue({ id: 'inv-1' })
 
       const request = new NextRequest('http://localhost/api/invoices', {
@@ -577,10 +578,10 @@ describe('Invoices API - Comprehensive Tests', () => {
   describe('Permission Checks', () => {
     it('should reject invoice creation by unauthorized roles', async () => {
       mockRequireAuth.mockResolvedValue({
-        error: null,
-        hospitalId: mockHospitalId,
-        user: { id: mockUserId, role: 'LAB_TECH' },
-        session: { user: { id: mockUserId, role: 'LAB_TECH', hospitalId: mockHospitalId } },
+        error: new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 }),
+        hospitalId: null,
+        user: null,
+        session: null,
       })
 
       const request = new NextRequest('http://localhost/api/invoices', {
@@ -593,6 +594,7 @@ describe('Invoices API - Comprehensive Tests', () => {
       const response = await POST(request)
 
       expect(response.status).toBe(403)
+      expect(mockRequireAuth).toHaveBeenCalledWith(['ADMIN', 'ACCOUNTANT', 'RECEPTIONIST'])
     })
 
     it('should allow ADMIN to create invoices', async () => {
